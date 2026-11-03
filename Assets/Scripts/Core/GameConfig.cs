@@ -18,6 +18,8 @@ namespace VeCuChiTay.Core
 
         // ---------------- Mạng / Input ----------------
         public static int UdpPort = 5052;
+        /// <summary>Lề vùng hoạt động của camera điện thoại (giống --margin của tracker Python).</summary>
+        public static float MobileCameraMargin = 0.1f;
         /// <summary>Quá thời gian này (giây) không có gói UDP thì chuyển sang chuột.</summary>
         public static float InputTimeout = 1.0f;
         /// <summary>Hệ số làm mượt hàm mũ (0..1) quy về 60 fps. Lớn = bám nhanh, nhỏ = mượt.</summary>

@@ -1,0 +1,25 @@
+{
+    "name": "VeCuChiTay.MediaPipe",
+    "rootNamespace": "VeCuChiTay.Inputs",
+    "references": [
+        "VeCuChiTay",
+        "Mediapipe.Runtime"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "MEDIAPIPE_PLUGIN"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.github.homuler.mediapipe",
+            "expression": "0.0.0",
+            "define": "MEDIAPIPE_PLUGIN_PACKAGE"
+        }
+    ],
+    "noEngineReferences": false
+}

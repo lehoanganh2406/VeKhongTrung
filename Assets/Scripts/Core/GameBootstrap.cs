@@ -94,11 +94,17 @@ namespace VeCuChiTay.Core
                 receiver.StartListening(GameConfig.UdpPort);
             }
             // Nguồn camera trên điện thoại (cần MediaPipeUnityPlugin + define MEDIAPIPE_PLUGIN)
-            var mp = go.AddComponent<MediaPipePluginSource>();
+            var mp = MobileCameraSourceFactory.Create(go);
             Hand = go.AddComponent<HandInput>();
             Hand.Init(MainCamera, receiver, mp);
-            if (Application.isMobilePlatform && mp.IsAvailable && GameSettings.Current.inputMode != InputMode.Pointer)
-                mp.StartCamera();
+            // Điện thoại: bật camera khi chế độ điều khiển không phải "Chạm" (kể cả khi đổi trong Cài đặt)
+            void MaybeStartCamera()
+            {
+                if (Application.isMobilePlatform && mp.IsAvailable && GameSettings.Current.inputMode != InputMode.Pointer)
+                    mp.StartCamera();
+            }
+            MaybeStartCamera();
+            GameSettings.Changed += MaybeStartCamera;
         }
 
         void SetupCanvases()

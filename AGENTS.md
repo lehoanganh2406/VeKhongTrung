@@ -82,7 +82,7 @@ Assets/Tests/EditMode/  unit test NUnit (ShapeRecognizer...)
 - [x] Phase C: ThemeData/LevelData JSON (Assets/Resources/Levels), tiến độ JSON
 - [x] Phase D: trải nghiệm trẻ em (tô từng nét, Xem mẫu, độ khó, phần thưởng)
 - [x] Phase E: thanh công cụ Tự do (Tự nhận dạng, loại nhận dạng, Dạy mẫu)
-- [ ] Phase F: MediaPipePluginSource (#if MEDIAPIPE_PLUGIN) + GestureClassifier C#
+- [x] Phase F: MediaPipePluginSource (#if MEDIAPIPE_PLUGIN) + GestureClassifier C#
 
 ## Kiến trúc input (Phase A)
 - `IHandInputSource` {Name, IsAvailable, HasData, Detected, ViewportPos, Gesture, NeedsSmoothing, SupportsDwell, Fps, LatencyMs, Tick, Shutdown}.
@@ -154,3 +154,12 @@ Assets/Tests/EditMode/  unit test NUnit (ShapeRecognizer...)
 - Thanh công cụ: Màu (popup) · Độ dày · Hoàn tác · Xóa hết · Lưu ảnh · Thời gian giữ · **Tự nhận** (bật/tắt nắn) ·
   **Loại** (Hình / Chữ / Cả hai) · **Dạy mẫu** · Menu. `FreeDrawMode.FinishToolbar(onTeach)` thêm các nút này + Menu.
 - Lưu PNG đúng độ phân giải màn hình (PngExporter, persistentDataPath/Drawings); mobile chỉ báo tên file + kích thước.
+
+## MediaPipe trên điện thoại (Phase F)
+- `GestureClassifier` + `GestureStabilizer` (Inputs): port 1:1 từ gesture_logic.py; test dùng cùng dữ liệu với test Python.
+- `CameraCoords.ToViewport(lm, videoRotationAngle, mirror, margin)`: gốc trên-trái → viewport, xoay, lật gương, vùng hoạt động.
+- `Assets/Scripts/MediaPipe/` = assembly `VeCuChiTay.MediaPipe` (refs VeCuChiTay + Mediapipe.Runtime,
+  **defineConstraints MEDIAPIPE_PLUGIN**) → không có define thì cả assembly bị loại, project vẫn biên dịch.
+  `MediaPipePluginSource` (Tasks HandLandmarker LIVE_STREAM, camera trước 640x480, model hand_landmarker.bytes
+  trong StreamingAssets) tự đăng ký `MobileCameraSourceFactory.Factory`; không có → `MediaPipeStubSource`.
+- Viết theo API plugin 0.16.x, CHƯA biên dịch thử với plugin thật (máy dev không có plugin) — nếu tên API khác chỉ sửa file này.
