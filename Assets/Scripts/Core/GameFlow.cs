@@ -1,8 +1,8 @@
 using UnityEngine;
-using VeCuChiTay.Challenge;
 using VeCuChiTay.Drawing;
 using VeCuChiTay.Inputs;
 using VeCuChiTay.Levels;
+using VeCuChiTay.Play;
 using VeCuChiTay.UI;
 
 namespace VeCuChiTay.Core
@@ -28,12 +28,12 @@ namespace VeCuChiTay.Core
 
         MainMenuUI _menu;
         FreeDrawMode _free;
-        ChallengeManager _challenge;
+        KidPlayController _challenge;
         SettingsUI _settings;
         ThemeSelectUI _themes;
         LevelSelectUI _levels;
 
-        public void Init(MainMenuUI menu, FreeDrawMode free, ChallengeManager challenge, SettingsUI settings,
+        public void Init(MainMenuUI menu, FreeDrawMode free, KidPlayController challenge, SettingsUI settings,
             ThemeSelectUI themes, LevelSelectUI levels)
         {
             _menu = menu;
@@ -50,13 +50,17 @@ namespace VeCuChiTay.Core
 
         public void ShowSettings() => _settings.Show();
 
+        /// <summary>Lớp phủ (sổ sticker...) — đóng trước khi ESC lùi màn.</summary>
+        public StickerBookUI StickerBook { get; set; }
+
         void HideAll()
         {
             if (_free.Active) _free.Exit();
-            if (_challenge.Current != ChallengeManager.State.Inactive) _challenge.Exit();
+            if (_challenge.Current != KidPlayController.State.Inactive) _challenge.Exit();
             _menu.SetVisible(false);
             _themes.Hide();
             _levels.Hide();
+            if (StickerBook != null) StickerBook.Hide();
         }
 
         public void ShowMainMenu()
@@ -118,6 +122,7 @@ namespace VeCuChiTay.Core
             // ESC (hoặc nút Back trên Android)
             if (!InputCompat.KeyDown(KeyCode.Escape)) return;
             if (_settings.Visible) { _settings.Hide(); return; }
+            if (StickerBook != null && StickerBook.Visible) { StickerBook.Hide(); return; }
             switch (CurrentScreen)
             {
                 case GameScreen.Challenge: BackToLevels(); break;

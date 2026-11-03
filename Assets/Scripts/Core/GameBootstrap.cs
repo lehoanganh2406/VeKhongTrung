@@ -5,6 +5,7 @@ using VeCuChiTay.Drawing;
 using VeCuChiTay.Effects;
 using VeCuChiTay.Evaluation;
 using VeCuChiTay.Inputs;
+using VeCuChiTay.Play;
 using VeCuChiTay.Shapes;
 using VeCuChiTay.UI;
 
@@ -130,15 +131,18 @@ namespace VeCuChiTay.Core
             Area.RegisterOccluder(toolbar.Panel);
             var free = drawGo.AddComponent<FreeDrawMode>();
 
-            // --- Vẽ theo mẫu ---
-            var challengeGo = new GameObject("Challenge");
-            challengeGo.transform.SetParent(transform, false);
-            var templateRenderer = challengeGo.AddComponent<TemplateRenderer>();
-            var heatmap = challengeGo.AddComponent<HeatmapRenderer>();
-            var challengeUI = gameObject.AddComponent<ChallengeUI>();
-            challengeUI.Build(UIRoot);
-            Area.RegisterOccluder(challengeUI.Hud);
-            var challenge = challengeGo.AddComponent<ChallengeManager>();
+            // --- Bé tập vẽ (chủ đề / màn) ---
+            var playGo = new GameObject("Play");
+            playGo.transform.SetParent(transform, false);
+            var playUI = gameObject.AddComponent<PlayUI>();
+            playUI.Build(UIRoot);
+            Area.RegisterOccluder(playUI.Hud);
+            var guide = playGo.AddComponent<GuideRenderer>();
+            guide.Init(MainCamera, playUI.LabelLayer);
+            var demo = playGo.AddComponent<DemoAnimator>();
+            var confetti = playGo.AddComponent<Confetti>();
+            var burst = playGo.AddComponent<StarBurst>();
+            var challenge = playGo.AddComponent<KidPlayController>();
 
             // --- Menu, cài đặt + điều phối ---
             Flow = gameObject.AddComponent<GameFlow>();
@@ -147,13 +151,16 @@ namespace VeCuChiTay.Core
             menu.Build(UIRoot, Flow.StartFreeDraw, Flow.StartChallenge, Flow.ShowSettings, Flow.Quit);
             free.Init(drawing, toolbar, toast, shapeLabel, beautifier, MainCamera, Flow.ShowMainMenu);
             free.FinishToolbar();
-            challenge.Init(drawing, templateRenderer, heatmap, challengeUI, Flow.BackToLevels);
+            challenge.Init(drawing, guide, demo, playUI, beautifier, confetti, burst, toast, Flow.BackToLevels);
             var themes = gameObject.AddComponent<ThemeSelectUI>();
             themes.Build(UIRoot);
             var levels = gameObject.AddComponent<LevelSelectUI>();
             levels.Build(UIRoot);
             settings.Build(UIRoot);
             Flow.Init(menu, free, challenge, settings, themes, levels);
+            settings.AddChoiceRow("Độ khó", new[] { "Dễ", "Vừa", "Khó" },
+                () => (int)GameSettings.Current.difficulty,
+                i => { GameSettings.Current.difficulty = (Difficulty)i; GameSettings.Current.Save(); });
             settings.AddActionRow("Tiến độ",
                 ("Xóa tiến độ", () => ConfirmDialog.Show("Xóa toàn bộ sao và màn đã mở?\nKhông thể hoàn tác!",
                     () => Levels.ProgressData.ResetAll())));
@@ -166,7 +173,6 @@ namespace VeCuChiTay.Core
 
             // --- Hoàn thiện: âm thanh, hiệu ứng, ghi log đánh giá, bảng kiểm thử F1 ---
             var sfx = gameObject.AddComponent<SoundFX>();
-            var burst = challengeGo.AddComponent<StarBurst>();
             var logger = gameObject.AddComponent<EvalLogger>();
             logger.Init(Hand);
             var testPanel = gameObject.AddComponent<RecognitionTestPanel>();
@@ -178,13 +184,11 @@ namespace VeCuChiTay.Core
                 if (!viaHold) return;
                 if (r.IsRecognized) sfx.Ding(); else sfx.Fail();
             };
-            challenge.CountdownTick += n => { if (n > 0) sfx.Beep(); else sfx.Go(); };
-            challenge.LevelFinished += (level, result, timeUsed) =>
-            {
-                sfx.Stars(result.Stars);
-                if (result.Stars >= 3) burst.Play(StrokeMath.BoundingBox(level.AllPoints()).center);
-                logger.LogChallenge(level, result, timeUsed);
-            };
+            challenge.LevelCompleted += (level, stars, score, retries, time) => logger.LogChallenge(level, stars, score, retries, time);
+            var stickerBook = gameObject.AddComponent<StickerBookUI>();
+            stickerBook.Build(UIRoot);
+            themes.StickersClicked += stickerBook.Show;
+            Flow.StickerBook = stickerBook;
 
             ConfirmDialog.Init(OverlayRoot);
 

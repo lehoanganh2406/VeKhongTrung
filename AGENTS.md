@@ -80,7 +80,7 @@ Assets/Tests/EditMode/  unit test NUnit (ShapeRecognizer...)
 - [x] Phase A: input đa nền tảng + responsive
 - [x] Phase B: $P + StrokeFont + gom nhóm nét + Dạy mẫu
 - [x] Phase C: ThemeData/LevelData JSON (Assets/Resources/Levels), tiến độ JSON
-- [ ] Phase D: trải nghiệm trẻ em (tô từng nét, Xem mẫu, độ khó, phần thưởng)
+- [x] Phase D: trải nghiệm trẻ em (tô từng nét, Xem mẫu, độ khó, phần thưởng)
 - [ ] Phase E: thanh công cụ Tự do (Tự nhận dạng, loại nhận dạng, Dạy mẫu)
 - [ ] Phase F: MediaPipePluginSource (#if MEDIAPIPE_PLUGIN) + GestureClassifier C#
 
@@ -136,3 +136,16 @@ Assets/Tests/EditMode/  unit test NUnit (ShapeRecognizer...)
 - `ProgressData` (persistentDataPath/progress.json): sao từng màn, sticker; màn đầu luôn mở, màn i mở khi màn i−1 ≥ 1 sao.
   Cài đặt → "Xóa tiến độ" (ConfirmDialog).
 - Màn hình: `ThemeSelectUI` (thẻ màu, tổng sao) → `LevelSelectUI` (lưới cuộn, khóa, sao) → chơi. `GameFlow` + ESC lùi.
+
+## Trải nghiệm trẻ em (Phase D) — Assets/Scripts/Play/
+- `KidPlayController` (thay ChallengeManager cũ): Trace = tô TỪNG NÉT theo thứ tự; FreeCheck = tự viết, kiểm tra bằng
+  RecognitionPipeline (Letters) — đúng nếu top-1 cùng nhóm dễ nhầm với target. Không có đồng hồ (GameConfig.ChallengeTimerEnabled).
+- `StrokeJudge`: độ lệch TB ≤ tol = TraceTolerance[độ khó]·kích thước màn, độ phủ ≥ TraceCoverage[độ khó];
+  nét quá ngắn = chạm nhầm (bỏ qua). Điểm màn = accuracy TB − RetryPenalty·lần vẽ lại; xong màn luôn ≥ 1 sao.
+- `GuideRenderer`: nét hiện tại sáng/nhấp nháy + chấm đầu + số thứ tự + mũi tên; nét chưa tới mờ; xong = xanh.
+  Độ khó (Cài đặt): Dễ (đậm), Vừa, Khó (mờ, ẩn số).
+- `DemoAnimator`: "Xem mẫu" — bàn tay vẽ theo thứ tự. `PlayUI`: HUD biểu tượng + bảng kết quả (sao nảy).
+- Phần thưởng: `Confetti` (pháo giấy), `StarBurst` (3 sao), `Stickers` (con vật, mở theo tổng sao `StickerThresholds`),
+  `StickerBookUI` (nút cúp ở màn chủ đề), tô màu tươi bức vẽ, câu khen ngẫu nhiên `GameConfig.Praises`.
+- Nút bật/tắt âm thanh ở menu và HUD (GameSettings.soundOn). Nút bo tròn + nảy khi bấm (DwellButton).
+- Legacy giữ lại làm tiện ích: `Challenge/ScoreCalculator`, `TemplateShape`, `TemplateLibrary` (Densify, test).

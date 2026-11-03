@@ -2,7 +2,7 @@ using System;
 using System.Globalization;
 using System.IO;
 using UnityEngine;
-using VeCuChiTay.Challenge;
+using VeCuChiTay.Levels;
 using VeCuChiTay.Core;
 using VeCuChiTay.Inputs;
 using VeCuChiTay.Recognition;
@@ -50,7 +50,7 @@ namespace VeCuChiTay.Evaluation
                 _recog = Open("recognition.csv",
                     "time,context,via_hold,expected,recognized,confidence,correct,details");
                 _challenge = Open("challenge.csv",
-                    "time,level,level_name,accuracy,coverage,score,stars,time_used_s,mean_distance");
+                    "time,theme,level_id,level_name,type,difficulty,score,stars,retries,time_used_s");
                 Debug.Log("[EvalLogger] Ghi CSV đánh giá tại: " + SessionDir);
             }
             catch (Exception e)
@@ -117,12 +117,12 @@ namespace VeCuChiTay.Evaluation
                 F(total > 0 ? correct / (float)total : 0f), Quote($"{correct}/{total}")));
         }
 
-        public void LogChallenge(TemplateShape t, ScoreResult r, float timeUsed)
+        public void LogChallenge(LevelDefinition l, int stars, float score, int retries, float timeUsed)
         {
             if (_challenge == null) return;
             _challenge.WriteLine(string.Join(",",
-                Now(), (t.Index + 1).ToString(Inv), Quote(t.Name), F(r.Accuracy), F(r.Coverage), F(r.Score),
-                r.Stars.ToString(Inv), F(timeUsed), F(r.MeanDistance)));
+                Now(), Quote(l.Theme != null ? l.Theme.Id : ""), Quote(l.Id), Quote(l.Name), l.Type.ToString(),
+                GameSettings.Current.difficulty.ToString(), F(score), stars.ToString(Inv), retries.ToString(Inv), F(timeUsed)));
         }
 
         static string F(float v) => v.ToString("0.###", Inv);

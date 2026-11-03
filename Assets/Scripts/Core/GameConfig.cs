@@ -108,6 +108,35 @@ namespace VeCuChiTay.Core
         public static float Star3 = 85f, Star2 = 65f, Star1 = 40f;
         public static float DashLength = 0.22f, DashGap = 0.16f;
 
+        // ---------------- Bé tập vẽ (tô từng nét) — chỉ số mảng theo độ khó Dễ / Vừa / Khó ----------------
+        /// <summary>Khoảng cách trung bình tối đa (tỉ lệ kích thước màn) để một nét được tính là đúng.</summary>
+        public static readonly float[] TraceTolerance = { 0.075f, 0.055f, 0.04f };
+        /// <summary>Tỉ lệ nét mẫu phải được tô qua tối thiểu.</summary>
+        public static readonly float[] TraceCoverage = { 0.62f, 0.72f, 0.82f };
+        /// <summary>Độ đậm của nét mẫu.</summary>
+        public static readonly float[] GuideAlpha = { 0.85f, 0.55f, 0.28f };
+        /// <summary>Độ dày nét mẫu (world unit) — thiết kế theo màn cao ~6 đơn vị.</summary>
+        public static readonly float[] GuideWidth = { 0.32f, 0.24f, 0.16f };
+        /// <summary>Có hiện số thứ tự nét không.</summary>
+        public static readonly bool[] ShowStrokeNumbers = { true, true, false };
+        /// <summary>Đồng hồ đếm ngược (mặc định tắt cho trẻ em).</summary>
+        public static bool ChallengeTimerEnabled = false;
+        /// <summary>Kích thước nội dung màn chơi tối đa (world unit) — tránh chữ quá to trên tablet.</summary>
+        public static float LevelMaxHeight = 7.2f;
+        /// <summary>Điểm (0..100) cho 3 sao / 2 sao khi tô xong (xong màn luôn được ít nhất 1 sao).</summary>
+        public static float KidStar3 = 78f, KidStar2 = 55f;
+        /// <summary>Mỗi lần vẽ lại một nét trừ chừng này điểm (phạt nhẹ).</summary>
+        public static float RetryPenalty = 4f;
+        /// <summary>Điểm $P cho 3 sao / 2 sao ở màn tự viết.</summary>
+        public static float FreeStar3 = 0.86f, FreeStar2 = 0.78f;
+        public static readonly string[] Praises =
+        {
+            "Giỏi quá!", "Tuyệt vời!", "Xuất sắc!", "Bé làm tốt lắm!", "Siêu quá!", "Đẹp quá!", "Hoan hô!", "Cừ lắm!",
+        };
+        public static readonly string[] Encourages = { "Thử lại nét này nhé!", "Gần đúng rồi, cố lên!", "Bé vẽ lại nhé!" };
+        /// <summary>Tổng số sao cần để mở từng sticker con vật.</summary>
+        public static readonly int[] StickerThresholds = { 3, 10, 20, 35, 50, 70, 95, 125, 160, 200 };
+
         // ---------------- Giao diện responsive / mobile ----------------
         /// <summary>DPI dùng khi Screen.dpi không xác định.</summary>
         public static float FallbackDpi = 160f;

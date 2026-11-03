@@ -107,6 +107,16 @@ Menu → **Vẽ theo mẫu** → chọn **chủ đề** → chọn **màn** (mà
 | Con vật | 10 (cá, mèo, gà con, thỏ, rùa, ốc sên, bướm, chim, cua, sâu) — vẽ từng bước |
 | Đồ vật & thiên nhiên | 10 (nhà, cây, mặt trời, ô tô, thuyền, hoa, táo, ô, sao trên trời, cầu vồng) |
 
+Cách chơi (dành cho trẻ em):
+- **Tô theo từng nét**: nét cần vẽ sáng lên, có số thứ tự và mũi tên chỉ hướng; nét chưa tới mờ đi. Vẽ đúng → nét
+  chuyển xanh kèm tiếng "ting" và sang nét tiếp; lệch nhiều → nét rung nhẹ, bé vẽ lại nét đó (không phạt nặng).
+- **Xem mẫu** (biểu tượng con mắt): bàn tay hoạt họa tự vẽ mẫu theo đúng thứ tự.
+- **Màn tự viết** (cuối các chủ đề chữ / số): không có nét mẫu, bé tự viết rồi giữ yên hoặc bấm ✓; game kiểm tra
+  bằng bộ nhận dạng $P.
+- **Độ khó** (Cài đặt): Dễ (dung sai rộng, nét mẫu đậm) · Vừa · Khó (nét mẫu mờ, ẩn số thứ tự). Không có đồng hồ.
+- **Phần thưởng**: 1–3 sao, pháo giấy, bức vẽ được tô màu tươi, câu khen ngẫu nhiên, **sticker con vật** mở theo
+  tổng số sao (nút cúp ở màn chọn chủ đề).
+
 Dữ liệu màn là JSON trong `Assets/Resources/Levels/` — thêm màn bằng cách sửa `Tools/generate_levels.py` rồi chạy
 `python3 Tools/generate_levels.py` (hoặc sửa JSON trực tiếp). Tiến độ lưu ở `persistentDataPath/progress.json`;
 xóa trong Cài đặt → "Xóa tiến độ".
@@ -223,7 +233,7 @@ Mỗi lần chạy tạo thư mục `Application.persistentDataPath/Evaluation/s
 |---|---|
 | `perf.csv` | Mỗi giây: nguồn input, FPS game, FPS tracker, độ trễ trung bình/lớn nhất (ms, theo trường `ts`), số gói/giây, cử chỉ |
 | `recognition.csv` | Mỗi lần nhận dạng: ngữ cảnh (free/test), do giữ yên hay không, hình mong đợi, kết quả, độ tin cậy, đúng/sai, số đo trung gian; dòng `test_summary` cho mỗi đợt 20 lần |
-| `challenge.csv` | Mỗi màn: màn, accuracy, coverage, score, số sao, thời gian dùng, khoảng cách trung bình |
+| `challenge.csv` | Mỗi màn: chủ đề, id màn, loại, độ khó, điểm, số sao, số lần vẽ lại, thời gian |
 
 Đường dẫn `persistentDataPath`:
 - macOS: `~/Library/Application Support/<CompanyName>/VeCuChiTay/`
