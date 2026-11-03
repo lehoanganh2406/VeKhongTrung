@@ -1,32 +1,50 @@
+using System;
 using UnityEngine;
 using VeCuChiTay.Core;
 using VeCuChiTay.Inputs;
+using VeCuChiTay.Shapes;
 using VeCuChiTay.UI;
 
 namespace VeCuChiTay.Drawing
 {
     /// <summary>
-    /// Chế độ Tự do: nối thanh công cụ với DrawingManager, xử lý "xòe tay giữ 1s = xóa hết".
+    /// Chế độ Tự do:
+    /// - Nối thanh công cụ với DrawingManager.
+    /// - Xòe tay giữ GameConfig.PalmClearHold giây = xóa hết.
+    /// - Đang vẽ mà giữ yên (HoldDetector) → cắt phần rung, nhận dạng và nắn nét thành hình chuẩn.
+    /// - Mỗi nét kết thúc đều được nhận dạng và phát sự kiện StrokeRecognized (cho bảng kiểm thử/ghi log).
     /// </summary>
     public class FreeDrawMode : MonoBehaviour
     {
+        /// <summary>(kết quả, true nếu do giữ yên để nắn hình)</summary>
+        public event Action<ShapeResult, bool> StrokeRecognized;
+
         DrawingManager _drawing;
         ToolbarUI _toolbar;
-        ToastUI _toast;
+        ToastUI _toast, _shapeLabel;
+        ShapeBeautifier _beautifier;
         Camera _cam;
-        System.Action _onMenu;
+        Action _onMenu;
+
+        readonly ShapeRecognizer _recognizer = new ShapeRecognizer();
+        readonly HoldDetector _hold = new HoldDetector(GameConfig.HoldRadius, GameConfig.HoldDuration);
+        bool _endingByHold;
 
         float _palmTimer;
         bool _palmConsumed;   // đã xóa trong lần xòe tay này → chờ hạ tay
 
         public bool Active { get; private set; }
         public DrawingManager Drawing => _drawing;
+        public ShapeRecognizer Recognizer => _recognizer;
 
-        public void Init(DrawingManager drawing, ToolbarUI toolbar, ToastUI toast, Camera cam, System.Action onMenu)
+        public void Init(DrawingManager drawing, ToolbarUI toolbar, ToastUI toast, ToastUI shapeLabel,
+            ShapeBeautifier beautifier, Camera cam, Action onMenu)
         {
             _drawing = drawing;
             _toolbar = toolbar;
             _toast = toast;
+            _shapeLabel = shapeLabel;
+            _beautifier = beautifier;
             _cam = cam;
             _onMenu = onMenu;
 
@@ -42,6 +60,9 @@ namespace VeCuChiTay.Drawing
             _toolbar.SaveClicked += SavePng;
             _toolbar.MenuClicked += () => _onMenu?.Invoke();
 
+            _drawing.StrokeStarted += _ => _hold.Reset();
+            _drawing.StrokeEnded += OnStrokeEnded;
+
             _drawing.CurrentColor = GameConfig.Palette[GameConfig.DefaultColorIndex];
             _drawing.CurrentWidth = GameConfig.BrushWidths[GameConfig.DefaultWidthIndex];
             _toolbar.SetSelectedColor(GameConfig.DefaultColorIndex);
@@ -56,7 +77,7 @@ namespace VeCuChiTay.Drawing
             _drawing.ClearAll();
             _drawing.InputEnabled = true;
             _toolbar.SetVisible(true);
-            _toast.Show("Chế độ Tự do — giơ ngón trỏ để vẽ", 2f);
+            _toast.Show($"Chế độ Tự do — giơ ngón trỏ để vẽ, giữ yên {GameConfig.HoldDuration:0.#}s cuối nét để nắn hình", 3f);
         }
 
         public void Exit()
@@ -71,7 +92,74 @@ namespace VeCuChiTay.Drawing
         {
             if (!Active) return;
             UpdatePalmClear();
+            UpdateHold();
         }
+
+        // ------------------------------------------------------------------
+        // Giữ yên để nắn hình
+        // ------------------------------------------------------------------
+
+        void UpdateHold()
+        {
+            var input = HandInput.Instance;
+            var stroke = _drawing.CurrentStroke;
+            if (input == null || stroke == null || input.Gesture != GestureType.Draw)
+            {
+                _hold.Reset();
+                return;
+            }
+            _hold.Radius = GameConfig.HoldRadius;
+            _hold.Duration = GameConfig.HoldDuration;
+            bool fired = _hold.Update(input.WorldPosition, stroke.Count, Time.deltaTime);
+
+            // Chỉ nắn khi nét đủ dài (tránh vừa đặt tay xuống đã bị nắn)
+            float length = StrokeMath.PathLength(stroke.Points);
+            if (length < GameConfig.HoldMinStrokeLength) return;
+
+            if (_hold.Elapsed > GameConfig.HoldShowDelay)
+                CursorView.ReportProgress(_hold.Progress, new Color(0.6f, 1f, 0.5f));
+            if (fired) BeautifyCurrentStroke();
+        }
+
+        void BeautifyCurrentStroke()
+        {
+            var stroke = _drawing.CurrentStroke;
+            // Cắt bỏ các điểm rung từ lúc bắt đầu giữ yên
+            stroke.TrimTo(_hold.HoldStartIndex + 1);
+            var result = _recognizer.Recognize(stroke.Points);
+
+            _endingByHold = true;
+            _drawing.EndStroke(requireRelease: true);   // phải thả ngón trỏ mới vẽ nét mới
+            _endingByHold = false;
+            _hold.Reset();
+
+            Vector2 labelPos = _cam.WorldToScreenPoint(StrokeMath.Centroid(result.CleanPoints));
+            if (result.IsRecognized)
+            {
+                stroke.RecognizedAs = result.Type.ToString();
+                _beautifier.Morph(stroke, result);
+                _shapeLabel.ShowAtScreen(result.DisplayName + " ✓", labelPos, GameConfig.ShapeLabelDuration,
+                    new Color(0.6f, 1f, 0.6f));
+            }
+            else
+            {
+                _shapeLabel.ShowAtScreen("Không nhận ra hình", labelPos, GameConfig.ShapeLabelDuration,
+                    new Color(1f, 0.8f, 0.5f));
+            }
+            StrokeRecognized?.Invoke(result, true);
+        }
+
+        void OnStrokeEnded(Stroke stroke)
+        {
+            if (!Active || _endingByHold) return;
+            // Nét kết thúc bình thường: chỉ nhận dạng để thống kê, không nắn
+            var result = _recognizer.Recognize(stroke.Points);
+            StrokeRecognized?.Invoke(result, false);
+        }
+
+        // ------------------------------------------------------------------
+        // Xóa bằng xòe tay, lưu ảnh
+        // ------------------------------------------------------------------
 
         /// <summary>Xòe tay (palm) liên tục GameConfig.PalmClearHold giây → xóa hết.</summary>
         void UpdatePalmClear()

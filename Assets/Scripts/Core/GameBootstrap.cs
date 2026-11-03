@@ -1,6 +1,7 @@
 using UnityEngine;
 using VeCuChiTay.Drawing;
 using VeCuChiTay.Inputs;
+using VeCuChiTay.Shapes;
 using VeCuChiTay.UI;
 
 namespace VeCuChiTay.Core
@@ -78,11 +79,14 @@ namespace VeCuChiTay.Core
             // --- Thông báo ---
             var toast = ToastUI.Create(CursorCanvas.transform, "Toast", new Vector2(0.5f, 0f), new Vector2(0, 40),
                 GameConfig.FontSizeNormal, true);
+            var shapeLabel = ToastUI.Create(CursorCanvas.transform, "ShapeLabel", new Vector2(0.5f, 0.5f), Vector2.zero,
+                GameConfig.FontSizeLarge, false);
 
             // --- Vẽ ---
             var drawGo = new GameObject("Drawing");
             drawGo.transform.SetParent(transform, false);
             var drawing = drawGo.AddComponent<DrawingManager>();
+            var beautifier = drawGo.AddComponent<ShapeBeautifier>();
 
             // --- Chế độ Tự do ---
             var toolbar = gameObject.AddComponent<ToolbarUI>();
@@ -93,7 +97,7 @@ namespace VeCuChiTay.Core
             Flow = gameObject.AddComponent<GameFlow>();
             var menu = gameObject.AddComponent<MainMenuUI>();
             menu.Build(UICanvas, Flow.StartFreeDraw, Flow.StartChallenge, Flow.Quit);
-            free.Init(drawing, toolbar, toast, MainCamera, Flow.ShowMainMenu);
+            free.Init(drawing, toolbar, toast, shapeLabel, beautifier, MainCamera, Flow.ShowMainMenu);
             Flow.Init(menu, free, toast);
 
             // --- Debug + con trỏ (luôn nằm trên cùng) ---
