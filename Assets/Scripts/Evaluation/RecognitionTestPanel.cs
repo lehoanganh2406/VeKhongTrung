@@ -40,21 +40,21 @@ namespace VeCuChiTay.Evaluation
 
         public bool Visible => _panel != null && _panel.gameObject.activeSelf;
 
-        public void Init(Canvas canvas, FreeDrawMode free, GameFlow flow, ToastUI toast)
+        public void Init(Transform parent, FreeDrawMode free, GameFlow flow, ToastUI toast)
         {
             _free = free;
             _flow = flow;
             _toast = toast;
-            Build(canvas);
+            Build(parent);
             _free.StrokeRecognized += OnRecognized;
             _free.Drawing.StrokeStarted += OnStrokeStarted;
             _panel.gameObject.SetActive(false);
         }
 
-        void Build(Canvas canvas)
+        void Build(Transform parent)
         {
             const float w = 440f, pad = 16f;
-            var bg = UIFactory.CreatePanel(canvas.transform, "RecognitionTest", UITheme.PanelColor);
+            var bg = UIFactory.CreatePanel(parent, "RecognitionTest", UITheme.PanelColor);
             _panel = bg.rectTransform;
             UIFactory.Place(_panel, new Vector2(1f, 0.5f), new Vector2(-12f, -60f), new Vector2(w, 780f));
             UIHitTest.Register(_panel);

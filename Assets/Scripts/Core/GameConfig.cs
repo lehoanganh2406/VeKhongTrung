@@ -92,6 +92,20 @@ namespace VeCuChiTay.Core
         public static float Star3 = 85f, Star2 = 65f, Star1 = 40f;
         public static float DashLength = 0.22f, DashGap = 0.16f;
 
+        // ---------------- Giao diện responsive / mobile ----------------
+        /// <summary>DPI dùng khi Screen.dpi không xác định.</summary>
+        public static float FallbackDpi = 160f;
+        /// <summary>Cạnh nút tối thiểu (mm) cho ngón tay trẻ em.</summary>
+        public static float MinButtonMm = 9f;
+        /// <summary>Cạnh nút tối thiểu (đơn vị canvas 1920x1080) trên màn hình lớn.</summary>
+        public static float MinButtonUnits = 72f;
+        /// <summary>Cạnh nút mong muốn trên thanh công cụ (đơn vị canvas).</summary>
+        public static float ToolbarButtonSize = 96f;
+        /// <summary>Lề (world unit) giữa vùng vẽ nội dung và mép vùng chơi.</summary>
+        public static float PlayAreaPadding = 0.4f;
+        /// <summary>Số điểm tối đa một nét; vượt quá thì gộp bớt điểm (tiết kiệm bộ nhớ trên điện thoại).</summary>
+        public static int MaxPointsPerStroke = 1200;
+
         // ---------------- Giao diện ----------------
         public static float DwellTime = 1f;
         public static int FontSizeSmall = 22, FontSizeNormal = 30, FontSizeLarge = 48, FontSizeHuge = 160;

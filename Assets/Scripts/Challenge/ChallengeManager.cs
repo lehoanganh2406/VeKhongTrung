@@ -16,7 +16,10 @@ namespace VeCuChiTay.Challenge
         public enum State { Inactive, Select, Countdown, Playing, Result }
 
         public State Current { get; private set; } = State.Inactive;
+        /// <summary>Màn đang chơi, đã đặt vào vùng chơi (world).</summary>
         public TemplateShape Level { get; private set; }
+        TemplateShape _design;   // màn gốc (tọa độ thiết kế)
+        Placement _placement = Placement.Identity;
 
         /// <summary>Phát ra khi chấm điểm xong (màn, kết quả, thời gian đã dùng).</summary>
         public event Action<TemplateShape, ScoreResult, float> LevelFinished;
@@ -45,6 +48,7 @@ namespace VeCuChiTay.Challenge
             _ui.MenuClicked += () => _onMenu?.Invoke();
             _ui.FinishClicked += () => { if (Current == State.Playing) Finish(); };
             _ui.RetryClicked += () => { if (Level != null) StartLevel(Level.Index); };
+            if (PlayArea.Instance != null) { PlayArea.Instance.Changed -= Relayout; PlayArea.Instance.Changed += Relayout; }
             _ui.SelectClicked += EnterSelect;
             _ui.NextClicked += () =>
             {
@@ -81,7 +85,9 @@ namespace VeCuChiTay.Challenge
         {
             if (index < 0 || index >= TemplateLibrary.Count || !ProgressStore.IsUnlocked(index)) return;
             ResetBoard();
-            Level = TemplateLibrary.All[index];
+            _design = TemplateLibrary.All[index];
+            _placement = PlayArea.Instance != null ? PlayArea.Instance.Fit(_design.Bounds, 1.6f) : Placement.Identity;
+            Level = _design.Placed(_placement);
             _template.Show(Level);
             _drawing.CurrentColor = PlayerColor;
             _drawing.CurrentWidth = GameConfig.BrushWidths[1];
@@ -91,6 +97,35 @@ namespace VeCuChiTay.Challenge
             _lastCountdown = -1;
             _hideCountdownAt = 0f;
             Current = State.Countdown;
+        }
+
+        void OnEnable()
+        {
+            if (PlayArea.Instance != null) PlayArea.Instance.Changed += Relayout;
+        }
+
+        void OnDisable()
+        {
+            if (PlayArea.Instance != null) PlayArea.Instance.Changed -= Relayout;
+        }
+
+        /// <summary>
+        /// Màn hình đổi kích thước (hoặc HUD vừa hiện): đặt lại hình mẫu vào vùng chơi mới và biến đổi
+        /// các nét người chơi đã vẽ theo cùng phép biến đổi để vẫn khớp với mẫu.
+        /// </summary>
+        void Relayout()
+        {
+            if (_design == null || Current == State.Inactive || Current == State.Select || PlayArea.Instance == null) return;
+            var old = _placement;
+            _placement = PlayArea.Instance.Fit(_design.Bounds, 1.6f);
+            Level = _design.Placed(_placement);
+            if (Current != State.Result) _template.Show(Level);
+            foreach (var s in _drawing.Strokes)
+            {
+                var pts = new List<Vector2>(s.Points.Count);
+                foreach (var p in s.Points) pts.Add(_placement.Apply(old.Inverse(p)));
+                s.SetPoints(pts);
+            }
         }
 
         void Update()

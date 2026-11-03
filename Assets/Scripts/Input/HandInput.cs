@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using VeCuChiTay.Core;
 
@@ -7,9 +8,12 @@ namespace VeCuChiTay.Inputs
     /// <summary>
     /// Nguồn input thống nhất cho toàn game: vị trí con trỏ (world + screen) và cử chỉ.
     ///
-    /// - Nếu đang nhận gói UDP từ tracker → dùng bàn tay (vị trí được làm mượt bằng CursorSmoother).
-    /// - Nếu quá GameConfig.InputTimeout giây không có gói UDP → tự chuyển sang CHUỘT:
-    ///   giữ chuột trái = Draw, còn lại = Hover.
+    /// Có nhiều nguồn (IHandInputSource), mỗi frame chọn một nguồn theo InputMode trong Cài đặt:
+    /// - Auto: ưu tiên nguồn camera có dữ liệu (UDP Python trên desktop / MediaPipe plugin trên
+    ///   điện thoại), nếu không có thì dùng chuột/chạm (PointerSource).
+    /// - Camera: chỉ dùng camera (nếu mất dữ liệu quá InputTimeout vẫn rơi về chuột/chạm để không bị kẹt).
+    /// - Pointer: chỉ dùng chuột/chạm.
+    /// Nguồn camera được làm mượt bằng CursorSmoother; chuột/chạm thì không.
     /// Chạy trước các script khác trong frame (DefaultExecutionOrder) để mọi nơi đọc cùng một trạng thái.
     /// </summary>
     [DefaultExecutionOrder(-100)]
@@ -17,35 +21,49 @@ namespace VeCuChiTay.Inputs
     {
         public static HandInput Instance { get; private set; }
 
-        public UDPReceiver Receiver { get; private set; }
         public Camera Cam { get; private set; }
+        public UdpHandSource Udp { get; private set; }
+        public PointerSource Pointer { get; private set; }
+        public IHandInputSource MobileCamera { get; private set; }
+        public IHandInputSource ActiveSource { get; private set; }
+        public UDPReceiver Receiver => Udp?.Receiver;
 
-        public InputSource Source { get; private set; } = InputSource.Mouse;
+        /// <summary>Hand = nguồn camera (UDP/plugin), Mouse = chuột/chạm.</summary>
+        public InputSource Source => ActiveSource == Pointer ? InputSource.Mouse : InputSource.Hand;
         public GestureType Gesture { get; private set; } = GestureType.None;
-        /// <summary>Gesture ở frame trước (để phát hiện thay đổi).</summary>
         public GestureType PreviousGesture { get; private set; } = GestureType.None;
         public Vector2 WorldPosition { get; private set; }
         public Vector2 ScreenPosition { get; private set; }
-        /// <summary>Bàn tay có đang được thấy không (luôn true khi dùng chuột).</summary>
         public bool PointerVisible { get; private set; } = true;
+        public bool SupportsDwell => ActiveSource != null && ActiveSource.SupportsDwell;
 
-        public float TrackerFps { get; private set; }
-        /// <summary>Độ trễ (ms) = thời điểm Unity xử lý gói - "ts" lúc Python chụp frame.</summary>
-        public float LatencyMs { get; private set; }
+        public float TrackerFps => ActiveSource?.Fps ?? 0f;
+        public float LatencyMs => ActiveSource?.LatencyMs ?? 0f;
+        public string SourceName => ActiveSource?.Name ?? "-";
+
         /// <summary>Phát ra mỗi khi xử lý một gói UDP mới (dùng cho ghi log đánh giá).</summary>
         public event Action<HandPacket, float> PacketProcessed;
-        public event Action<InputSource> SourceChanged;
+        public event Action<IHandInputSource> SourceChanged;
 
+        readonly List<IHandInputSource> _sources = new List<IHandInputSource>();
         readonly CursorSmoother _smoother = new CursorSmoother(
             GameConfig.SmoothingAlpha, GameConfig.DeadZone, GameConfig.FastMoveDistance);
-        HandPacket _lastPacket;
-        float _lastPacketTime = -999f;
 
-        public void Init(Camera cam, UDPReceiver receiver)
+        public void Init(Camera cam, UDPReceiver receiver, IHandInputSource mobileCamera)
         {
             Instance = this;
             Cam = cam;
-            Receiver = receiver;
+            if (receiver != null)
+            {
+                Udp = new UdpHandSource(receiver);
+                Udp.PacketProcessed += (p, l) => PacketProcessed?.Invoke(p, l);
+                _sources.Add(Udp);
+            }
+            MobileCamera = mobileCamera;
+            if (mobileCamera != null) _sources.Add(mobileCamera);
+            Pointer = new PointerSource();
+            _sources.Add(Pointer);
+            ActiveSource = Pointer;
         }
 
         void Awake()
@@ -55,6 +73,7 @@ namespace VeCuChiTay.Inputs
 
         void OnDestroy()
         {
+            foreach (var s in _sources) s.Shutdown();
             if (Instance == this) Instance = null;
         }
 
@@ -62,68 +81,38 @@ namespace VeCuChiTay.Inputs
         {
             if (Cam == null) return;
             PreviousGesture = Gesture;
-            PollNetwork();
+            foreach (var s in _sources) s.Tick(Cam);
 
-            bool handActive = Time.unscaledTime - _lastPacketTime <= GameConfig.InputTimeout;
-            var newSource = handActive ? InputSource.Hand : InputSource.Mouse;
-            if (newSource != Source)
+            var chosen = ChooseSource(GameSettings.Current.inputMode);
+            if (chosen != ActiveSource)
             {
-                Source = newSource;
+                ActiveSource = chosen;
                 // Đặt lại bộ làm mượt để con trỏ không trượt từ vị trí cũ
-                if (Source == InputSource.Hand && _lastPacket != null)
-                    _smoother.Reset(ViewportToWorld(new Vector2(_lastPacket.x, _lastPacket.y)));
-                SourceChanged?.Invoke(Source);
+                _smoother.Reset(ViewportToWorld(chosen.ViewportPos));
+                SourceChanged?.Invoke(chosen);
             }
 
-            if (Source == InputSource.Hand) UpdateFromHand();
-            else UpdateFromMouse();
-
+            var src = ActiveSource;
+            PointerVisible = src.Detected;
+            Gesture = src.Detected ? src.Gesture : GestureType.None;
+            if (src.Detected || src == Pointer)
+            {
+                Vector2 target = ViewportToWorld(src.ViewportPos);
+                WorldPosition = src.NeedsSmoothing ? _smoother.Update(target, Time.unscaledDeltaTime) : target;
+                if (!src.NeedsSmoothing) _smoother.Reset(target);
+            }
             ScreenPosition = Cam.WorldToScreenPoint(WorldPosition);
         }
 
-        /// <summary>Đọc gói mới nhất từ UDPReceiver (nếu có) và parse JSON trên main thread.</summary>
-        void PollNetwork()
+        /// <summary>Chọn nguồn theo chế độ: nguồn camera có dữ liệu được ưu tiên, chuột/chạm là dự phòng.</summary>
+        IHandInputSource ChooseSource(InputMode mode)
         {
-            if (Receiver == null || !Receiver.TryGetLatest(out string json)) return;
-            HandPacket p;
-            try { p = JsonUtility.FromJson<HandPacket>(json); }
-            catch (Exception) { return; }
-            if (p == null) return;
-
-            _lastPacket = p;
-            _lastPacketTime = Time.unscaledTime;
-            TrackerFps = p.fps;
-            if (p.ts > 0)
+            if (mode != InputMode.Pointer)
             {
-                long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-                LatencyMs = Mathf.Max(0f, now - p.ts);
+                foreach (var s in _sources)
+                    if (s != Pointer && s.IsAvailable && s.HasData) return s;
             }
-            PacketProcessed?.Invoke(p, LatencyMs);
-        }
-
-        void UpdateFromHand()
-        {
-            var p = _lastPacket;
-            if (p == null || !p.detected)
-            {
-                // Mất bàn tay: giữ vị trí cũ, cử chỉ None
-                Gesture = GestureType.None;
-                PointerVisible = false;
-                return;
-            }
-            PointerVisible = true;
-            Gesture = GestureTypeExt.Parse(p.gesture);
-            Vector2 target = ViewportToWorld(new Vector2(Mathf.Clamp01(p.x), Mathf.Clamp01(p.y)));
-            WorldPosition = _smoother.Update(target, Time.unscaledDeltaTime);
-        }
-
-        void UpdateFromMouse()
-        {
-            PointerVisible = true;
-            Vector2 mouse = InputCompat.MousePosition;
-            Vector3 w = Cam.ScreenToWorldPoint(new Vector3(mouse.x, mouse.y, -Cam.transform.position.z));
-            WorldPosition = new Vector2(w.x, w.y);
-            Gesture = InputCompat.MouseHeld ? GestureType.Draw : GestureType.Hover;
+            return Pointer;
         }
 
         Vector2 ViewportToWorld(Vector2 vp)
@@ -132,6 +121,15 @@ namespace VeCuChiTay.Inputs
             return new Vector2(w.x, w.y);
         }
 
-        public string SourceName => Source == InputSource.Hand ? "Bàn tay (UDP)" : "Chuột (dự phòng)";
+        /// <summary>Danh sách tên nguồn (cho màn Cài đặt).</summary>
+        public static string ModeName(InputMode m)
+        {
+            switch (m)
+            {
+                case InputMode.Camera: return "Camera (bàn tay)";
+                case InputMode.Pointer: return Application.isMobilePlatform ? "Chạm" : "Chuột";
+                default: return "Tự động";
+            }
+        }
     }
 }

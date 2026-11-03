@@ -23,13 +23,17 @@ namespace VeCuChiTay.Core
         MainMenuUI _menu;
         FreeDrawMode _free;
         ChallengeManager _challenge;
+        SettingsUI _settings;
 
-        public void Init(MainMenuUI menu, FreeDrawMode free, ChallengeManager challenge)
+        public void Init(MainMenuUI menu, FreeDrawMode free, ChallengeManager challenge, SettingsUI settings)
         {
             _menu = menu;
             _free = free;
             _challenge = challenge;
+            _settings = settings;
         }
+
+        public void ShowSettings() => _settings.Show();
 
         void ExitModes()
         {
@@ -71,7 +75,10 @@ namespace VeCuChiTay.Core
 
         void Update()
         {
-            if (InputCompat.KeyDown(KeyCode.Escape) && CurrentScreen != GameScreen.MainMenu) ShowMainMenu();
+            // ESC (hoặc nút Back trên Android)
+            if (!InputCompat.KeyDown(KeyCode.Escape)) return;
+            if (_settings.Visible) _settings.Hide();
+            else if (CurrentScreen != GameScreen.MainMenu) ShowMainMenu();
         }
     }
 }

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using VeCuChiTay.Core;
 using VeCuChiTay.Shapes;
 
 namespace VeCuChiTay.Challenge
@@ -33,6 +34,16 @@ namespace VeCuChiTay.Challenge
                 return l;
             }
         }
+
+        /// <summary>Bản sao đã đặt vào vùng chơi (tịnh tiến + co đều).</summary>
+        public TemplateShape Placed(Placement p)
+        {
+            var t = new TemplateShape { Index = Index, Name = Name };
+            foreach (var s in Strokes) t.Strokes.Add(p.Apply(s));
+            return t;
+        }
+
+        public Rect Bounds => StrokeMath.BoundingBox(AllPoints());
 
         public List<Vector2> AllPoints()
         {

@@ -7,131 +7,209 @@ using VeCuChiTay.Core;
 namespace VeCuChiTay.UI
 {
     /// <summary>
-    /// Thanh công cụ cạnh trái của chế độ Tự do:
-    /// 5 màu, 3 độ dày, thời gian giữ để nắn hình, Hoàn tác, Xóa hết, Lưu ảnh, Menu.
-    /// Panel được đăng ký với UIHitTest để không vẽ khi con trỏ nằm trên nó.
+    /// Thanh công cụ chế độ Tự do, dùng nút biểu tượng (vẽ bằng code).
+    ///
+    /// Bố cục tự thích ứng: cạnh nút = max(ToolbarButtonSize, ~9 mm). Thử xếp DỌC ở mép trái và
+    /// NGANG ở mép dưới; mỗi kiểu tự chia nhiều cột/hàng nếu không đủ chỗ; chọn kiểu chiếm ít diện tích
+    /// vùng vẽ nhất. Tự xếp lại khi kích thước màn hình / safe area thay đổi.
+    /// Bảng màu là popup mở cạnh nút "Màu".
     /// </summary>
     public class ToolbarUI : MonoBehaviour
     {
-        const float Width = 250f, Pad = 14f, Gap = 10f;
-
         public event Action<int> ColorSelected;
         public event Action<int> WidthSelected;
         public event Action<float> HoldSelected;
         public event Action UndoClicked, ClearClicked, SaveClicked, MenuClicked;
 
-        RectTransform _panel;
-        float _y;
-        readonly List<DwellButton> _colorButtons = new List<DwellButton>();
-        readonly List<DwellButton> _widthButtons = new List<DwellButton>();
-        readonly List<DwellButton> _holdButtons = new List<DwellButton>();
+        RectTransform _parent, _panel, _palettePopup;
+        readonly List<DwellButton> _items = new List<DwellButton>();
+        readonly List<DwellButton> _swatches = new List<DwellButton>();
+        DwellButton _colorBtn, _widthBtn, _holdBtn;
+        int _widthIndex, _colorIndex;
+        float _hold;
+        Vector2 _lastParentSize;
+        bool _vertical = true;
 
         public RectTransform Panel => _panel;
+        public bool Vertical => _vertical;
 
-        public void Build(Canvas canvas)
+        public void Build(Transform parent)
         {
-            var bg = UIFactory.CreatePanel(canvas.transform, "Toolbar", UITheme.PanelColor);
+            _parent = (RectTransform)parent;
+            var bg = UIFactory.CreateRoundedPanel(parent, "Toolbar", UITheme.PanelColor);
             _panel = bg.rectTransform;
-            _y = -Pad;
-
-            Header("Màu");
-            for (int row = 0; row < 2; row++)
-            {
-                int start = row * 3, count = Mathf.Min(3, GameConfig.Palette.Length - start);
-                Row(count, 62f, i => CreateColorButton(start + i));
-            }
-
-            Header("Độ dày");
-            Row(GameConfig.BrushWidths.Length, 58f, i =>
-            {
-                int idx = i;
-                var b = UIFactory.CreateButton(_panel, "Width" + i, GameConfig.BrushWidthNames[i], Vector2.zero,
-                    () => { SetSelectedWidth(idx); WidthSelected?.Invoke(idx); }, GameConfig.FontSizeSmall);
-                _widthButtons.Add(b);
-                return b;
-            });
-
-            Header("Giữ yên để nắn hình");
-            Row(GameConfig.HoldDurationOptions.Length, 58f, i =>
-            {
-                float v = GameConfig.HoldDurationOptions[i];
-                var b = UIFactory.CreateButton(_panel, "Hold" + i, v.ToString("0.#") + "s", Vector2.zero,
-                    () => { SetSelectedHold(v); HoldSelected?.Invoke(v); }, GameConfig.FontSizeSmall);
-                _holdButtons.Add(b);
-                return b;
-            });
-
-            _y -= Gap;
-            Row(1, 64f, _ => UIFactory.CreateButton(_panel, "Undo", "Hoàn tác", Vector2.zero, () => UndoClicked?.Invoke()));
-            Row(1, 64f, _ => UIFactory.CreateButton(_panel, "Clear", "Xóa hết", Vector2.zero, () => ClearClicked?.Invoke()));
-            Row(1, 64f, _ => UIFactory.CreateButton(_panel, "Save", "Lưu ảnh", Vector2.zero, () => SaveClicked?.Invoke()));
-            Row(1, 64f, _ => UIFactory.CreateButton(_panel, "Menu", "Menu", Vector2.zero, () => MenuClicked?.Invoke()));
-
-            float height = -_y + Pad - Gap;
-            UIFactory.Place(_panel, new Vector2(0f, 0.5f), new Vector2(12f, 0f), new Vector2(Width, height));
             UIHitTest.Register(_panel);
+
+            _colorBtn = AddButton("Color", "palette", "Màu", TogglePalette);
+            _colorBtn.TintBackground = false;
+            _widthBtn = AddButton("Width", "width", GameConfig.BrushWidthNames[GameConfig.DefaultWidthIndex], () =>
+            {
+                SetSelectedWidth((_widthIndex + 1) % GameConfig.BrushWidths.Length);
+                WidthSelected?.Invoke(_widthIndex);
+            });
+            AddButton("Undo", "undo", "Hoàn tác", () => UndoClicked?.Invoke());
+            AddButton("Clear", "trash", "Xóa hết", () => ClearClicked?.Invoke());
+            AddButton("Save", "camera", "Lưu ảnh", () => SaveClicked?.Invoke());
+            _holdBtn = AddButton("Hold", "clock", "", () =>
+            {
+                var opts = GameConfig.HoldDurationOptions;
+                int i = Array.FindIndex(opts, o => Mathf.Approximately(o, _hold));
+                float v = opts[(i + 1) % opts.Length];
+                SetSelectedHold(v);
+                HoldSelected?.Invoke(v);
+            });
+            BuildPalette(parent);
         }
 
-        DwellButton CreateColorButton(int idx)
+        /// <summary>Thêm nút vào thanh (gọi Relayout() sau khi thêm xong).</summary>
+        public DwellButton AddButton(string id, string icon, string caption, Action onClick)
         {
-            Color c = GameConfig.Palette[idx];
-            var b = UIFactory.CreateButton(_panel, "Color" + idx, "", Vector2.zero,
-                () => { SetSelectedColor(idx); ColorSelected?.Invoke(idx); });
-            b.NormalColor = b.SelectedColor = c;
-            b.HoverColor = Color.Lerp(c, Color.white, 0.35f);
-            var outline = b.Background.gameObject.AddComponent<Outline>();
-            outline.effectColor = Color.white;
-            outline.effectDistance = new Vector2(4, -4);
-            outline.enabled = false;
-            _colorButtons.Add(b);
+            var b = UIFactory.CreateIconButton(_panel, id, icon, caption, Vector2.one * 96f, onClick);
+            _items.Add(b);
+            _lastParentSize = Vector2.zero;   // buộc xếp lại
             return b;
         }
 
-        void Header(string text)
+        /// <summary>Nút "Menu" luôn ở cuối thanh.</summary>
+        public void AddMenuButton() => AddButton("Menu", "home", "Menu", () => MenuClicked?.Invoke());
+
+        void BuildPalette(Transform parent)
         {
-            var t = UIFactory.CreateText(_panel, "H_" + text, text, GameConfig.FontSizeSmall, UITheme.TextDim, TextAnchor.LowerLeft);
-            UIFactory.Place(t.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, _y), new Vector2(Width - 2 * Pad, 34f));
-            t.rectTransform.pivot = new Vector2(0.5f, 1f);
-            _y -= 38f;
+            var bg = UIFactory.CreateRoundedPanel(parent, "PalettePopup", UITheme.PanelColor);
+            _palettePopup = bg.rectTransform;
+            UIHitTest.Register(_palettePopup);
+            for (int i = 0; i < GameConfig.Palette.Length; i++)
+            {
+                int idx = i;
+                Color c = GameConfig.Palette[i];
+                var b = UIFactory.CreateButton(_palettePopup, "Swatch" + i, "", Vector2.one * 96f, () =>
+                {
+                    SetSelectedColor(idx);
+                    ColorSelected?.Invoke(idx);
+                    _palettePopup.gameObject.SetActive(false);
+                });
+                b.NormalColor = b.SelectedColor = c;
+                b.HoverColor = Color.Lerp(c, Color.white, 0.35f);
+                var o = b.Background.gameObject.AddComponent<Outline>();
+                o.effectColor = Color.white;
+                o.effectDistance = new Vector2(5, -5);
+                o.enabled = false;
+                _swatches.Add(b);
+            }
+            _palettePopup.gameObject.SetActive(false);
         }
 
-        /// <summary>Xếp `count` nút trên một hàng, chia đều chiều rộng panel.</summary>
-        void Row(int count, float height, Func<int, DwellButton> create)
+        void TogglePalette()
         {
-            float inner = Width - 2 * Pad;
-            float w = (inner - Gap * (count - 1)) / count;
-            for (int i = 0; i < count; i++)
+            _palettePopup.gameObject.SetActive(!_palettePopup.gameObject.activeSelf);
+            if (_palettePopup.gameObject.activeSelf) LayoutPalette();
+        }
+
+        void Update()
+        {
+            if (_parent == null) return;
+            if (_parent.rect.size != _lastParentSize) Relayout();
+        }
+
+        /// <summary>
+        /// Chọn bố cục: với mỗi hướng tính số hàng/cột cần thiết để chứa hết nút trong không gian có sẵn,
+        /// rồi so sánh tỉ lệ diện tích bị chiếm (bề dày thanh / kích thước màn hình theo chiều vuông góc).
+        /// </summary>
+        public void Relayout()
+        {
+            _lastParentSize = _parent.rect.size;
+            Vector2 avail = _lastParentSize;
+            if (avail.x < 10 || avail.y < 10 || _items.Count == 0) return;
+            float size = Mathf.Max(GameConfig.ToolbarButtonSize, UIMetrics.MinTouch);
+            float gap = size * 0.12f, pad = gap;
+            int n = _items.Count;
+
+            int rowsFitV = Mathf.Max(1, Mathf.FloorToInt((avail.y - 2 * pad + gap) / (size + gap)));
+            int colsV = Mathf.CeilToInt(n / (float)rowsFitV);
+            float lostV = (colsV * (size + gap) + pad) / avail.x;
+
+            int colsFitH = Mathf.Max(1, Mathf.FloorToInt((avail.x * 0.92f - 2 * pad + gap) / (size + gap)));
+            int rowsH = Mathf.CeilToInt(n / (float)colsFitH);
+            float lostH = (rowsH * (size + gap) + pad) / avail.y;
+
+            _vertical = lostV <= lostH * 1.05f;
+            int cols, rows;
+            if (_vertical) { rows = Mathf.CeilToInt(n / (float)colsV); cols = colsV; }
+            else { cols = Mathf.CeilToInt(n / (float)rowsH); rows = rowsH; }
+
+            Vector2 panelSize = new Vector2(cols * size + (cols - 1) * gap + 2 * pad, rows * size + (rows - 1) * gap + 2 * pad);
+            if (_vertical) UIFactory.Place(_panel, new Vector2(0f, 0.5f), new Vector2(8f, 0f), panelSize);
+            else UIFactory.Place(_panel, new Vector2(0.5f, 0f), new Vector2(0f, 8f), panelSize);
+
+            for (int i = 0; i < n; i++)
             {
-                var b = create(i);
-                var rt = b.Rect;
-                rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
-                rt.pivot = new Vector2(0f, 1f);
-                rt.anchoredPosition = new Vector2(Pad + i * (w + Gap), _y);
-                rt.sizeDelta = new Vector2(w, height);
+                // Dọc: điền theo cột (trên→dưới); ngang: điền theo hàng (trái→phải)
+                int r = _vertical ? i % rows : i / cols;
+                int c = _vertical ? i / rows : i % cols;
+                var rt = _items[i].Rect;
+                rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0f, 1f);
+                rt.anchoredPosition = new Vector2(pad + c * (size + gap), -pad - r * (size + gap));
+                rt.sizeDelta = new Vector2(size, size);
             }
-            _y -= height + Gap;
+            if (_palettePopup.gameObject.activeSelf) LayoutPalette();
+        }
+
+        /// <summary>Popup bảng màu: cạnh phải thanh dọc, hoặc phía trên thanh ngang.</summary>
+        void LayoutPalette()
+        {
+            float size = Mathf.Max(GameConfig.ToolbarButtonSize, UIMetrics.MinTouch);
+            float gap = size * 0.15f;
+            int n = _swatches.Count;
+            Vector2 popup = _vertical
+                ? new Vector2(size + 2 * gap, n * size + (n + 1) * gap)
+                : new Vector2(n * size + (n + 1) * gap, size + 2 * gap);
+            if (_vertical)
+                UIFactory.Place(_palettePopup, new Vector2(0f, 0.5f), new Vector2(_panel.sizeDelta.x + 20f, 0f), popup);
+            else
+                UIFactory.Place(_palettePopup, new Vector2(0.5f, 0f), new Vector2(0f, _panel.sizeDelta.y + 20f), popup);
+            for (int i = 0; i < n; i++)
+            {
+                var rt = _swatches[i].Rect;
+                rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0f, 1f);
+                rt.anchoredPosition = _vertical
+                    ? new Vector2(gap, -gap - i * (size + gap))
+                    : new Vector2(gap + i * (size + gap), -gap);
+                rt.sizeDelta = new Vector2(size, size);
+            }
         }
 
         public void SetSelectedColor(int idx)
         {
-            for (int i = 0; i < _colorButtons.Count; i++)
+            _colorIndex = idx;
+            for (int i = 0; i < _swatches.Count; i++)
             {
-                var o = _colorButtons[i].Background.GetComponent<Outline>();
+                var o = _swatches[i].Background.GetComponent<Outline>();
                 if (o != null) o.enabled = i == idx;
             }
+            // Nút "Màu" mang màu đang chọn
+            Color c = GameConfig.Palette[idx];
+            _colorBtn.Background.color = Color.Lerp(c, Color.black, 0.15f);
+            if (_colorBtn.Icon != null) _colorBtn.Icon.color = c.grayscale > 0.7f ? new Color(0.2f, 0.2f, 0.3f) : Color.white;
+            _colorBtn.Label.color = _colorBtn.Icon != null ? _colorBtn.Icon.color : Color.white;
         }
 
         public void SetSelectedWidth(int idx)
         {
-            for (int i = 0; i < _widthButtons.Count; i++) _widthButtons[i].Selected = i == idx;
+            _widthIndex = idx;
+            _widthBtn.SetLabel(GameConfig.BrushWidthNames[idx]);
         }
 
         public void SetSelectedHold(float seconds)
         {
-            for (int i = 0; i < _holdButtons.Count; i++)
-                _holdButtons[i].Selected = Mathf.Approximately(GameConfig.HoldDurationOptions[i], seconds);
+            _hold = seconds;
+            _holdBtn.SetLabel(seconds.ToString("0.#") + "s");
         }
 
-        public void SetVisible(bool v) => _panel.gameObject.SetActive(v);
+        public void SetVisible(bool v)
+        {
+            _panel.gameObject.SetActive(v);
+            if (!v) _palettePopup.gameObject.SetActive(false);
+            if (v) Relayout();
+        }
     }
 }

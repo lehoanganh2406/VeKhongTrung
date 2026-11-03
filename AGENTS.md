@@ -66,3 +66,40 @@ Assets/Tests/EditMode/  unit test NUnit (ShapeRecognizer...)
 - Sau mỗi phase: rà lỗi biên dịch, chạy test nếu được, `git commit -m "Phase X: ..."`.
 - Kiểm tra biên dịch ngoài Editor: dùng `dotnet <Unity>/Resources/Scripting/DotNetSdkRoslyn/csc.dll`
   với các HintPath lấy từ file .csproj do Unity sinh.
+
+---
+
+# Nâng cấp v2 (Phase A–F): chữ viết tay, chủ đề cho trẻ em, điện thoại
+
+## Mục tiêu
+1. Tự do: nhận dạng thêm nhiều hình + CHỮ CÁI / CHỮ SỐ viết tay (nhóm nhiều nét), nắn thành nét chuẩn + nhãn "Chữ A".
+2. Thử thách cho TRẺ EM: Chủ đề → nhiều màn (chữ in hoa, chữ tiếng Việt, số, hình học, con vật, đồ vật).
+3. Build điện thoại (Android trước, iOS sau), giao diện responsive.
+
+## Trạng thái
+- [x] Phase A: input đa nền tảng + responsive
+- [ ] Phase B: $P + StrokeFont + gom nhóm nét + Dạy mẫu
+- [ ] Phase C: ThemeData/LevelData JSON (Assets/Resources/Levels), tiến độ JSON
+- [ ] Phase D: trải nghiệm trẻ em (tô từng nét, Xem mẫu, độ khó, phần thưởng)
+- [ ] Phase E: thanh công cụ Tự do (Tự nhận dạng, loại nhận dạng, Dạy mẫu)
+- [ ] Phase F: MediaPipePluginSource (#if MEDIAPIPE_PLUGIN) + GestureClassifier C#
+
+## Kiến trúc input (Phase A)
+- `IHandInputSource` {Name, IsAvailable, HasData, Detected, ViewportPos, Gesture, NeedsSmoothing, SupportsDwell, Fps, LatencyMs, Tick, Shutdown}.
+- Nguồn: `UdpHandSource` (desktop + Python), `PointerSource` (chuột / CHẠM: chạm giữ = draw),
+  `MediaPipePluginSource` (bản rỗng khi chưa có define `MEDIAPIPE_PLUGIN`).
+- `HandInput` chọn nguồn theo `GameSettings.inputMode` (Auto / Camera / Pointer): nguồn camera có dữ liệu được ưu tiên,
+  chuột/chạm là dự phòng. Giữ API cũ: `Instance, Gesture, WorldPosition, ScreenPosition, PointerVisible, Source`.
+- `InputCompat`: Pointer (chạm đầu tiên hoặc chuột) Down/Held/Up, ScrollDelta, KeyDown; legacy Input ưu tiên, rơi về Input System.
+- `DwellButton`: chuột/chạm kích hoạt khi THẢ trên nút (cho phép kéo cuộn), bàn tay kích hoạt bằng dwell; có `ClipRect`, hiệu ứng nảy.
+
+## Responsive (Phase A)
+- Canvas ScaleWithScreenSize 1920x1080 match 0.5; mọi UI nằm trong `SafeAreaPanel` (GameBootstrap.UIRoot / OverlayRoot).
+- `UIMetrics.MinTouch` = max(MinButtonUnits, 9 mm theo Screen.dpi, dự phòng 160 dpi) quy ra đơn vị canvas.
+- `PlayArea`: camera ortho chiều cao cố định; `ContentRect` = safe area trừ các panel đã `RegisterOccluder` đang hiện;
+  `Fit(designRect)` → `Placement` (co đều + tịnh tiến). Sự kiện `Changed` khi màn hình/safe area/panel đổi.
+- `ToolbarUI`: nút biểu tượng (IconFactory vẽ bằng code), tự chọn xếp dọc (trái) hay ngang (dưới), nhiều cột/hàng.
+- Mobile: khóa xoay ngang, targetFrameRate 60, không tắt màn hình; Stroke dùng buffer Vector3 + giới hạn điểm.
+- `GameSettings` (persistentDataPath/settings.json): inputMode, difficulty, soundOn, autoRecognize, recognizeKind, holdDuration.
+- Editor: menu **AirDraw/Configure Mobile Build** (Assets/Editor). Android min API **25** (Unity 6.3 không còn hỗ trợ 24),
+  IL2CPP, ARM64, landscape; quyền CAMERA chèn vào manifest bởi `AndroidCameraPermissionPostprocessor`; iOS camera usage tiếng Việt.

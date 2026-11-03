@@ -8,8 +8,11 @@ using VeCuChiTay.Inputs;
 namespace VeCuChiTay.UI
 {
     /// <summary>
-    /// Nút bấm cho điều khiển bằng tay: giữ con trỏ trên nút GameConfig.DwellTime giây thì kích hoạt
-    /// (vòng tiến trình hiện quanh con trỏ). Bấm chuột trái cũng kích hoạt ngay.
+    /// Nút bấm dùng được cho cả bàn tay (camera), chuột và CHẠM:
+    /// - Bàn tay: giữ con trỏ trên nút GameConfig.DwellTime giây thì kích hoạt (vòng tiến trình quanh con trỏ).
+    /// - Chuột/chạm: nhấn xuống trên nút rồi THẢ ra cũng trên nút → kích hoạt (giống nút điện thoại;
+    ///   nếu kéo đi để cuộn danh sách thì không kích hoạt).
+    /// - Hiệu ứng nảy (scale) khi nhấn/kích hoạt.
     ///
     /// Chống kích hoạt lặp: sau khi kích hoạt (hoặc khi nút vừa xuất hiện dưới con trỏ),
     /// con trỏ phải rời khỏi nút rồi quay lại mới được dwell tiếp.
@@ -18,6 +21,8 @@ namespace VeCuChiTay.UI
     {
         static readonly List<DwellButton> All = new List<DwellButton>();
         static int _lastClickFrame = -1;
+        /// <summary>Khi đang kéo để cuộn: bỏ qua cú thả hiện tại.</summary>
+        public static bool SuppressRelease;
 
         /// <summary>Phát ra khi bất kỳ nút nào được kích hoạt (dùng cho âm thanh).</summary>
         public static event Action<DwellButton> AnyClicked;
@@ -29,6 +34,7 @@ namespace VeCuChiTay.UI
             All.Clear();
             AnyClicked = null;
             _lastClickFrame = -1;
+            SuppressRelease = false;
         }
 
         public bool Interactable = true;
@@ -36,14 +42,21 @@ namespace VeCuChiTay.UI
         public Color NormalColor = UITheme.ButtonNormal;
         public Color HoverColor = UITheme.ButtonHover;
         public Color SelectedColor = UITheme.ButtonSelected;
+        /// <summary>Nếu đặt: nút chỉ nhận con trỏ khi con trỏ nằm trong vùng này (danh sách cuộn).</summary>
+        public RectTransform ClipRect;
+        /// <summary>Có đổi màu nền theo trạng thái không (tắt cho nút dạng ô màu).</summary>
+        public bool TintBackground = true;
 
         public RectTransform Rect { get; private set; }
         public Text Label { get; private set; }
         public Image Background { get; private set; }
+        public Image Icon { get; set; }
 
         Action _onClick;
         float _timer;
         bool _requireExit;
+        bool _pressed;
+        float _bounce;   // 0..1, giảm dần → hiệu ứng nảy
 
         public void Setup(Image bg, Text label, Action onClick)
         {
@@ -65,46 +78,64 @@ namespace VeCuChiTay.UI
             if (!All.Contains(this)) All.Add(this);
             _timer = 0f;
             _requireExit = true;
+            _pressed = false;
+            transform.localScale = Vector3.one;
         }
 
         void OnDisable()
         {
             All.Remove(this);
             _timer = 0f;
+            _pressed = false;
+        }
+
+        bool Hit(Vector2 screenPos)
+        {
+            if (Rect == null) return false;
+            if (ClipRect != null && !UIHitTest.Contains(ClipRect, screenPos)) return false;
+            return UIHitTest.Contains(Rect, screenPos);
         }
 
         public static bool AnyContains(Vector2 screenPos)
         {
             foreach (var b in All)
-                if (b != null && b.Rect != null && b.isActiveAndEnabled && UIHitTest.Contains(b.Rect, screenPos)) return true;
+                if (b != null && b.isActiveAndEnabled && b.Hit(screenPos)) return true;
             return false;
         }
 
         void Update()
         {
+            UpdateBounce();
             var input = HandInput.Instance;
             if (input == null || Rect == null) return;
 
-            bool over = input.PointerVisible && UIHitTest.Contains(Rect, input.ScreenPosition);
-            bool mouseOver = UIHitTest.Contains(Rect, InputCompat.MousePosition);
+            bool over = input.PointerVisible && Hit(input.ScreenPosition);
+            Vector2 pointer = InputCompat.PointerPosition;
+            bool pointerOver = Hit(pointer);
 
             if (!Interactable)
             {
                 _timer = 0f;
+                _pressed = false;
                 ApplyColor(false);
                 return;
             }
 
-            // 1) Bấm chuột: kích hoạt ngay
-            if (InputCompat.MouseDown && mouseOver)
+            // 1) Chuột/chạm: nhấn xuống trên nút, thả ra trên nút → kích hoạt
+            if (InputCompat.PointerDown && pointerOver)
             {
-                Click();
-                ApplyColor(true);
-                return;
+                _pressed = true;
+                _bounce = 0.5f;
             }
+            if (_pressed && InputCompat.PointerUp)
+            {
+                _pressed = false;
+                if (pointerOver && !SuppressRelease) Click();
+            }
+            if (_pressed && !InputCompat.PointerHeld && !InputCompat.PointerUp) _pressed = false;
 
-            // 2) Dwell: giữ con trỏ trên nút
-            bool dwellAllowed = input.Source == InputSource.Hand || GameConfig.DwellWithMouse;
+            // 2) Dwell: giữ con trỏ bàn tay trên nút (chỉ với nguồn camera)
+            bool dwellAllowed = input.SupportsDwell || GameConfig.DwellWithMouse;
             if (!over)
             {
                 _requireExit = false;
@@ -116,7 +147,7 @@ namespace VeCuChiTay.UI
                 CursorView.ReportProgress(_timer / GameConfig.DwellTime, UITheme.DwellRing);
                 if (_timer >= GameConfig.DwellTime) Click();
             }
-            ApplyColor(over || mouseOver);
+            ApplyColor(over || pointerOver);
         }
 
         public void Click()
@@ -126,13 +157,23 @@ namespace VeCuChiTay.UI
             _lastClickFrame = Time.frameCount;
             _timer = 0f;
             _requireExit = true;
+            _bounce = 1f;
             AnyClicked?.Invoke(this);
             _onClick?.Invoke();
         }
 
+        /// <summary>Nảy: scale = 1 + 0.12·sin(π·b)·b, b giảm dần về 0 trong ~0.25s.</summary>
+        void UpdateBounce()
+        {
+            if (_bounce <= 0f && !_pressed) return;
+            _bounce = Mathf.Max(0f, _bounce - Time.unscaledDeltaTime * 4f);
+            float s = _pressed ? 0.92f : 1f + 0.12f * Mathf.Sin(Mathf.PI * _bounce) * _bounce;
+            transform.localScale = new Vector3(s, s, 1f);
+        }
+
         void ApplyColor(bool hover)
         {
-            if (Background == null) return;
+            if (Background == null || !TintBackground && Interactable) return;
             Color c = !Interactable ? UITheme.ButtonDisabled
                 : Selected ? SelectedColor
                 : hover ? HoverColor

@@ -54,6 +54,8 @@ namespace VeCuChiTay.Drawing
             _toolbar.HoldSelected += s =>
             {
                 GameConfig.HoldDuration = s;
+                GameSettings.Current.holdDuration = s;
+                GameSettings.Current.Save();
                 _toast.Show($"Giữ yên {s:0.#} giây để nắn hình", 1.5f);
             };
             _toolbar.UndoClicked += () => _drawing.Undo();
@@ -66,6 +68,7 @@ namespace VeCuChiTay.Drawing
 
             _drawing.CurrentColor = GameConfig.Palette[GameConfig.DefaultColorIndex];
             _drawing.CurrentWidth = GameConfig.BrushWidths[GameConfig.DefaultWidthIndex];
+            _toolbar.AddMenuButton();
             _toolbar.SetSelectedColor(GameConfig.DefaultColorIndex);
             _toolbar.SetSelectedWidth(GameConfig.DefaultWidthIndex);
             _toolbar.SetSelectedHold(GameConfig.HoldDuration);

@@ -3,53 +3,98 @@ using UnityEngine;
 namespace VeCuChiTay.Inputs
 {
     /// <summary>
-    /// Đọc chuột/bàn phím. Ưu tiên Input Manager cũ (UnityEngine.Input).
-    /// Nếu Project Settings chỉ bật Input System mới (Input Manager cũ bị tắt)
-    /// thì tự dùng Input System để game không bị lỗi.
+    /// Đọc con trỏ (chuột hoặc CHẠM) và bàn phím. Ưu tiên Input Manager cũ (UnityEngine.Input);
+    /// nếu Project Settings chỉ bật Input System mới thì tự dùng Input System.
+    ///
+    /// "Pointer" = chạm đầu tiên nếu đang có ngón tay trên màn hình, ngược lại là chuột.
+    /// PointerDown/PointerUp chỉ đúng trong frame bắt đầu/kết thúc.
     /// </summary>
     public static class InputCompat
     {
-        public static Vector2 MousePosition
+        static int _cacheFrame = -1;
+        static Vector2 _pos;
+        static bool _held, _down, _up, _isTouch;
+
+        /// <summary>Thiết bị có màn hình cảm ứng (điện thoại/tablet).</summary>
+        public static bool IsMobile => Application.isMobilePlatform;
+
+        static void Refresh()
         {
-            get
-            {
+            if (_cacheFrame == Time.frameCount) return;
+            _cacheFrame = Time.frameCount;
 #if ENABLE_LEGACY_INPUT_MANAGER
-                return Input.mousePosition;
-#elif ENABLE_INPUT_SYSTEM
-                var m = UnityEngine.InputSystem.Mouse.current;
-                return m != null ? m.position.ReadValue() : Vector2.zero;
-#else
-                return Vector2.zero;
-#endif
+            if (Input.touchCount > 0)
+            {
+                var t = Input.GetTouch(0);
+                _isTouch = true;
+                _pos = t.position;
+                _down = t.phase == TouchPhase.Began;
+                _up = t.phase == TouchPhase.Ended || t.phase == TouchPhase.Canceled;
+                _held = !_up;
+                return;
             }
+            _isTouch = false;
+            _pos = Input.mousePosition;
+            _held = Input.GetMouseButton(0);
+            _down = Input.GetMouseButtonDown(0);
+            _up = Input.GetMouseButtonUp(0);
+            // Trên mobile Input giả lập chuột bằng chạm; khi không chạm thì không coi là "giữ"
+            if (IsMobile && Input.touchSupported) _held = _down = _up = false;
+#elif ENABLE_INPUT_SYSTEM
+            var ts = UnityEngine.InputSystem.Touchscreen.current;
+            if (ts != null && ts.primaryTouch.press.isPressed || ts != null && ts.primaryTouch.press.wasReleasedThisFrame)
+            {
+                var pt = ts.primaryTouch;
+                _isTouch = true;
+                _pos = pt.position.ReadValue();
+                _down = pt.press.wasPressedThisFrame;
+                _up = pt.press.wasReleasedThisFrame;
+                _held = pt.press.isPressed;
+                return;
+            }
+            _isTouch = false;
+            var m = UnityEngine.InputSystem.Mouse.current;
+            if (m != null)
+            {
+                _pos = m.position.ReadValue();
+                _held = m.leftButton.isPressed;
+                _down = m.leftButton.wasPressedThisFrame;
+                _up = m.leftButton.wasReleasedThisFrame;
+            }
+            else
+            {
+                _held = _down = _up = false;
+            }
+#else
+            _held = _down = _up = false;
+#endif
         }
 
-        public static bool MouseHeld
-        {
-            get
-            {
-#if ENABLE_LEGACY_INPUT_MANAGER
-                return Input.GetMouseButton(0);
-#elif ENABLE_INPUT_SYSTEM
-                var m = UnityEngine.InputSystem.Mouse.current;
-                return m != null && m.leftButton.isPressed;
-#else
-                return false;
-#endif
-            }
-        }
+        /// <summary>Vị trí con trỏ (pixel màn hình).</summary>
+        public static Vector2 PointerPosition { get { Refresh(); return _pos; } }
+        public static bool PointerHeld { get { Refresh(); return _held; } }
+        public static bool PointerDown { get { Refresh(); return _down; } }
+        public static bool PointerUp { get { Refresh(); return _up; } }
+        /// <summary>Con trỏ hiện tại đến từ ngón tay chạm màn hình.</summary>
+        public static bool PointerIsTouch { get { Refresh(); return _isTouch; } }
 
-        public static bool MouseDown
+        // Tên cũ (giữ tương thích)
+        public static Vector2 MousePosition => PointerPosition;
+        public static bool MouseHeld => PointerHeld;
+        public static bool MouseDown => PointerDown;
+
+        /// <summary>Lăn chuột theo trục dọc (dương = lăn lên).</summary>
+        public static float ScrollDelta
         {
             get
             {
 #if ENABLE_LEGACY_INPUT_MANAGER
-                return Input.GetMouseButtonDown(0);
+                return Input.mouseScrollDelta.y;
 #elif ENABLE_INPUT_SYSTEM
                 var m = UnityEngine.InputSystem.Mouse.current;
-                return m != null && m.leftButton.wasPressedThisFrame;
+                return m != null ? m.scroll.ReadValue().y / 120f : 0f;
 #else
-                return false;
+                return 0f;
 #endif
             }
         }

@@ -9,7 +9,7 @@ namespace VeCuChiTay.Core
     public static class RenderUtil
     {
         static Material _lineMaterial;
-        static Sprite _circle, _ring, _triangle, _white, _star;
+        static Sprite _circle, _ring, _triangle, _white, _star, _rounded;
 
         /// <summary>
         /// Material không chiếu sáng, hỗ trợ màu đỉnh (vertex color) và độ trong suốt.
@@ -54,6 +54,37 @@ namespace VeCuChiTay.Core
         public static Sprite Ring => _ring != null ? _ring : (_ring = MakeSprite(CircleTexture(128, 0.78f), "Ring"));
         public static Sprite Triangle => _triangle != null ? _triangle : (_triangle = MakeSprite(TriangleTexture(64), "Triangle"));
         public static Sprite Star => _star != null ? _star : (_star = MakeSprite(StarTexture(128), "Star"));
+        /// <summary>
+        /// Hình chữ nhật bo góc dạng 9-slice (Image.Type.Sliced): 4 góc giữ nguyên bán kính,
+        /// phần giữa co giãn → nút bo tròn ở mọi kích thước.
+        /// </summary>
+        public static Sprite RoundedRect
+        {
+            get
+            {
+                if (_rounded != null) return _rounded;
+                const int size = 64, radius = 26;
+                var tex = NewTexture(size, "RoundedTex");
+                var px = new Color32[size * size];
+                for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    // khoảng cách tới hình chữ nhật thu nhỏ (signed distance của rounded box)
+                    float cx = Mathf.Max(Mathf.Abs(x + 0.5f - size / 2f) - (size / 2f - radius), 0f);
+                    float cy = Mathf.Max(Mathf.Abs(y + 0.5f - size / 2f) - (size / 2f - radius), 0f);
+                    float d = Mathf.Sqrt(cx * cx + cy * cy);
+                    float a = Mathf.Clamp01(radius - d + 0.5f);
+                    px[y * size + x] = new Color32(255, 255, 255, (byte)(a * 255));
+                }
+                tex.SetPixels32(px);
+                tex.Apply();
+                _rounded = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0,
+                    SpriteMeshType.FullRect, new Vector4(radius, radius, radius, radius));
+                _rounded.name = "RoundedRect";
+                return _rounded;
+            }
+        }
+
         public static Sprite White => _white != null ? _white : (_white = MakeSprite(SolidTexture(4), "White"));
 
         static Sprite MakeSprite(Texture2D tex, string name)

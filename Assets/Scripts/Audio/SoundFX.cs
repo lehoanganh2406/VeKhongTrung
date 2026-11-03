@@ -1,4 +1,5 @@
 using UnityEngine;
+using VeCuChiTay.Core;
 
 namespace VeCuChiTay.Audio
 {
@@ -47,7 +48,7 @@ namespace VeCuChiTay.Audio
 
         void Play(AudioClip c, float vol = 1f)
         {
-            if (c != null && _source != null) _source.PlayOneShot(c, Volume * vol);
+            if (c != null && _source != null && GameSettings.Current.soundOn) _source.PlayOneShot(c, Volume * vol);
         }
 
         public void Click() => Play(_click, 0.6f);

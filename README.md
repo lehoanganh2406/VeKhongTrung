@@ -69,6 +69,16 @@ Thứ tự chạy Python trước hay Unity trước đều được. Nhãn debu
 > Input Manager cũ cho chuột. Nếu Unity hỏi khởi động lại Editor thì chọn Yes. Code vẫn chạy được nếu chỉ bật
 > Input System mới (lớp `InputCompat` tự chuyển).
 
+### 1.3. Điện thoại (Android / iOS)
+
+1. Menu **AirDraw → Configure Mobile Build** (cấu hình Player Settings: Android min API 25 — mức tối thiểu
+   Unity 6.3 hỗ trợ, IL2CPP, ARM64, chỉ xoay ngang, quyền camera; iOS: mô tả quyền camera tiếng Việt).
+2. File → Build Profiles → chọn Android → Switch Platform → cắm điện thoại (bật USB debugging) → **Build And Run**.
+3. Không có plugin MediaPipe thì game chơi hoàn toàn bằng **chạm**: chạm giữ để vẽ, chạm nút để chọn.
+
+Giao diện tự co giãn theo mọi màn hình (4:3, 16:9, 19.5:9), tránh tai thỏ (safe area), nút tối thiểu ~9 mm.
+Cài đặt (biểu tượng bánh răng ở menu): chọn nguồn điều khiển **Tự động / Camera / Chuột-Chạm**, bật/tắt âm thanh.
+
 ---
 
 ## 2. Điều khiển

@@ -63,7 +63,7 @@ namespace VeCuChiTay.UI
 
             _root.position = input.ScreenPosition;   // canvas overlay: position = pixel màn hình
             Color c = GestureColor(input.Gesture);
-            if (!input.PointerVisible) c.a = 0.25f;
+            if (!input.PointerVisible) c.a = input.Source == InputSource.Mouse && InputCompat.IsMobile ? 0f : 0.25f;
             _dot.color = c;
             float s = input.Gesture == GestureType.Draw ? 0.75f : 1f;   // chấm nhỏ lại khi đang vẽ
             _dot.rectTransform.localScale = Vector3.one * s;

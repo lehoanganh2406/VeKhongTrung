@@ -17,15 +17,17 @@ namespace VeCuChiTay.UI
         int _fpsFrames;
         float _gameFps;
 
-        public void Build(Canvas canvas)
+        public void Build(Transform parent)
         {
-            _bg = UIFactory.CreatePanel(canvas.transform, "DebugPanel", new Color(0, 0, 0, 0.45f));
+            _bg = UIFactory.CreateRoundedPanel(parent, "DebugPanel", new Color(0, 0, 0, 0.45f));
             UIFactory.Place(_bg.rectTransform, new Vector2(1, 1), new Vector2(-12, -12), new Vector2(380, 150));
             _text = UIFactory.CreateText(_bg.transform, "DebugText", "", GameConfig.FontSizeSmall,
                 Color.white, TextAnchor.UpperLeft);
             UIFactory.Stretch(_text.rectTransform);
             _text.rectTransform.offsetMin = new Vector2(12, 8);
             _text.rectTransform.offsetMax = new Vector2(-12, -8);
+            // Điện thoại không có phím F2 → mặc định ẩn
+            if (Application.isMobilePlatform) _bg.gameObject.SetActive(false);
         }
 
         void Update()

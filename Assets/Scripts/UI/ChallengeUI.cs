@@ -37,12 +37,14 @@ namespace VeCuChiTay.UI
         Image[] _resultStars;
         DwellButton _nextButton;
 
-        public void Build(Canvas canvas)
+        public RectTransform Hud => _hud;
+
+        public void Build(Transform parent)
         {
-            BuildSelect(canvas.transform);
-            BuildHud(canvas.transform);
-            BuildCountdown(canvas.transform);
-            BuildResult(canvas.transform);
+            BuildSelect(parent);
+            BuildHud(parent);
+            BuildCountdown(parent);
+            BuildResult(parent);
             HideAll();
         }
 

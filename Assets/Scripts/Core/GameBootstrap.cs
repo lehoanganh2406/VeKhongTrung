@@ -12,7 +12,8 @@ namespace VeCuChiTay.Core
 {
     /// <summary>
     /// Component DUY NHẤT cần gắn vào scene (vào một GameObject rỗng).
-    /// Lúc chạy tự dựng: camera orthographic, bộ nhận UDP, HandInput, các manager và toàn bộ giao diện.
+    /// Lúc chạy tự dựng: camera orthographic, vùng chơi (PlayArea), các nguồn input, manager và toàn bộ giao diện
+    /// (đặt trong SafeArea để tránh tai thỏ trên điện thoại).
     /// </summary>
     [DefaultExecutionOrder(-1000)]
     public class GameBootstrap : MonoBehaviour
@@ -20,15 +21,25 @@ namespace VeCuChiTay.Core
         public Camera MainCamera { get; private set; }
         public Canvas UICanvas { get; private set; }
         public Canvas CursorCanvas { get; private set; }
+        /// <summary>Gốc giao diện nằm trong Screen.safeArea.</summary>
+        public RectTransform UIRoot { get; private set; }
+        public RectTransform OverlayRoot { get; private set; }
         public HandInput Hand { get; private set; }
+        public PlayArea Area { get; private set; }
         public GameFlow Flow { get; private set; }
 
         void Awake()
         {
             Application.runInBackground = true;   // vẫn nhận UDP khi cửa sổ Unity mất focus
             Application.targetFrameRate = GameConfig.TargetFrameRate;
+            QualitySettings.vSyncCount = 0;       // để targetFrameRate có hiệu lực (mobile luôn theo vsync)
+            Screen.sleepTimeout = SleepTimeout.NeverSleep;
+            LockLandscape();
+            GameConfig.HoldDuration = GameSettings.Current.holdDuration;
 
             MainCamera = SetupCamera();
+            Area = gameObject.AddComponent<PlayArea>();
+            Area.Init(MainCamera);
             SetupInput();
             SetupCanvases();
             SetupGame();
@@ -37,6 +48,17 @@ namespace VeCuChiTay.Core
         void Start()
         {
             Flow.ShowMainMenu();
+        }
+
+        /// <summary>Điện thoại/tablet: chỉ cho phép xoay ngang (LandscapeLeft/Right).</summary>
+        static void LockLandscape()
+        {
+            if (!Application.isMobilePlatform) return;
+            Screen.autorotateToPortrait = false;
+            Screen.autorotateToPortraitUpsideDown = false;
+            Screen.autorotateToLandscapeLeft = true;
+            Screen.autorotateToLandscapeRight = true;
+            Screen.orientation = ScreenOrientation.AutoRotation;
         }
 
         /// <summary>Dùng lại camera có sẵn trong scene (nếu có) hoặc tạo mới; ép về orthographic.</summary>
@@ -64,24 +86,34 @@ namespace VeCuChiTay.Core
         {
             var go = new GameObject("Input");
             go.transform.SetParent(transform, false);
-            var receiver = go.AddComponent<UDPReceiver>();
-            receiver.StartListening(GameConfig.UdpPort);
+            UDPReceiver receiver = null;
+            if (!Application.isMobilePlatform)
+            {
+                receiver = go.AddComponent<UDPReceiver>();
+                receiver.StartListening(GameConfig.UdpPort);
+            }
+            // Nguồn camera trên điện thoại (cần MediaPipeUnityPlugin + define MEDIAPIPE_PLUGIN)
+            var mp = go.AddComponent<MediaPipePluginSource>();
             Hand = go.AddComponent<HandInput>();
-            Hand.Init(MainCamera, receiver);
+            Hand.Init(MainCamera, receiver, mp);
+            if (Application.isMobilePlatform && mp.IsAvailable && GameSettings.Current.inputMode != InputMode.Pointer)
+                mp.StartCamera();
         }
 
         void SetupCanvases()
         {
             UICanvas = UIFactory.CreateCanvas("UICanvas", 10);
             UICanvas.transform.SetParent(transform, false);
+            UIRoot = SafeAreaPanel.Create(UICanvas.transform);
             CursorCanvas = UIFactory.CreateCanvas("CursorCanvas", 1000);
             CursorCanvas.transform.SetParent(transform, false);
+            OverlayRoot = SafeAreaPanel.Create(CursorCanvas.transform);
         }
 
         void SetupGame()
         {
             // --- Thông báo ---
-            var toast = ToastUI.Create(CursorCanvas.transform, "Toast", new Vector2(0.5f, 0f), new Vector2(0, 40),
+            var toast = ToastUI.Create(OverlayRoot, "Toast", new Vector2(0.5f, 0f), new Vector2(0, 40),
                 GameConfig.FontSizeNormal, true);
             var shapeLabel = ToastUI.Create(CursorCanvas.transform, "ShapeLabel", new Vector2(0.5f, 0.5f), Vector2.zero,
                 GameConfig.FontSizeLarge, false);
@@ -94,7 +126,8 @@ namespace VeCuChiTay.Core
 
             // --- Chế độ Tự do ---
             var toolbar = gameObject.AddComponent<ToolbarUI>();
-            toolbar.Build(UICanvas);
+            toolbar.Build(UIRoot);
+            Area.RegisterOccluder(toolbar.Panel);
             var free = drawGo.AddComponent<FreeDrawMode>();
 
             // --- Vẽ theo mẫu ---
@@ -103,16 +136,19 @@ namespace VeCuChiTay.Core
             var templateRenderer = challengeGo.AddComponent<TemplateRenderer>();
             var heatmap = challengeGo.AddComponent<HeatmapRenderer>();
             var challengeUI = gameObject.AddComponent<ChallengeUI>();
-            challengeUI.Build(UICanvas);
+            challengeUI.Build(UIRoot);
+            Area.RegisterOccluder(challengeUI.Hud);
             var challenge = challengeGo.AddComponent<ChallengeManager>();
 
-            // --- Menu + điều phối ---
+            // --- Menu, cài đặt + điều phối ---
             Flow = gameObject.AddComponent<GameFlow>();
             var menu = gameObject.AddComponent<MainMenuUI>();
-            menu.Build(UICanvas, Flow.StartFreeDraw, Flow.StartChallenge, Flow.Quit);
+            var settings = gameObject.AddComponent<SettingsUI>();
+            menu.Build(UIRoot, Flow.StartFreeDraw, Flow.StartChallenge, Flow.ShowSettings, Flow.Quit);
             free.Init(drawing, toolbar, toast, shapeLabel, beautifier, MainCamera, Flow.ShowMainMenu);
             challenge.Init(drawing, templateRenderer, heatmap, challengeUI, Flow.ShowMainMenu);
-            Flow.Init(menu, free, challenge);
+            settings.Build(UIRoot);
+            Flow.Init(menu, free, challenge, settings);
 
             // --- Hoàn thiện: âm thanh, hiệu ứng, ghi log đánh giá, bảng kiểm thử F1 ---
             var sfx = gameObject.AddComponent<SoundFX>();
@@ -120,7 +156,7 @@ namespace VeCuChiTay.Core
             var logger = gameObject.AddComponent<EvalLogger>();
             logger.Init(Hand);
             var testPanel = gameObject.AddComponent<RecognitionTestPanel>();
-            testPanel.Init(UICanvas, free, Flow, toast);
+            testPanel.Init(UIRoot, free, Flow, toast);
 
             DwellButton.AnyClicked += _ => sfx.Click();
             free.StrokeRecognized += (r, viaHold) =>
@@ -138,7 +174,7 @@ namespace VeCuChiTay.Core
 
             // --- Debug + con trỏ (luôn nằm trên cùng) ---
             var debug = gameObject.AddComponent<DebugOverlay>();
-            debug.Build(CursorCanvas);
+            debug.Build(OverlayRoot);
             var cursor = gameObject.AddComponent<CursorView>();
             cursor.Build(CursorCanvas);
         }
