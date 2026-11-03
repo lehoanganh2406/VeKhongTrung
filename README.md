@@ -93,6 +93,9 @@ Cài đặt (biểu tượng bánh răng ở menu): chọn nguồn điều khi�
 - **Dạy mẫu** (Cài đặt → Mở bảng Dạy mẫu): chọn ký tự, vẽ rồi bấm "Lưu mẫu" vài lần để game nhận nét chữ của bé
   chính xác hơn; có nút xóa mẫu.
 - **F1**: bảng kiểm thử — chọn ký tự mong đợi, vẽ 20 lần, xem tỉ lệ đúng và top-3 kết quả mỗi lần.
+- Thanh công cụ (tự xếp dọc/ngang): Màu · Độ dày · Hoàn tác · Xóa hết · Lưu ảnh (PNG đúng độ phân giải màn hình,
+  lưu trong `persistentDataPath/Drawings`) · Thời gian giữ yên (1.5/2/3s) · **Tự nhận** (bật/tắt nắn hình) ·
+  **Loại nhận dạng** (Hình / Chữ / Cả hai) · **Dạy mẫu** · Menu.
 
 ## 2a. Chế độ Bé tập vẽ (chủ đề → màn)
 

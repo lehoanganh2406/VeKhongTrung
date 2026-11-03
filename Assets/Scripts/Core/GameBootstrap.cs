@@ -150,7 +150,6 @@ namespace VeCuChiTay.Core
             var settings = gameObject.AddComponent<SettingsUI>();
             menu.Build(UIRoot, Flow.StartFreeDraw, Flow.StartChallenge, Flow.ShowSettings, Flow.Quit);
             free.Init(drawing, toolbar, toast, shapeLabel, beautifier, MainCamera, Flow.ShowMainMenu);
-            free.FinishToolbar();
             challenge.Init(drawing, guide, demo, playUI, beautifier, confetti, burst, toast, Flow.BackToLevels);
             var themes = gameObject.AddComponent<ThemeSelectUI>();
             themes.Build(UIRoot);
@@ -166,6 +165,7 @@ namespace VeCuChiTay.Core
                     () => Levels.ProgressData.ResetAll())));
             var teach = gameObject.AddComponent<TeachPanel>();
             teach.Init(UIRoot, free, () => { if (!free.Active) Flow.StartFreeDraw(); });
+            free.FinishToolbar(() => { if (teach.Visible) teach.Hide(); else teach.Show(); });
             settings.AddActionRow("Dạy mẫu chữ",
                 ("Mở bảng Dạy mẫu", () => { settings.Hide(); teach.Show(); }),
                 ("Xóa mẫu đã dạy", () => ConfirmDialog.Show("Xóa tất cả mẫu chữ/hình đã dạy?",

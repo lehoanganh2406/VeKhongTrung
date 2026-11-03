@@ -86,8 +86,48 @@ namespace VeCuChiTay.Drawing
             _toolbar.SetVisible(false);
         }
 
-        /// <summary>Thêm nút "Menu" vào cuối thanh công cụ (gọi sau khi mọi nút khác đã được thêm).</summary>
-        public void FinishToolbar() => _toolbar.AddMenuButton();
+        DwellButton _autoBtn, _kindBtn;
+
+        /// <summary>
+        /// Thêm các nút nhận dạng: bật/tắt "Tự nhận dạng" (giữ yên để nắn), chọn loại nhận dạng
+        /// (Hình / Chữ / Cả hai), mở bảng "Dạy mẫu". Cuối cùng thêm nút "Menu".
+        /// </summary>
+        public void FinishToolbar(Action onTeach)
+        {
+            _autoBtn = _toolbar.AddButton("AutoRecognize", "magic", "Tự nhận", () =>
+            {
+                var st = GameSettings.Current;
+                st.autoRecognize = !st.autoRecognize;
+                st.Save();
+                _toast.Show(st.autoRecognize ? "Đã BẬT tự nhận dạng: giữ yên cuối nét để nắn" : "Đã TẮT tự nhận dạng", 1.5f);
+            });
+            _kindBtn = _toolbar.AddButton("RecognizeKind", "both", "Cả hai", () =>
+            {
+                var st = GameSettings.Current;
+                st.recognizeKind = (RecognizeKind)(((int)st.recognizeKind + 1) % 3);
+                st.Save();
+                _toast.Show("Nhận dạng: " + KindName(st.recognizeKind), 1.5f);
+            });
+            if (onTeach != null) _toolbar.AddButton("Teach", "teach", "Dạy mẫu", onTeach);
+            _toolbar.AddMenuButton();
+            GameSettings.Changed += RefreshRecognitionButtons;
+            RefreshRecognitionButtons();
+        }
+
+        void OnDestroy() => GameSettings.Changed -= RefreshRecognitionButtons;
+
+        public static string KindName(RecognizeKind k) =>
+            k == RecognizeKind.Shapes ? "Hình" : k == RecognizeKind.Letters ? "Chữ" : "Cả hai";
+
+        void RefreshRecognitionButtons()
+        {
+            if (_autoBtn == null) return;
+            var st = GameSettings.Current;
+            _autoBtn.Selected = st.autoRecognize;
+            UIFactory.SetIcon(_kindBtn, st.recognizeKind == RecognizeKind.Shapes ? "shape"
+                : st.recognizeKind == RecognizeKind.Letters ? "letter" : "both");
+            _kindBtn.SetLabel(KindName(st.recognizeKind));
+        }
 
         public void Enter()
         {
@@ -257,7 +297,11 @@ namespace VeCuChiTay.Drawing
         {
             string path = PngExporter.SaveCameraView(_cam);
             if (path != null) SoundFX.Instance?.Save();
-            if (path != null) _toast.Show("Đã lưu ảnh:\n" + path, 5f, new Color(0.6f, 1f, 0.7f));
+            // Điện thoại: đường dẫn dài và người dùng không mở được thư mục → chỉ báo tên file + kích thước
+            if (path != null && Application.isMobilePlatform)
+                _toast.Show($"Đã lưu tranh ({Screen.width}×{Screen.height}) vào bộ nhớ ứng dụng:\n{System.IO.Path.GetFileName(path)}",
+                    4f, new Color(0.6f, 1f, 0.7f));
+            else if (path != null) _toast.Show($"Đã lưu ảnh {Screen.width}×{Screen.height}:\n" + path, 5f, new Color(0.6f, 1f, 0.7f));
             else _toast.Show("Lưu ảnh thất bại (xem Console)", 3f, new Color(1f, 0.5f, 0.5f));
         }
     }

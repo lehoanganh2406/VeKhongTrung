@@ -81,7 +81,7 @@ Assets/Tests/EditMode/  unit test NUnit (ShapeRecognizer...)
 - [x] Phase B: $P + StrokeFont + gom nhóm nét + Dạy mẫu
 - [x] Phase C: ThemeData/LevelData JSON (Assets/Resources/Levels), tiến độ JSON
 - [x] Phase D: trải nghiệm trẻ em (tô từng nét, Xem mẫu, độ khó, phần thưởng)
-- [ ] Phase E: thanh công cụ Tự do (Tự nhận dạng, loại nhận dạng, Dạy mẫu)
+- [x] Phase E: thanh công cụ Tự do (Tự nhận dạng, loại nhận dạng, Dạy mẫu)
 - [ ] Phase F: MediaPipePluginSource (#if MEDIAPIPE_PLUGIN) + GestureClassifier C#
 
 ## Kiến trúc input (Phase A)
@@ -149,3 +149,8 @@ Assets/Tests/EditMode/  unit test NUnit (ShapeRecognizer...)
   `StickerBookUI` (nút cúp ở màn chủ đề), tô màu tươi bức vẽ, câu khen ngẫu nhiên `GameConfig.Praises`.
 - Nút bật/tắt âm thanh ở menu và HUD (GameSettings.soundOn). Nút bo tròn + nảy khi bấm (DwellButton).
 - Legacy giữ lại làm tiện ích: `Challenge/ScoreCalculator`, `TemplateShape`, `TemplateLibrary` (Densify, test).
+
+## Tự do (Phase E)
+- Thanh công cụ: Màu (popup) · Độ dày · Hoàn tác · Xóa hết · Lưu ảnh · Thời gian giữ · **Tự nhận** (bật/tắt nắn) ·
+  **Loại** (Hình / Chữ / Cả hai) · **Dạy mẫu** · Menu. `FreeDrawMode.FinishToolbar(onTeach)` thêm các nút này + Menu.
+- Lưu PNG đúng độ phân giải màn hình (PngExporter, persistentDataPath/Drawings); mobile chỉ báo tên file + kích thước.
