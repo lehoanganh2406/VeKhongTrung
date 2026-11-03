@@ -31,6 +31,13 @@ namespace VeCuChiTay.Drawing
         public float CurrentWidth = 0.12f;
         public int SortingOrder = 10;
 
+        /// <summary>Bật vẽ mà không cần thả cử chỉ trước (dùng khi hết đếm ngược).</summary>
+        public void EnableInputImmediately()
+        {
+            _inputEnabled = true;
+            _waitRelease = false;
+        }
+
         public event Action<Stroke> StrokeStarted;
         public event Action<Stroke> StrokePointAdded;
         public event Action<Stroke> StrokeEnded;

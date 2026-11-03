@@ -1,4 +1,5 @@
 using UnityEngine;
+using VeCuChiTay.Challenge;
 using VeCuChiTay.Drawing;
 using VeCuChiTay.Inputs;
 using VeCuChiTay.Shapes;
@@ -93,12 +94,22 @@ namespace VeCuChiTay.Core
             toolbar.Build(UICanvas);
             var free = drawGo.AddComponent<FreeDrawMode>();
 
+            // --- Vẽ theo mẫu ---
+            var challengeGo = new GameObject("Challenge");
+            challengeGo.transform.SetParent(transform, false);
+            var templateRenderer = challengeGo.AddComponent<TemplateRenderer>();
+            var heatmap = challengeGo.AddComponent<HeatmapRenderer>();
+            var challengeUI = gameObject.AddComponent<ChallengeUI>();
+            challengeUI.Build(UICanvas);
+            var challenge = challengeGo.AddComponent<ChallengeManager>();
+
             // --- Menu + điều phối ---
             Flow = gameObject.AddComponent<GameFlow>();
             var menu = gameObject.AddComponent<MainMenuUI>();
             menu.Build(UICanvas, Flow.StartFreeDraw, Flow.StartChallenge, Flow.Quit);
             free.Init(drawing, toolbar, toast, shapeLabel, beautifier, MainCamera, Flow.ShowMainMenu);
-            Flow.Init(menu, free, toast);
+            challenge.Init(drawing, templateRenderer, heatmap, challengeUI, Flow.ShowMainMenu);
+            Flow.Init(menu, free, challenge);
 
             // --- Debug + con trỏ (luôn nằm trên cùng) ---
             var debug = gameObject.AddComponent<DebugOverlay>();

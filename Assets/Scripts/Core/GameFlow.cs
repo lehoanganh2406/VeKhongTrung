@@ -1,4 +1,5 @@
 using UnityEngine;
+using VeCuChiTay.Challenge;
 using VeCuChiTay.Drawing;
 using VeCuChiTay.Inputs;
 using VeCuChiTay.UI;
@@ -21,24 +22,31 @@ namespace VeCuChiTay.Core
 
         MainMenuUI _menu;
         FreeDrawMode _free;
-        ToastUI _toast;
+        ChallengeManager _challenge;
 
-        public void Init(MainMenuUI menu, FreeDrawMode free, ToastUI toast)
+        public void Init(MainMenuUI menu, FreeDrawMode free, ChallengeManager challenge)
         {
             _menu = menu;
             _free = free;
-            _toast = toast;
+            _challenge = challenge;
+        }
+
+        void ExitModes()
+        {
+            if (_free.Active) _free.Exit();
+            if (_challenge.Current != ChallengeManager.State.Inactive) _challenge.Exit();
         }
 
         public void ShowMainMenu()
         {
-            if (_free.Active) _free.Exit();
+            ExitModes();
             _menu.SetVisible(true);
             CurrentScreen = GameScreen.MainMenu;
         }
 
         public void StartFreeDraw()
         {
+            ExitModes();
             _menu.SetVisible(false);
             _free.Enter();
             CurrentScreen = GameScreen.FreeDraw;
@@ -46,7 +54,10 @@ namespace VeCuChiTay.Core
 
         public void StartChallenge()
         {
-            _toast.Show("Chế độ Vẽ theo mẫu sẽ có ở Phase 4", 2f);
+            ExitModes();
+            _menu.SetVisible(false);
+            _challenge.EnterSelect();
+            CurrentScreen = GameScreen.Challenge;
         }
 
         public void Quit()

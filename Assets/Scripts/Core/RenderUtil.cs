@@ -9,7 +9,7 @@ namespace VeCuChiTay.Core
     public static class RenderUtil
     {
         static Material _lineMaterial;
-        static Sprite _circle, _ring, _triangle, _white;
+        static Sprite _circle, _ring, _triangle, _white, _star;
 
         /// <summary>
         /// Material không chiếu sáng, hỗ trợ màu đỉnh (vertex color) và độ trong suốt.
@@ -53,6 +53,7 @@ namespace VeCuChiTay.Core
         public static Sprite Circle => _circle != null ? _circle : (_circle = MakeSprite(CircleTexture(128, 0f), "Circle"));
         public static Sprite Ring => _ring != null ? _ring : (_ring = MakeSprite(CircleTexture(128, 0.78f), "Ring"));
         public static Sprite Triangle => _triangle != null ? _triangle : (_triangle = MakeSprite(TriangleTexture(64), "Triangle"));
+        public static Sprite Star => _star != null ? _star : (_star = MakeSprite(StarTexture(128), "Star"));
         public static Sprite White => _white != null ? _white : (_white = MakeSprite(SolidTexture(4), "White"));
 
         static Sprite MakeSprite(Texture2D tex, string name)
@@ -113,6 +114,49 @@ namespace VeCuChiTay.Core
             tex.SetPixels32(px);
             tex.Apply();
             return tex;
+        }
+
+        /// <summary>
+        /// Texture ngôi sao 5 cánh: kiểm tra từng pixel có nằm trong đa giác 10 đỉnh
+        /// (xen kẽ bán kính ngoài/trong) hay không, lấy mẫu 4x4 mỗi pixel để khử răng cưa.
+        /// </summary>
+        public static Texture2D StarTexture(int size)
+        {
+            var tex = NewTexture(size, "StarTex");
+            var poly = new Vector2[10];
+            float c = (size - 1) * 0.5f, rOut = size * 0.48f, rIn = rOut * 0.42f;
+            for (int i = 0; i < 10; i++)
+            {
+                float a = Mathf.PI / 2f + i * Mathf.PI / 5f;
+                float r = i % 2 == 0 ? rOut : rIn;
+                poly[i] = new Vector2(c + Mathf.Cos(a) * r, c + Mathf.Sin(a) * r - size * 0.03f);
+            }
+            var px = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                int inside = 0;
+                for (int sy = 0; sy < 4; sy++)
+                for (int sx = 0; sx < 4; sx++)
+                    if (PointInPolygon(new Vector2(x + (sx + 0.5f) / 4f - 0.5f, y + (sy + 0.5f) / 4f - 0.5f), poly)) inside++;
+                px[y * size + x] = new Color32(255, 255, 255, (byte)(inside * 255 / 16));
+            }
+            tex.SetPixels32(px);
+            tex.Apply();
+            return tex;
+        }
+
+        /// <summary>Thuật toán bắn tia (ray casting): đếm số cạnh cắt tia ngang từ điểm sang phải.</summary>
+        static bool PointInPolygon(Vector2 p, Vector2[] poly)
+        {
+            bool inside = false;
+            for (int i = 0, j = poly.Length - 1; i < poly.Length; j = i++)
+            {
+                if ((poly[i].y > p.y) != (poly[j].y > p.y) &&
+                    p.x < (poly[j].x - poly[i].x) * (p.y - poly[i].y) / (poly[j].y - poly[i].y) + poly[i].x)
+                    inside = !inside;
+            }
+            return inside;
         }
 
         static Texture2D SolidTexture(int size)
