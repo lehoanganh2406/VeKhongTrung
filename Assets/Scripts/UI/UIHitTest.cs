@@ -11,6 +11,9 @@ namespace VeCuChiTay.UI
     {
         static readonly List<RectTransform> Blockers = new List<RectTransform>();
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() => Blockers.Clear();
+
         public static void Register(RectTransform rt)
         {
             if (rt != null && !Blockers.Contains(rt)) Blockers.Add(rt);

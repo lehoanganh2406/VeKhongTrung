@@ -18,7 +18,7 @@ namespace VeCuChiTay.UI
         public static ToastUI Create(Transform parent, string name, Vector2 anchor, Vector2 pos, int fontSize, bool background)
         {
             var rt = UIFactory.CreateRect(parent, name);
-            UIFactory.Place(rt, anchor, pos, new Vector2(1100, fontSize * 2.2f));
+            UIFactory.Place(rt, anchor, pos, new Vector2(1500, fontSize * 3.6f));
             var toast = rt.gameObject.AddComponent<ToastUI>();
             toast._defaultAnchor = anchor;
             toast._defaultPos = pos;

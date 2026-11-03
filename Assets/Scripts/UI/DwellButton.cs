@@ -22,6 +22,15 @@ namespace VeCuChiTay.UI
         /// <summary>Phát ra khi bất kỳ nút nào được kích hoạt (dùng cho âm thanh).</summary>
         public static event Action<DwellButton> AnyClicked;
 
+        /// <summary>Xóa trạng thái static mỗi lần vào Play (cần khi tắt Domain Reload).</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            All.Clear();
+            AnyClicked = null;
+            _lastClickFrame = -1;
+        }
+
         public bool Interactable = true;
         public bool Selected;
         public Color NormalColor = UITheme.ButtonNormal;
@@ -67,7 +76,7 @@ namespace VeCuChiTay.UI
         public static bool AnyContains(Vector2 screenPos)
         {
             foreach (var b in All)
-                if (b != null && b.isActiveAndEnabled && UIHitTest.Contains(b.Rect, screenPos)) return true;
+                if (b != null && b.Rect != null && b.isActiveAndEnabled && UIHitTest.Contains(b.Rect, screenPos)) return true;
             return false;
         }
 

@@ -29,3 +29,6 @@ __pycache__/
 *.pyc
 .venv/
 venv/
+
+# Mọi thư mục con trong PythonTracker (virtualenv)
+PythonTracker/*/

@@ -1,6 +1,9 @@
 using UnityEngine;
+using VeCuChiTay.Audio;
 using VeCuChiTay.Challenge;
 using VeCuChiTay.Drawing;
+using VeCuChiTay.Effects;
+using VeCuChiTay.Evaluation;
 using VeCuChiTay.Inputs;
 using VeCuChiTay.Shapes;
 using VeCuChiTay.UI;
@@ -110,6 +113,28 @@ namespace VeCuChiTay.Core
             free.Init(drawing, toolbar, toast, shapeLabel, beautifier, MainCamera, Flow.ShowMainMenu);
             challenge.Init(drawing, templateRenderer, heatmap, challengeUI, Flow.ShowMainMenu);
             Flow.Init(menu, free, challenge);
+
+            // --- Hoàn thiện: âm thanh, hiệu ứng, ghi log đánh giá, bảng kiểm thử F1 ---
+            var sfx = gameObject.AddComponent<SoundFX>();
+            var burst = challengeGo.AddComponent<StarBurst>();
+            var logger = gameObject.AddComponent<EvalLogger>();
+            logger.Init(Hand);
+            var testPanel = gameObject.AddComponent<RecognitionTestPanel>();
+            testPanel.Init(UICanvas, free, Flow, toast);
+
+            DwellButton.AnyClicked += _ => sfx.Click();
+            free.StrokeRecognized += (r, viaHold) =>
+            {
+                if (!viaHold) return;
+                if (r.IsRecognized) sfx.Ding(); else sfx.Fail();
+            };
+            challenge.CountdownTick += n => { if (n > 0) sfx.Beep(); else sfx.Go(); };
+            challenge.LevelFinished += (level, result, timeUsed) =>
+            {
+                sfx.Stars(result.Stars);
+                if (result.Stars >= 3) burst.Play(StrokeMath.BoundingBox(level.AllPoints()).center);
+                logger.LogChallenge(level, result, timeUsed);
+            };
 
             // --- Debug + con trỏ (luôn nằm trên cùng) ---
             var debug = gameObject.AddComponent<DebugOverlay>();

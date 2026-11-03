@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using VeCuChiTay.Audio;
 using VeCuChiTay.Core;
 using VeCuChiTay.Inputs;
 using VeCuChiTay.Shapes;
@@ -185,12 +186,14 @@ namespace VeCuChiTay.Drawing
         void ClearAll()
         {
             _drawing.ClearAll();
+            SoundFX.Instance?.Clear();
             _toast.Show("Đã xóa hết", 1.2f);
         }
 
         void SavePng()
         {
             string path = PngExporter.SaveCameraView(_cam);
+            if (path != null) SoundFX.Instance?.Save();
             if (path != null) _toast.Show("Đã lưu ảnh:\n" + path, 5f, new Color(0.6f, 1f, 0.7f));
             else _toast.Show("Lưu ảnh thất bại (xem Console)", 3f, new Color(1f, 0.5f, 0.5f));
         }

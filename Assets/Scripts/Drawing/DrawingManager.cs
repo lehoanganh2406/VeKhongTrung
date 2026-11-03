@@ -132,6 +132,13 @@ namespace VeCuChiTay.Drawing
             s.Destroy();
         }
 
+        /// <summary>Xóa một nét cụ thể (không phải nét đang vẽ).</summary>
+        public void RemoveStroke(Stroke s)
+        {
+            if (s == null || s == _current) return;
+            if (_strokes.Remove(s)) s.Destroy();
+        }
+
         public void ClearAll()
         {
             _current = null;
