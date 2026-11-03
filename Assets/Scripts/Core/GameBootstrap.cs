@@ -1,4 +1,5 @@
 using UnityEngine;
+using VeCuChiTay.Drawing;
 using VeCuChiTay.Inputs;
 using VeCuChiTay.UI;
 
@@ -15,6 +16,7 @@ namespace VeCuChiTay.Core
         public Canvas UICanvas { get; private set; }
         public Canvas CursorCanvas { get; private set; }
         public HandInput Hand { get; private set; }
+        public GameFlow Flow { get; private set; }
 
         void Awake()
         {
@@ -23,7 +25,13 @@ namespace VeCuChiTay.Core
 
             MainCamera = SetupCamera();
             SetupInput();
-            SetupUI();
+            SetupCanvases();
+            SetupGame();
+        }
+
+        void Start()
+        {
+            Flow.ShowMainMenu();
         }
 
         /// <summary>Dùng lại camera có sẵn trong scene (nếu có) hoặc tạo mới; ép về orthographic.</summary>
@@ -57,16 +65,40 @@ namespace VeCuChiTay.Core
             Hand.Init(MainCamera, receiver);
         }
 
-        void SetupUI()
+        void SetupCanvases()
         {
             UICanvas = UIFactory.CreateCanvas("UICanvas", 10);
             UICanvas.transform.SetParent(transform, false);
             CursorCanvas = UIFactory.CreateCanvas("CursorCanvas", 1000);
             CursorCanvas.transform.SetParent(transform, false);
+        }
 
+        void SetupGame()
+        {
+            // --- Thông báo ---
+            var toast = ToastUI.Create(CursorCanvas.transform, "Toast", new Vector2(0.5f, 0f), new Vector2(0, 40),
+                GameConfig.FontSizeNormal, true);
+
+            // --- Vẽ ---
+            var drawGo = new GameObject("Drawing");
+            drawGo.transform.SetParent(transform, false);
+            var drawing = drawGo.AddComponent<DrawingManager>();
+
+            // --- Chế độ Tự do ---
+            var toolbar = gameObject.AddComponent<ToolbarUI>();
+            toolbar.Build(UICanvas);
+            var free = drawGo.AddComponent<FreeDrawMode>();
+
+            // --- Menu + điều phối ---
+            Flow = gameObject.AddComponent<GameFlow>();
+            var menu = gameObject.AddComponent<MainMenuUI>();
+            menu.Build(UICanvas, Flow.StartFreeDraw, Flow.StartChallenge, Flow.Quit);
+            free.Init(drawing, toolbar, toast, MainCamera, Flow.ShowMainMenu);
+            Flow.Init(menu, free, toast);
+
+            // --- Debug + con trỏ (luôn nằm trên cùng) ---
             var debug = gameObject.AddComponent<DebugOverlay>();
             debug.Build(CursorCanvas);
-
             var cursor = gameObject.AddComponent<CursorView>();
             cursor.Build(CursorCanvas);
         }
