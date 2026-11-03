@@ -81,7 +81,20 @@ Cài đặt (biểu tượng bánh răng ở menu): chọn nguồn điều khi�
 
 ---
 
-## 2. Điều khiển
+## 2. Chế độ Tự do: nhận dạng hình và chữ viết tay
+
+- Vẽ một hình hoặc viết một chữ (có thể nhiều nét — các nét cách nhau không quá 1.5 giây được gom thành một nhóm),
+  rồi **giữ yên** ngón tay ở cuối nét cuối cùng → cả nhóm được nắn thành nét chuẩn đẹp, đặt đúng chỗ, kèm nhãn
+  "Chữ A" / "Số 5" / "Ngôi sao". Không nhận ra thì giữ nét gốc và hiện "Chưa nhận ra, thử lại nhé!".
+- Nhận dạng được: hình cơ bản (thẳng, tròn, ellipse, tam giác, tứ giác, chữ nhật, vuông), ngôi sao, trái tim, mũi tên,
+  hình thoi, ngũ giác, lục giác, trăng khuyết, dấu tích, dấu cộng, đám mây, giọt nước; chữ in hoa A–Z, chữ thường a–z,
+  29 chữ cái tiếng Việt (ă â đ ê ô ơ ư), chữ số 0–9.
+- Thuật toán: 1 nét → nhận dạng hình học; còn lại → **$P Point-Cloud Recognizer** (không phụ thuộc thứ tự, hướng nét).
+- **Dạy mẫu** (Cài đặt → Mở bảng Dạy mẫu): chọn ký tự, vẽ rồi bấm "Lưu mẫu" vài lần để game nhận nét chữ của bé
+  chính xác hơn; có nút xóa mẫu.
+- **F1**: bảng kiểm thử — chọn ký tự mong đợi, vẽ 20 lần, xem tỉ lệ đúng và top-3 kết quả mỗi lần.
+
+## 2b. Điều khiển
 
 ### Bảng cử chỉ
 

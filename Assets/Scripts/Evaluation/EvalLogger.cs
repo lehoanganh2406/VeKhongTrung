@@ -5,7 +5,7 @@ using UnityEngine;
 using VeCuChiTay.Challenge;
 using VeCuChiTay.Core;
 using VeCuChiTay.Inputs;
-using VeCuChiTay.Shapes;
+using VeCuChiTay.Recognition;
 
 namespace VeCuChiTay.Evaluation
 {
@@ -98,22 +98,22 @@ namespace VeCuChiTay.Evaluation
             _latCount = 0;
         }
 
-        /// <summary>expected = null nếu không biết hình mong đợi (vẽ tự do).</summary>
-        public void LogRecognition(string context, bool viaHold, ShapeType? expected, ShapeResult r)
+        /// <summary>expectedId = null nếu không biết hình mong đợi (vẽ tự do).</summary>
+        public void LogRecognition(string context, bool viaHold, string expectedId, RecognitionResult r)
         {
             if (_recog == null || r == null) return;
-            string correct = expected.HasValue ? (expected.Value == r.Type ? "1" : "0") : "";
+            string correct = expectedId != null ? (r.Id != null && StrokeFont.AreConfusable(expectedId, r.Id) ? "1" : "0") : "";
             _recog.WriteLine(string.Join(",",
-                Now(), context, viaHold ? "1" : "0", expected.HasValue ? expected.Value.ToString() : "",
-                r.Type.ToString(), F(r.Confidence), correct, Quote(r.Debug)));
+                Now(), context, viaHold ? "1" : "0", expectedId ?? "", r.Id ?? "", F(r.Score), correct,
+                Quote(r.Method + " | " + r.TopText())));
         }
 
-        /// <summary>Dòng tổng kết một đợt kiểm thử (ví dụ 20 lần vẽ một hình).</summary>
-        public void LogRecognitionSummary(ShapeType expected, int correct, int total)
+        /// <summary>Dòng tổng kết một đợt kiểm thử (ví dụ 20 lần vẽ một ký tự).</summary>
+        public void LogRecognitionSummary(string expectedId, int correct, int total)
         {
             if (_recog == null) return;
             _recog.WriteLine(string.Join(",",
-                Now(), "test_summary", "", expected.ToString(), "", "",
+                Now(), "test_summary", "", expectedId, "", "",
                 F(total > 0 ? correct / (float)total : 0f), Quote($"{correct}/{total}")));
         }
 

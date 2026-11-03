@@ -146,9 +146,16 @@ namespace VeCuChiTay.Core
             var settings = gameObject.AddComponent<SettingsUI>();
             menu.Build(UIRoot, Flow.StartFreeDraw, Flow.StartChallenge, Flow.ShowSettings, Flow.Quit);
             free.Init(drawing, toolbar, toast, shapeLabel, beautifier, MainCamera, Flow.ShowMainMenu);
+            free.FinishToolbar();
             challenge.Init(drawing, templateRenderer, heatmap, challengeUI, Flow.ShowMainMenu);
             settings.Build(UIRoot);
             Flow.Init(menu, free, challenge, settings);
+            var teach = gameObject.AddComponent<TeachPanel>();
+            teach.Init(UIRoot, free, () => { if (!free.Active) Flow.StartFreeDraw(); });
+            settings.AddActionRow("Dạy mẫu chữ",
+                ("Mở bảng Dạy mẫu", () => { settings.Hide(); teach.Show(); }),
+                ("Xóa mẫu đã dạy", () => ConfirmDialog.Show("Xóa tất cả mẫu chữ/hình đã dạy?",
+                    () => Recognition.CustomTemplateStore.Remove(null))));
 
             // --- Hoàn thiện: âm thanh, hiệu ứng, ghi log đánh giá, bảng kiểm thử F1 ---
             var sfx = gameObject.AddComponent<SoundFX>();
@@ -159,7 +166,7 @@ namespace VeCuChiTay.Core
             testPanel.Init(UIRoot, free, Flow, toast);
 
             DwellButton.AnyClicked += _ => sfx.Click();
-            free.StrokeRecognized += (r, viaHold) =>
+            free.GroupRecognized += (r, viaHold) =>
             {
                 if (!viaHold) return;
                 if (r.IsRecognized) sfx.Ding(); else sfx.Fail();
@@ -171,6 +178,8 @@ namespace VeCuChiTay.Core
                 if (result.Stars >= 3) burst.Play(StrokeMath.BoundingBox(level.AllPoints()).center);
                 logger.LogChallenge(level, result, timeUsed);
             };
+
+            ConfirmDialog.Init(OverlayRoot);
 
             // --- Debug + con trỏ (luôn nằm trên cùng) ---
             var debug = gameObject.AddComponent<DebugOverlay>();

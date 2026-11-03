@@ -73,9 +73,25 @@ namespace VeCuChiTay.Core
         /// <summary>Sai số trung bình tối đa (theo đường chéo) để chấp nhận đa giác.</summary>
         public static float PolygonMaxError = 0.06f;
 
+        // ---------------- Nhận dạng chữ viết tay / $P ----------------
+        /// <summary>Các nét cách nhau không quá chừng này (giây) được gom vào cùng một nhóm (một chữ).</summary>
+        public static float StrokeGroupTimeout = 1.5f;
+        /// <summary>Số điểm resample của $P.</summary>
+        public static int PDollarPoints = 32;
+        /// <summary>Khoảng cách trung bình mỗi điểm (khung bao = 1) ứng với điểm số 0.</summary>
+        public static float PDollarDistanceScale = 0.25f;
+        /// <summary>Điểm $P tối thiểu để chấp nhận kết quả.</summary>
+        public static float PDollarAccept = 0.72f;
+        /// <summary>Độ tin cậy tối thiểu của nhận dạng hình học (nhóm 1 nét) để dùng luôn kết quả.</summary>
+        public static float GeometricAccept = 0.3f;
+        /// <summary>Nhóm 1 nét: $P thắng hình học nếu điểm hình $P khác cao hơn điểm $P của hình học ít nhất chừng này.</summary>
+        public static float PDollarOverGeometricMargin = 0.04f;
+        /// <summary>Số lần vẽ gợi ý khi "Dạy mẫu" một ký tự.</summary>
+        public static int TeachSamplesSuggested = 3;
+
         // ---------------- Làm đẹp ----------------
         public static float MorphDuration = 0.3f;
-        public static float ShapeLabelDuration = 1f;
+        public static float ShapeLabelDuration = 1.5f;
 
         // ---------------- Vẽ theo mẫu ----------------
         public static float ChallengeTime = 30f;

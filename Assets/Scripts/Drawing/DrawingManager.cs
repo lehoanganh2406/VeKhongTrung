@@ -42,6 +42,9 @@ namespace VeCuChiTay.Drawing
         public event Action<Stroke> StrokePointAdded;
         public event Action<Stroke> StrokeEnded;
         public event Action Cleared;
+        public event Action<Stroke> StrokeRemoved;
+
+        public Transform Root => _root;
 
         readonly List<Stroke> _strokes = new List<Stroke>();
         Stroke _current;
@@ -117,6 +120,7 @@ namespace VeCuChiTay.Drawing
             if (_current == null) return;
             var s = _current;
             _current = null;
+            s.EndTime = Time.time;
             if (requireRelease) _waitRelease = true;
             StrokeEnded?.Invoke(s);
         }
@@ -129,14 +133,37 @@ namespace VeCuChiTay.Drawing
             else if (_strokes.Count > 0) s = _strokes[_strokes.Count - 1];
             if (s == null) return;
             _strokes.Remove(s);
+            StrokeRemoved?.Invoke(s);
             s.Destroy();
+        }
+
+        /// <summary>Thêm một nét hoàn chỉnh (ví dụ nét chuẩn sau khi nắn).</summary>
+        public Stroke AddStroke(IList<Vector2> pts, Color color, float width)
+        {
+            var s = new Stroke(_root, color, width, SortingOrder, $"Stroke_{_strokes.Count}");
+            s.SetPoints(pts);
+            s.EndTime = Time.time;
+            _strokes.Add(s);
+            return s;
+        }
+
+        /// <summary>Nét tạm (không nằm trong danh sách, không hoàn tác được) — dùng cho hiệu ứng.</summary>
+        public Stroke CreateDetachedStroke(IList<Vector2> pts, Color color, float width)
+        {
+            var s = new Stroke(_root, color, width, SortingOrder, "TempStroke");
+            s.SetPoints(pts);
+            return s;
         }
 
         /// <summary>Xóa một nét cụ thể (không phải nét đang vẽ).</summary>
         public void RemoveStroke(Stroke s)
         {
             if (s == null || s == _current) return;
-            if (_strokes.Remove(s)) s.Destroy();
+            if (_strokes.Remove(s))
+            {
+                StrokeRemoved?.Invoke(s);
+                s.Destroy();
+            }
         }
 
         public void ClearAll()

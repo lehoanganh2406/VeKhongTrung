@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
@@ -6,37 +5,31 @@ using UnityEngine.UI;
 using VeCuChiTay.Core;
 using VeCuChiTay.Drawing;
 using VeCuChiTay.Inputs;
-using VeCuChiTay.Shapes;
+using VeCuChiTay.Recognition;
 using VeCuChiTay.UI;
 
 namespace VeCuChiTay.Evaluation
 {
     /// <summary>
     /// Bảng kiểm thử nhận dạng (bật/tắt bằng F1, chạy trong chế độ Tự do):
-    /// chọn hình mong đợi → vẽ GameConfig.RecognitionTestTrials (20) lần → hiện tỉ lệ nhận dạng đúng
-    /// và phân bố kết quả. Mỗi nét vẽ (kết thúc bình thường hoặc giữ yên để nắn) tính là một lần thử.
-    /// Khi bắt đầu nét mới, các nét cũ được xóa để màn hình gọn.
+    /// chọn ký tự / hình mong đợi → vẽ GameConfig.RecognitionTestTrials (20) lần → tỉ lệ nhận đúng.
+    /// Mỗi NHÓM NÉT (nắn bằng giữ yên hoặc hết thời gian gom nhóm) là một lần thử.
+    /// Mỗi lần hiện top-3 kết quả kèm điểm. Khi bắt đầu nhóm nét mới, nét cũ được xóa cho gọn.
     /// </summary>
     public class RecognitionTestPanel : MonoBehaviour
     {
-        static readonly ShapeType[] Choices =
-        {
-            ShapeType.Line, ShapeType.Circle, ShapeType.Ellipse, ShapeType.Triangle,
-            ShapeType.Rectangle, ShapeType.Square, ShapeType.Quadrilateral,
-        };
-
         RectTransform _panel;
         Text _stats;
-        readonly List<DwellButton> _choiceButtons = new List<DwellButton>();
+        GlyphPicker _picker;
 
         FreeDrawMode _free;
         GameFlow _flow;
         ToastUI _toast;
 
-        ShapeType? _expected;
+        string _expected;
         int _trials, _correct;
-        readonly Dictionary<ShapeType, int> _histogram = new Dictionary<ShapeType, int>();
-        string _last = "";
+        readonly Dictionary<string, int> _histogram = new Dictionary<string, int>();
+        readonly List<string> _history = new List<string>();
 
         public bool Visible => _panel != null && _panel.gameObject.activeSelf;
 
@@ -46,53 +39,54 @@ namespace VeCuChiTay.Evaluation
             _flow = flow;
             _toast = toast;
             Build(parent);
-            _free.StrokeRecognized += OnRecognized;
+            _free.GroupRecognized += OnRecognized;
             _free.Drawing.StrokeStarted += OnStrokeStarted;
             _panel.gameObject.SetActive(false);
         }
 
         void Build(Transform parent)
         {
-            const float w = 440f, pad = 16f;
-            var bg = UIFactory.CreatePanel(parent, "RecognitionTest", UITheme.PanelColor);
+            const float w = 560f, pad = 16f;
+            var bg = UIFactory.CreateRoundedPanel(parent, "RecognitionTest", UITheme.PanelColor);
             _panel = bg.rectTransform;
-            UIFactory.Place(_panel, new Vector2(1f, 0.5f), new Vector2(-12f, -60f), new Vector2(w, 780f));
+            _panel.anchorMin = new Vector2(1f, 0f);
+            _panel.anchorMax = new Vector2(1f, 1f);
+            _panel.pivot = new Vector2(1f, 0.5f);
+            _panel.anchoredPosition = new Vector2(-8f, 0f);
+            _panel.sizeDelta = new Vector2(w, -16f);
             UIHitTest.Register(_panel);
+            PlayArea.Instance?.RegisterOccluder(_panel);
 
-            var title = UIFactory.CreateText(_panel, "Title", "KIỂM THỬ NHẬN DẠNG (F1)", 28, UITheme.Accent,
+            var title = UIFactory.CreateText(_panel, "Title", "KIỂM THỬ NHẬN DẠNG (F1)", 30, UITheme.Accent,
                 TextAnchor.MiddleCenter, FontStyle.Bold);
-            UIFactory.Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -pad), new Vector2(w - 2 * pad, 40));
-            var hint = UIFactory.CreateText(_panel, "Hint", "Chọn hình mong đợi rồi vẽ hình đó " +
-                GameConfig.RecognitionTestTrials + " lần", 22, UITheme.TextDim);
-            UIFactory.Place(hint.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -60), new Vector2(w - 2 * pad, 34));
+            UIFactory.Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -pad), new Vector2(w - 2 * pad, 44));
 
-            float bw = (w - 3 * pad) / 2f, bh = 58f;
-            for (int i = 0; i < Choices.Length; i++)
-            {
-                var type = Choices[i];
-                var b = UIFactory.CreateButton(_panel, "Choice" + type, type.ToVietnamese(), new Vector2(bw, bh),
-                    () => Select(type), 24);
-                var rt = b.Rect;
-                rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0f, 1f);
-                rt.anchoredPosition = new Vector2(pad + (i % 2) * (bw + pad), -104f - (i / 2) * (bh + 10f));
-                _choiceButtons.Add(b);
-            }
+            // Lưới chọn ký tự (nửa trên)
+            var area = UIFactory.CreateRect(_panel, "PickerArea");
+            area.anchorMin = new Vector2(0f, 0.5f);
+            area.anchorMax = new Vector2(1f, 1f);
+            area.offsetMin = new Vector2(pad, 0f);
+            area.offsetMax = new Vector2(-pad, -70f);
+            _picker = GlyphPicker.Create(area);
+            _picker.Picked += Select;
 
             _stats = UIFactory.CreateText(_panel, "Stats", "", 24, Color.white, TextAnchor.UpperLeft);
             var srt = _stats.rectTransform;
-            srt.anchorMin = srt.anchorMax = srt.pivot = new Vector2(0f, 1f);
-            srt.anchoredPosition = new Vector2(pad, -380f);
-            srt.sizeDelta = new Vector2(w - 2 * pad, 300f);
+            srt.anchorMin = new Vector2(0f, 0f);
+            srt.anchorMax = new Vector2(1f, 0.5f);
+            srt.offsetMin = new Vector2(pad, 100f);
+            srt.offsetMax = new Vector2(-pad, -10f);
+            _stats.verticalOverflow = VerticalWrapMode.Truncate;
 
-            var reset = UIFactory.CreateButton(_panel, "Reset", "Đặt lại", new Vector2(w - 2 * pad, 60f), ResetStats, 26);
-            UIFactory.Place(reset.Rect, new Vector2(0.5f, 0f), new Vector2(0, pad), new Vector2(w - 2 * pad, 60f));
+            var size = new Vector2(w - 2 * pad, Mathf.Max(70f, UIMetrics.MinTouch));
+            var reset = UIFactory.CreateButton(_panel, "Reset", "Đặt lại", size, ResetStats, 28);
+            UIFactory.Place(reset.Rect, new Vector2(0.5f, 0f), new Vector2(0, pad), size);
             Refresh();
         }
 
         void Update()
         {
             if (InputCompat.KeyDown(KeyCode.F1)) Toggle();
-            // Rời chế độ Tự do thì ẩn bảng
             if (Visible && !_free.Active) _panel.gameObject.SetActive(false);
         }
 
@@ -108,12 +102,11 @@ namespace VeCuChiTay.Evaluation
             Refresh();
         }
 
-        void Select(ShapeType type)
+        void Select(string id)
         {
-            _expected = type;
-            for (int i = 0; i < Choices.Length; i++) _choiceButtons[i].Selected = Choices[i] == type;
+            _expected = id;
             ResetStats();
-            _toast.Show($"Kiểm thử: hãy vẽ {type.ToVietnamese()} {GameConfig.RecognitionTestTrials} lần", 2.5f);
+            _toast.Show($"Kiểm thử: hãy vẽ {RecognitionPipeline.DisplayOf(id)} {GameConfig.RecognitionTestTrials} lần", 2.5f);
         }
 
         void ResetStats()
@@ -121,39 +114,38 @@ namespace VeCuChiTay.Evaluation
             _trials = 0;
             _correct = 0;
             _histogram.Clear();
-            _last = "";
+            _history.Clear();
             Refresh();
         }
 
         void OnStrokeStarted(Stroke s)
         {
-            // Đang kiểm thử: xóa các nét cũ, chỉ giữ nét đang vẽ
-            if (!Visible || !_expected.HasValue) return;
+            // Đang kiểm thử và đây là nét đầu của nhóm mới → xóa các nét cũ
+            if (!Visible || _expected == null || _free.CurrentGroup.Count > 1) return;
             var strokes = _free.Drawing.Strokes;
             for (int i = strokes.Count - 1; i >= 0; i--)
                 if (strokes[i] != s) _free.Drawing.RemoveStroke(strokes[i]);
         }
 
-        void OnRecognized(ShapeResult r, bool viaHold)
+        void OnRecognized(RecognitionResult r, bool viaHold)
         {
-            bool testing = Visible && _expected.HasValue && _trials < GameConfig.RecognitionTestTrials;
+            bool testing = Visible && _expected != null && _trials < GameConfig.RecognitionTestTrials;
             EvalLogger.Instance?.LogRecognition(testing ? "test" : "free", viaHold, testing ? _expected : null, r);
             if (!testing) return;
 
-            // Bỏ qua nét quá ngắn (chạm nhầm)
-            if (StrokeMath.PathLength(r.CleanPoints) < 0.3f && !r.IsRecognized) return;
-
             _trials++;
-            bool ok = r.Type == _expected.Value;
+            bool ok = r.Id != null && StrokeFont.AreConfusable(r.Id, _expected);
             if (ok) _correct++;
-            _histogram.TryGetValue(r.Type, out int c);
-            _histogram[r.Type] = c + 1;
-            _last = (ok ? "<color=#6BE37A>ĐÚNG</color> " : "<color=#FF6A5A>SAI</color> ") + r.DisplayName;
+            string key = r.Id ?? "?";
+            _histogram.TryGetValue(key, out int c);
+            _histogram[key] = c + 1;
+            _history.Insert(0, $"#{_trials} {(ok ? "<color=#6BE37A>ĐÚNG</color>" : "<color=#FF6A5A>SAI</color>")}  <size=20>{r.TopText()}</size>");
+            if (_history.Count > 4) _history.RemoveAt(_history.Count - 1);
 
             if (_trials >= GameConfig.RecognitionTestTrials)
             {
-                EvalLogger.Instance?.LogRecognitionSummary(_expected.Value, _correct, _trials);
-                _toast.Show($"Hoàn tất: {_expected.Value.ToVietnamese()} đúng {_correct}/{_trials} " +
+                EvalLogger.Instance?.LogRecognitionSummary(_expected, _correct, _trials);
+                _toast.Show($"Hoàn tất: {RecognitionPipeline.DisplayOf(_expected)} đúng {_correct}/{_trials} " +
                             $"({100f * _correct / _trials:0.#}%)", 4f, new Color(0.6f, 1f, 0.7f));
             }
             Refresh();
@@ -163,17 +155,17 @@ namespace VeCuChiTay.Evaluation
         {
             if (_stats == null) return;
             var sb = new StringBuilder();
-            if (!_expected.HasValue)
+            if (_expected == null)
             {
-                sb.Append("Chưa chọn hình mong đợi.");
+                sb.Append("Chọn ký tự / hình mong đợi ở trên.");
             }
             else
             {
                 float rate = _trials > 0 ? 100f * _correct / _trials : 0f;
-                sb.AppendLine($"Mong đợi: <b>{_expected.Value.ToVietnamese()}</b>");
-                sb.AppendLine($"Lần thử: <b>{_trials}/{GameConfig.RecognitionTestTrials}</b>");
-                sb.AppendLine($"Đúng: <b>{_correct}</b>  —  Tỉ lệ: <b><color=#FFD633>{rate:0.#}%</color></b>");
-                if (_last.Length > 0) sb.AppendLine("Lần cuối: " + _last);
+                sb.AppendLine($"Mong đợi: <b>{RecognitionPipeline.DisplayOf(_expected)}</b>   " +
+                              $"Lần: <b>{_trials}/{GameConfig.RecognitionTestTrials}</b>   " +
+                              $"Đúng: <b><color=#FFD633>{_correct} ({rate:0.#}%)</color></b>");
+                foreach (var h in _history) sb.AppendLine(h);
                 if (_histogram.Count > 0)
                 {
                     sb.Append("<size=20>Nhận thành: ");
@@ -181,12 +173,11 @@ namespace VeCuChiTay.Evaluation
                     foreach (var kv in _histogram)
                     {
                         if (!first) sb.Append(", ");
-                        sb.Append($"{kv.Key.ToVietnamese()} {kv.Value}");
+                        sb.Append($"{(kv.Key == "?" ? "Không rõ" : RecognitionPipeline.DisplayOf(kv.Key))} {kv.Value}");
                         first = false;
                     }
                     sb.Append("</size>");
                 }
-                if (_trials >= GameConfig.RecognitionTestTrials) sb.Append("\n<color=#6BE37A>Đã xong! Bấm \"Đặt lại\" để làm lại.</color>");
             }
             _stats.text = sb.ToString();
         }

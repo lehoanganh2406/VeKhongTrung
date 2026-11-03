@@ -78,7 +78,7 @@ Assets/Tests/EditMode/  unit test NUnit (ShapeRecognizer...)
 
 ## Trạng thái
 - [x] Phase A: input đa nền tảng + responsive
-- [ ] Phase B: $P + StrokeFont + gom nhóm nét + Dạy mẫu
+- [x] Phase B: $P + StrokeFont + gom nhóm nét + Dạy mẫu
 - [ ] Phase C: ThemeData/LevelData JSON (Assets/Resources/Levels), tiến độ JSON
 - [ ] Phase D: trải nghiệm trẻ em (tô từng nét, Xem mẫu, độ khó, phần thưởng)
 - [ ] Phase E: thanh công cụ Tự do (Tự nhận dạng, loại nhận dạng, Dạy mẫu)
@@ -103,3 +103,24 @@ Assets/Tests/EditMode/  unit test NUnit (ShapeRecognizer...)
 - `GameSettings` (persistentDataPath/settings.json): inputMode, difficulty, soundOn, autoRecognize, recognizeKind, holdDuration.
 - Editor: menu **AirDraw/Configure Mobile Build** (Assets/Editor). Android min API **25** (Unity 6.3 không còn hỗ trợ 24),
   IL2CPP, ARM64, landscape; quyền CAMERA chèn vào manifest bởi `AndroidCameraPermissionPostprocessor`; iOS camera usage tiếng Việt.
+
+## Nhận dạng chữ viết tay (Phase B) — Assets/Scripts/Recognition/
+- `StrokeFont`: Glyph {Id "U:A"/"L:ă"/"D:5"/"S:star", Symbol, Display "Chữ A"/"Số 5", Kind, Strokes, Alternates}.
+  Tọa độ: baseline 0, cao chữ hoa/số 1, x-height 0.6, nét xuống −0.4. Thứ tự + hướng nét theo cách dạy viết.
+  Có A–Z, a–z, 0–9, 29 chữ tiếng Việt (ă â đ ê ô ơ ư: dấu là nét riêng). `ConfusableGroups` (O/o/0/tròn, C/c, ...).
+- `ShapeLibrary`: hình cơ bản (line, circle, ellipse, triangle, square, rectangle, quad) + mở rộng
+  (star, heart, arrow, diamond, pentagon, hexagon, crescent, check, plus, cloud, drop).
+- `PDollarRecognizer`: $P (resample 32, mỗi nét ≥ 3 điểm cho dấu tiếng Việt, co theo cạnh lớn nhất, về trọng tâm,
+  greedy cloud match ε=0.5). Điểm = 1 − (khoảng cách TB có trọng số)/PDollarDistanceScale.
+- `RecognitionPipeline.Shared.Recognize(strokes, RecognizeKind)`: 1 nét → ShapeRecognizer (trừ khi $P thấy hình mở rộng
+  tốt hơn rõ rệt) → $P (lọc Hình/Chữ/Cả hai) → dưới `PDollarAccept` (0.72) = chưa nhận ra.
+  Template: nét chuẩn + Alternates + biến thể co ngang 0.75/1.3 + nghiêng 0.25 (chữ) + mẫu đã dạy.
+- `CustomTemplateStore`: mẫu tự dạy (persistentDataPath/custom_templates.json). `TeachPanel` (Cài đặt → Dạy mẫu).
+- `FreeDrawMode`: gom nhóm nét (`StrokeGroupTimeout` 1.5s), giữ yên → nhận dạng cả nhóm → `ShapeBeautifier.MorphGroup`
+  (ghép cặp nét theo trọng tâm) + nhãn 1.5s; nhóm hết hạn → nhận dạng để log/F1 (sự kiện `GroupRecognized`).
+- F1: `RecognitionTestPanel` chọn bất kỳ ký tự (GlyphPicker cuộn được), hiện top-3 + điểm.
+- UI mới: `ScrollArea` (kéo/lăn/con trỏ tay ở mép), `GlyphPicker`, `ConfirmDialog`.
+- Test: `HandwritingRecognitionTests` in bảng độ chính xác từng ký tự (dữ liệu nhiễu: xoay ±10°, co 0.85–1.15,
+  rung, đổi thứ tự/hướng nét). Kết quả hiện tại: in hoa 96.8%, thường+Việt 98.2%, số 100%, hình 90.7%.
+- Kiểm tra ngoài Editor: runner reflection (scratchpad) nạp UnityEngine.CoreModule dưới .NET 6 của Unity — chỉ chạy
+  được code không gọi API native (không Application.persistentDataPath, Debug.Log...).
