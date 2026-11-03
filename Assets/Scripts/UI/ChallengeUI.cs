@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using VeCuChiTay.Challenge;
+using VeCuChiTay.Levels;
 using VeCuChiTay.Core;
 
 namespace VeCuChiTay.UI
@@ -15,13 +16,6 @@ namespace VeCuChiTay.UI
     {
         static readonly Color StarOn = new Color(1f, 0.82f, 0.2f);
         static readonly Color StarOff = new Color(1f, 1f, 1f, 0.15f);
-
-        // Chọn màn
-        RectTransform _select;
-        readonly List<DwellButton> _levelButtons = new List<DwellButton>();
-        readonly List<Image[]> _levelStars = new List<Image[]>();
-        public event Action<int> LevelPicked;
-        public event Action MenuClicked;
 
         // HUD
         RectTransform _hud;
@@ -41,66 +35,10 @@ namespace VeCuChiTay.UI
 
         public void Build(Transform parent)
         {
-            BuildSelect(parent);
             BuildHud(parent);
             BuildCountdown(parent);
             BuildResult(parent);
             HideAll();
-        }
-
-        // ------------------------------------------------------------------ chọn màn
-
-        void BuildSelect(Transform parent)
-        {
-            _select = UIFactory.CreateRect(parent, "LevelSelect");
-            UIFactory.Stretch(_select);
-            var bg = _select.gameObject.AddComponent<Image>();
-            bg.sprite = RenderUtil.White;
-            bg.color = new Color(0.05f, 0.06f, 0.1f, 0.88f);
-            bg.raycastTarget = false;
-
-            var title = UIFactory.CreateText(_select, "Title", "VẼ THEO MẪU — CHỌN MÀN", 64, UITheme.Accent,
-                TextAnchor.MiddleCenter, FontStyle.Bold);
-            UIFactory.Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -60), new Vector2(1400, 90));
-            var hint = UIFactory.CreateText(_select, "Hint",
-                "Đạt ít nhất 1 sao để mở màn tiếp theo · Giữ con trỏ 1 giây trên màn muốn chơi", 26, UITheme.TextDim);
-            UIFactory.Place(hint.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -145), new Vector2(1400, 40));
-
-            Vector2 size = new Vector2(440, 190);
-            for (int i = 0; i < TemplateLibrary.Count; i++)
-            {
-                int idx = i, row = i / 3, col = i % 3;
-                var b = UIFactory.CreateButton(_select, "Level" + i, "", size, () => LevelPicked?.Invoke(idx), 34);
-                UIFactory.Place(b.Rect, new Vector2(0.5f, 0.5f), new Vector2((col - 1) * 480f, 150f - row * 220f), size);
-                b.Label.rectTransform.offsetMin = new Vector2(10, 60);
-                var stars = new Image[3];
-                for (int s = 0; s < 3; s++)
-                {
-                    stars[s] = UIFactory.CreateImage(b.Rect, "Star" + s, StarOff, RenderUtil.Star);
-                    UIFactory.Place(stars[s].rectTransform, new Vector2(0.5f, 0f), new Vector2((s - 1) * 60f, 18f), new Vector2(52, 52));
-                }
-                _levelButtons.Add(b);
-                _levelStars.Add(stars);
-            }
-
-            var menu = UIFactory.CreateButton(_select, "Menu", "Menu", new Vector2(300, 80), () => MenuClicked?.Invoke());
-            UIFactory.Place(menu.Rect, new Vector2(0.5f, 0f), new Vector2(0, 50), new Vector2(300, 80));
-        }
-
-        public void ShowSelect()
-        {
-            HideAll();
-            for (int i = 0; i < _levelButtons.Count; i++)
-            {
-                var t = TemplateLibrary.All[i];
-                bool unlocked = ProgressStore.IsUnlocked(i);
-                int stars = ProgressStore.GetStars(i);
-                var b = _levelButtons[i];
-                b.Interactable = unlocked;
-                b.SetLabel(unlocked ? $"{i + 1}. {t.Name}" : $"{i + 1}. {t.Name}\n<size=24>(Khóa)</size>");
-                for (int s = 0; s < 3; s++) _levelStars[i][s].color = s < stars ? StarOn : StarOff;
-            }
-            _select.gameObject.SetActive(true);
         }
 
         // ------------------------------------------------------------------ HUD
@@ -213,7 +151,6 @@ namespace VeCuChiTay.UI
 
         public void HideAll()
         {
-            _select.gameObject.SetActive(false);
             _hud.gameObject.SetActive(false);
             _result.gameObject.SetActive(false);
             SetCountdown("");

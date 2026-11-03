@@ -1,0 +1,258 @@
+{
+ "id": "upper",
+ "name": "Chữ cái in hoa",
+ "color": "#FF5A6E",
+ "icon": "glyph:U:A",
+ "order": 1,
+ "levels": [
+  {
+   "id": "upper_A",
+   "name": "Chữ A",
+   "type": "trace",
+   "difficulty": 2,
+   "source": "glyph:U:A",
+   "hint": "Tô theo từng nét để viết chữ A"
+  },
+  {
+   "id": "upper_B",
+   "name": "Chữ B",
+   "type": "trace",
+   "difficulty": 3,
+   "source": "glyph:U:B",
+   "hint": "Tô theo từng nét để viết chữ B"
+  },
+  {
+   "id": "upper_C",
+   "name": "Chữ C",
+   "type": "trace",
+   "difficulty": 2,
+   "source": "glyph:U:C",
+   "hint": "Tô theo từng nét để viết chữ C"
+  },
+  {
+   "id": "upper_D",
+   "name": "Chữ D",
+   "type": "trace",
+   "difficulty": 2,
+   "source": "glyph:U:D",
+   "hint": "Tô theo từng nét để viết chữ D"
+  },
+  {
+   "id": "upper_E",
+   "name": "Chữ E",
+   "type": "trace",
+   "difficulty": 1,
+   "source": "glyph:U:E",
+   "hint": "Tô theo từng nét để viết chữ E"
+  },
+  {
+   "id": "upper_F",
+   "name": "Chữ F",
+   "type": "trace",
+   "difficulty": 1,
+   "source": "glyph:U:F",
+   "hint": "Tô theo từng nét để viết chữ F"
+  },
+  {
+   "id": "upper_G",
+   "name": "Chữ G",
+   "type": "trace",
+   "difficulty": 3,
+   "source": "glyph:U:G",
+   "hint": "Tô theo từng nét để viết chữ G"
+  },
+  {
+   "id": "upper_H",
+   "name": "Chữ H",
+   "type": "trace",
+   "difficulty": 1,
+   "source": "glyph:U:H",
+   "hint": "Tô theo từng nét để viết chữ H"
+  },
+  {
+   "id": "upper_I",
+   "name": "Chữ I",
+   "type": "trace",
+   "difficulty": 1,
+   "source": "glyph:U:I",
+   "hint": "Tô theo từng nét để viết chữ I"
+  },
+  {
+   "id": "upper_J",
+   "name": "Chữ J",
+   "type": "trace",
+   "difficulty": 2,
+   "source": "glyph:U:J",
+   "hint": "Tô theo từng nét để viết chữ J"
+  },
+  {
+   "id": "upper_K",
+   "name": "Chữ K",
+   "type": "trace",
+   "difficulty": 3,
+   "source": "glyph:U:K",
+   "hint": "Tô theo từng nét để viết chữ K"
+  },
+  {
+   "id": "upper_L",
+   "name": "Chữ L",
+   "type": "trace",
+   "difficulty": 1,
+   "source": "glyph:U:L",
+   "hint": "Tô theo từng nét để viết chữ L"
+  },
+  {
+   "id": "upper_M",
+   "name": "Chữ M",
+   "type": "trace",
+   "difficulty": 3,
+   "source": "glyph:U:M",
+   "hint": "Tô theo từng nét để viết chữ M"
+  },
+  {
+   "id": "upper_N",
+   "name": "Chữ N",
+   "type": "trace",
+   "difficulty": 2,
+   "source": "glyph:U:N",
+   "hint": "Tô theo từng nét để viết chữ N"
+  },
+  {
+   "id": "upper_O",
+   "name": "Chữ O",
+   "type": "trace",
+   "difficulty": 2,
+   "source": "glyph:U:O",
+   "hint": "Tô theo từng nét để viết chữ O"
+  },
+  {
+   "id": "upper_P",
+   "name": "Chữ P",
+   "type": "trace",
+   "difficulty": 2,
+   "source": "glyph:U:P",
+   "hint": "Tô theo từng nét để viết chữ P"
+  },
+  {
+   "id": "upper_Q",
+   "name": "Chữ Q",
+   "type": "trace",
+   "difficulty": 3,
+   "source": "glyph:U:Q",
+   "hint": "Tô theo từng nét để viết chữ Q"
+  },
+  {
+   "id": "upper_R",
+   "name": "Chữ R",
+   "type": "trace",
+   "difficulty": 3,
+   "source": "glyph:U:R",
+   "hint": "Tô theo từng nét để viết chữ R"
+  },
+  {
+   "id": "upper_S",
+   "name": "Chữ S",
+   "type": "trace",
+   "difficulty": 3,
+   "source": "glyph:U:S",
+   "hint": "Tô theo từng nét để viết chữ S"
+  },
+  {
+   "id": "upper_T",
+   "name": "Chữ T",
+   "type": "trace",
+   "difficulty": 1,
+   "source": "glyph:U:T",
+   "hint": "Tô theo từng nét để viết chữ T"
+  },
+  {
+   "id": "upper_U",
+   "name": "Chữ U",
+   "type": "trace",
+   "difficulty": 2,
+   "source": "glyph:U:U",
+   "hint": "Tô theo từng nét để viết chữ U"
+  },
+  {
+   "id": "upper_V",
+   "name": "Chữ V",
+   "type": "trace",
+   "difficulty": 1,
+   "source": "glyph:U:V",
+   "hint": "Tô theo từng nét để viết chữ V"
+  },
+  {
+   "id": "upper_W",
+   "name": "Chữ W",
+   "type": "trace",
+   "difficulty": 3,
+   "source": "glyph:U:W",
+   "hint": "Tô theo từng nét để viết chữ W"
+  },
+  {
+   "id": "upper_X",
+   "name": "Chữ X",
+   "type": "trace",
+   "difficulty": 1,
+   "source": "glyph:U:X",
+   "hint": "Tô theo từng nét để viết chữ X"
+  },
+  {
+   "id": "upper_Y",
+   "name": "Chữ Y",
+   "type": "trace",
+   "difficulty": 2,
+   "source": "glyph:U:Y",
+   "hint": "Tô theo từng nét để viết chữ Y"
+  },
+  {
+   "id": "upper_Z",
+   "name": "Chữ Z",
+   "type": "trace",
+   "difficulty": 1,
+   "source": "glyph:U:Z",
+   "hint": "Tô theo từng nét để viết chữ Z"
+  },
+  {
+   "id": "upper_free_A",
+   "name": "Tự viết chữ A",
+   "type": "free",
+   "difficulty": 3,
+   "target": "U:A",
+   "hint": "Không có nét mẫu — bé tự viết chữ A nhé!"
+  },
+  {
+   "id": "upper_free_B",
+   "name": "Tự viết chữ B",
+   "type": "free",
+   "difficulty": 3,
+   "target": "U:B",
+   "hint": "Không có nét mẫu — bé tự viết chữ B nhé!"
+  },
+  {
+   "id": "upper_free_E",
+   "name": "Tự viết chữ E",
+   "type": "free",
+   "difficulty": 3,
+   "target": "U:E",
+   "hint": "Không có nét mẫu — bé tự viết chữ E nhé!"
+  },
+  {
+   "id": "upper_free_H",
+   "name": "Tự viết chữ H",
+   "type": "free",
+   "difficulty": 3,
+   "target": "U:H",
+   "hint": "Không có nét mẫu — bé tự viết chữ H nhé!"
+  },
+  {
+   "id": "upper_free_M",
+   "name": "Tự viết chữ M",
+   "type": "free",
+   "difficulty": 3,
+   "target": "U:M",
+   "hint": "Không có nét mẫu — bé tự viết chữ M nhé!"
+  }
+ ],
+ "sticker": "cat"
+}

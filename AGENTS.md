@@ -79,7 +79,7 @@ Assets/Tests/EditMode/  unit test NUnit (ShapeRecognizer...)
 ## Trạng thái
 - [x] Phase A: input đa nền tảng + responsive
 - [x] Phase B: $P + StrokeFont + gom nhóm nét + Dạy mẫu
-- [ ] Phase C: ThemeData/LevelData JSON (Assets/Resources/Levels), tiến độ JSON
+- [x] Phase C: ThemeData/LevelData JSON (Assets/Resources/Levels), tiến độ JSON
 - [ ] Phase D: trải nghiệm trẻ em (tô từng nét, Xem mẫu, độ khó, phần thưởng)
 - [ ] Phase E: thanh công cụ Tự do (Tự nhận dạng, loại nhận dạng, Dạy mẫu)
 - [ ] Phase F: MediaPipePluginSource (#if MEDIAPIPE_PLUGIN) + GestureClassifier C#
@@ -124,3 +124,15 @@ Assets/Tests/EditMode/  unit test NUnit (ShapeRecognizer...)
   rung, đổi thứ tự/hướng nét). Kết quả hiện tại: in hoa 96.8%, thường+Việt 98.2%, số 100%, hình 90.7%.
 - Kiểm tra ngoài Editor: runner reflection (scratchpad) nạp UnityEngine.CoreModule dưới .NET 6 của Unity — chỉ chạy
   được code không gọi API native (không Application.persistentDataPath, Debug.Log...).
+
+## Chủ đề & màn chơi (Phase C) — Assets/Scripts/Levels/, Assets/Resources/Levels/
+- JSON (JsonUtility): `ThemeData {id, name, color #RRGGBB, icon, order, sticker, levels[]}`,
+  `LevelData {id, name, type trace|free, source "glyph:U:A"|"shape:S:star", target (free), difficulty 1..3, hint, strokes[]}`,
+  `StrokeData {hint, segments[]}`, `SegmentData {type polyline|arc|bezier, points[], cx, cy, rx, ry, start, end}`.
+- Sinh JSON: `python3 Tools/generate_levels.py` (nguồn thiết kế con vật / đồ vật). 6 chủ đề, 108 màn:
+  in hoa 26+5 tự viết, tiếng Việt 29+5, số 10+3, hình học 10, con vật 10, đồ vật & thiên nhiên 10.
+- `LevelRepository` (Resources.LoadAll("Levels") → `Build()` kiểm tra + giải nét; màn lỗi bị bỏ qua, ghi `LastErrors`).
+  `LevelDefinition {Id, Name, Type, TargetId, Strokes, StrokeHints, Index, Theme, Next}`.
+- `ProgressData` (persistentDataPath/progress.json): sao từng màn, sticker; màn đầu luôn mở, màn i mở khi màn i−1 ≥ 1 sao.
+  Cài đặt → "Xóa tiến độ" (ConfirmDialog).
+- Màn hình: `ThemeSelectUI` (thẻ màu, tổng sao) → `LevelSelectUI` (lưới cuộn, khóa, sao) → chơi. `GameFlow` + ESC lùi.

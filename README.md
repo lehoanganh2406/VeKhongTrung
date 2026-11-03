@@ -94,6 +94,23 @@ Cài đặt (biểu tượng bánh răng ở menu): chọn nguồn điều khi�
   chính xác hơn; có nút xóa mẫu.
 - **F1**: bảng kiểm thử — chọn ký tự mong đợi, vẽ 20 lần, xem tỉ lệ đúng và top-3 kết quả mỗi lần.
 
+## 2a. Chế độ Bé tập vẽ (chủ đề → màn)
+
+Menu → **Vẽ theo mẫu** → chọn **chủ đề** → chọn **màn** (màn sau mở khi màn trước đạt ≥ 1 sao):
+
+| Chủ đề | Số màn |
+|---|---|
+| Chữ cái in hoa | 26 (A–Z) + 5 màn tự viết |
+| Chữ cái tiếng Việt | 29 chữ in thường + 5 màn tự viết |
+| Chữ số | 10 (0–9) + 3 màn tự viết |
+| Hình học | 10 (thẳng, tròn, vuông, tam giác, chữ nhật, thoi, ngôi sao, trái tim, lục giác, trăng khuyết) |
+| Con vật | 10 (cá, mèo, gà con, thỏ, rùa, ốc sên, bướm, chim, cua, sâu) — vẽ từng bước |
+| Đồ vật & thiên nhiên | 10 (nhà, cây, mặt trời, ô tô, thuyền, hoa, táo, ô, sao trên trời, cầu vồng) |
+
+Dữ liệu màn là JSON trong `Assets/Resources/Levels/` — thêm màn bằng cách sửa `Tools/generate_levels.py` rồi chạy
+`python3 Tools/generate_levels.py` (hoặc sửa JSON trực tiếp). Tiến độ lưu ở `persistentDataPath/progress.json`;
+xóa trong Cài đặt → "Xóa tiến độ".
+
 ## 2b. Điều khiển
 
 ### Bảng cử chỉ

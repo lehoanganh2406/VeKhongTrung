@@ -1,0 +1,90 @@
+{
+ "id": "shapes",
+ "name": "Hình học",
+ "color": "#5BD96A",
+ "icon": "shape:S:star",
+ "order": 4,
+ "levels": [
+  {
+   "id": "shape_line",
+   "name": "Đường thẳng",
+   "type": "trace",
+   "difficulty": 1,
+   "source": "shape:S:line",
+   "hint": "Tô theo nét để vẽ đường thẳng"
+  },
+  {
+   "id": "shape_circle",
+   "name": "Hình tròn",
+   "type": "trace",
+   "difficulty": 1,
+   "source": "shape:S:circle",
+   "hint": "Tô theo nét để vẽ hình tròn"
+  },
+  {
+   "id": "shape_square",
+   "name": "Hình vuông",
+   "type": "trace",
+   "difficulty": 1,
+   "source": "shape:S:square",
+   "hint": "Tô theo nét để vẽ hình vuông"
+  },
+  {
+   "id": "shape_triangle",
+   "name": "Tam giác",
+   "type": "trace",
+   "difficulty": 1,
+   "source": "shape:S:triangle",
+   "hint": "Tô theo nét để vẽ tam giác"
+  },
+  {
+   "id": "shape_rectangle",
+   "name": "Hình chữ nhật",
+   "type": "trace",
+   "difficulty": 2,
+   "source": "shape:S:rectangle",
+   "hint": "Tô theo nét để vẽ hình chữ nhật"
+  },
+  {
+   "id": "shape_diamond",
+   "name": "Hình thoi",
+   "type": "trace",
+   "difficulty": 2,
+   "source": "shape:S:diamond",
+   "hint": "Tô theo nét để vẽ hình thoi"
+  },
+  {
+   "id": "shape_star",
+   "name": "Ngôi sao",
+   "type": "trace",
+   "difficulty": 3,
+   "source": "shape:S:star",
+   "hint": "Tô theo nét để vẽ ngôi sao"
+  },
+  {
+   "id": "shape_heart",
+   "name": "Trái tim",
+   "type": "trace",
+   "difficulty": 2,
+   "source": "shape:S:heart",
+   "hint": "Tô theo nét để vẽ trái tim"
+  },
+  {
+   "id": "shape_hexagon",
+   "name": "Lục giác",
+   "type": "trace",
+   "difficulty": 2,
+   "source": "shape:S:hexagon",
+   "hint": "Tô theo nét để vẽ lục giác"
+  },
+  {
+   "id": "shape_crescent",
+   "name": "Trăng khuyết",
+   "type": "trace",
+   "difficulty": 3,
+   "source": "shape:S:crescent",
+   "hint": "Tô theo nét để vẽ trăng khuyết"
+  }
+ ],
+ "sticker": "turtle"
+}

@@ -1,0 +1,282 @@
+{
+ "id": "vietnamese",
+ "name": "Chữ cái tiếng Việt",
+ "color": "#FF9A2E",
+ "icon": "glyph:L:ă",
+ "order": 2,
+ "levels": [
+  {
+   "id": "vn_a",
+   "name": "Chữ a",
+   "type": "trace",
+   "difficulty": 2,
+   "source": "glyph:L:a",
+   "hint": "Tô theo từng nét để viết chữ a"
+  },
+  {
+   "id": "vn_ă",
+   "name": "Chữ ă",
+   "type": "trace",
+   "difficulty": 3,
+   "source": "glyph:L:ă",
+   "hint": "Tô theo từng nét để viết chữ ă"
+  },
+  {
+   "id": "vn_â",
+   "name": "Chữ â",
+   "type": "trace",
+   "difficulty": 3,
+   "source": "glyph:L:â",
+   "hint": "Tô theo từng nét để viết chữ â"
+  },
+  {
+   "id": "vn_b",
+   "name": "Chữ b",
+   "type": "trace",
+   "difficulty": 2,
+   "source": "glyph:L:b",
+   "hint": "Tô theo từng nét để viết chữ b"
+  },
+  {
+   "id": "vn_c",
+   "name": "Chữ c",
+   "type": "trace",
+   "difficulty": 1,
+   "source": "glyph:L:c",
+   "hint": "Tô theo từng nét để viết chữ c"
+  },
+  {
+   "id": "vn_d",
+   "name": "Chữ d",
+   "type": "trace",
+   "difficulty": 2,
+   "source": "glyph:L:d",
+   "hint": "Tô theo từng nét để viết chữ d"
+  },
+  {
+   "id": "vn_đ",
+   "name": "Chữ đ",
+   "type": "trace",
+   "difficulty": 3,
+   "source": "glyph:L:đ",
+   "hint": "Tô theo từng nét để viết chữ đ"
+  },
+  {
+   "id": "vn_e",
+   "name": "Chữ e",
+   "type": "trace",
+   "difficulty": 2,
+   "source": "glyph:L:e",
+   "hint": "Tô theo từng nét để viết chữ e"
+  },
+  {
+   "id": "vn_ê",
+   "name": "Chữ ê",
+   "type": "trace",
+   "difficulty": 3,
+   "source": "glyph:L:ê",
+   "hint": "Tô theo từng nét để viết chữ ê"
+  },
+  {
+   "id": "vn_g",
+   "name": "Chữ g",
+   "type": "trace",
+   "difficulty": 3,
+   "source": "glyph:L:g",
+   "hint": "Tô theo từng nét để viết chữ g"
+  },
+  {
+   "id": "vn_h",
+   "name": "Chữ h",
+   "type": "trace",
+   "difficulty": 2,
+   "source": "glyph:L:h",
+   "hint": "Tô theo từng nét để viết chữ h"
+  },
+  {
+   "id": "vn_i",
+   "name": "Chữ i",
+   "type": "trace",
+   "difficulty": 1,
+   "source": "glyph:L:i",
+   "hint": "Tô theo từng nét để viết chữ i"
+  },
+  {
+   "id": "vn_k",
+   "name": "Chữ k",
+   "type": "trace",
+   "difficulty": 3,
+   "source": "glyph:L:k",
+   "hint": "Tô theo từng nét để viết chữ k"
+  },
+  {
+   "id": "vn_l",
+   "name": "Chữ l",
+   "type": "trace",
+   "difficulty": 1,
+   "source": "glyph:L:l",
+   "hint": "Tô theo từng nét để viết chữ l"
+  },
+  {
+   "id": "vn_m",
+   "name": "Chữ m",
+   "type": "trace",
+   "difficulty": 3,
+   "source": "glyph:L:m",
+   "hint": "Tô theo từng nét để viết chữ m"
+  },
+  {
+   "id": "vn_n",
+   "name": "Chữ n",
+   "type": "trace",
+   "difficulty": 2,
+   "source": "glyph:L:n",
+   "hint": "Tô theo từng nét để viết chữ n"
+  },
+  {
+   "id": "vn_o",
+   "name": "Chữ o",
+   "type": "trace",
+   "difficulty": 1,
+   "source": "glyph:L:o",
+   "hint": "Tô theo từng nét để viết chữ o"
+  },
+  {
+   "id": "vn_ô",
+   "name": "Chữ ô",
+   "type": "trace",
+   "difficulty": 3,
+   "source": "glyph:L:ô",
+   "hint": "Tô theo từng nét để viết chữ ô"
+  },
+  {
+   "id": "vn_ơ",
+   "name": "Chữ ơ",
+   "type": "trace",
+   "difficulty": 3,
+   "source": "glyph:L:ơ",
+   "hint": "Tô theo từng nét để viết chữ ơ"
+  },
+  {
+   "id": "vn_p",
+   "name": "Chữ p",
+   "type": "trace",
+   "difficulty": 2,
+   "source": "glyph:L:p",
+   "hint": "Tô theo từng nét để viết chữ p"
+  },
+  {
+   "id": "vn_q",
+   "name": "Chữ q",
+   "type": "trace",
+   "difficulty": 3,
+   "source": "glyph:L:q",
+   "hint": "Tô theo từng nét để viết chữ q"
+  },
+  {
+   "id": "vn_r",
+   "name": "Chữ r",
+   "type": "trace",
+   "difficulty": 2,
+   "source": "glyph:L:r",
+   "hint": "Tô theo từng nét để viết chữ r"
+  },
+  {
+   "id": "vn_s",
+   "name": "Chữ s",
+   "type": "trace",
+   "difficulty": 2,
+   "source": "glyph:L:s",
+   "hint": "Tô theo từng nét để viết chữ s"
+  },
+  {
+   "id": "vn_t",
+   "name": "Chữ t",
+   "type": "trace",
+   "difficulty": 2,
+   "source": "glyph:L:t",
+   "hint": "Tô theo từng nét để viết chữ t"
+  },
+  {
+   "id": "vn_u",
+   "name": "Chữ u",
+   "type": "trace",
+   "difficulty": 2,
+   "source": "glyph:L:u",
+   "hint": "Tô theo từng nét để viết chữ u"
+  },
+  {
+   "id": "vn_ư",
+   "name": "Chữ ư",
+   "type": "trace",
+   "difficulty": 3,
+   "source": "glyph:L:ư",
+   "hint": "Tô theo từng nét để viết chữ ư"
+  },
+  {
+   "id": "vn_v",
+   "name": "Chữ v",
+   "type": "trace",
+   "difficulty": 1,
+   "source": "glyph:L:v",
+   "hint": "Tô theo từng nét để viết chữ v"
+  },
+  {
+   "id": "vn_x",
+   "name": "Chữ x",
+   "type": "trace",
+   "difficulty": 1,
+   "source": "glyph:L:x",
+   "hint": "Tô theo từng nét để viết chữ x"
+  },
+  {
+   "id": "vn_y",
+   "name": "Chữ y",
+   "type": "trace",
+   "difficulty": 3,
+   "source": "glyph:L:y",
+   "hint": "Tô theo từng nét để viết chữ y"
+  },
+  {
+   "id": "vn_free_ă",
+   "name": "Tự viết chữ ă",
+   "type": "free",
+   "difficulty": 3,
+   "target": "L:ă",
+   "hint": "Bé tự viết chữ ă (nhớ viết cả dấu) nhé!"
+  },
+  {
+   "id": "vn_free_â",
+   "name": "Tự viết chữ â",
+   "type": "free",
+   "difficulty": 3,
+   "target": "L:â",
+   "hint": "Bé tự viết chữ â (nhớ viết cả dấu) nhé!"
+  },
+  {
+   "id": "vn_free_đ",
+   "name": "Tự viết chữ đ",
+   "type": "free",
+   "difficulty": 3,
+   "target": "L:đ",
+   "hint": "Bé tự viết chữ đ (nhớ viết cả dấu) nhé!"
+  },
+  {
+   "id": "vn_free_ô",
+   "name": "Tự viết chữ ô",
+   "type": "free",
+   "difficulty": 3,
+   "target": "L:ô",
+   "hint": "Bé tự viết chữ ô (nhớ viết cả dấu) nhé!"
+  },
+  {
+   "id": "vn_free_ư",
+   "name": "Tự viết chữ ư",
+   "type": "free",
+   "difficulty": 3,
+   "target": "L:ư",
+   "hint": "Bé tự viết chữ ư (nhớ viết cả dấu) nhé!"
+  }
+ ],
+ "sticker": "chick"
+}

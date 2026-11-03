@@ -147,9 +147,16 @@ namespace VeCuChiTay.Core
             menu.Build(UIRoot, Flow.StartFreeDraw, Flow.StartChallenge, Flow.ShowSettings, Flow.Quit);
             free.Init(drawing, toolbar, toast, shapeLabel, beautifier, MainCamera, Flow.ShowMainMenu);
             free.FinishToolbar();
-            challenge.Init(drawing, templateRenderer, heatmap, challengeUI, Flow.ShowMainMenu);
+            challenge.Init(drawing, templateRenderer, heatmap, challengeUI, Flow.BackToLevels);
+            var themes = gameObject.AddComponent<ThemeSelectUI>();
+            themes.Build(UIRoot);
+            var levels = gameObject.AddComponent<LevelSelectUI>();
+            levels.Build(UIRoot);
             settings.Build(UIRoot);
-            Flow.Init(menu, free, challenge, settings);
+            Flow.Init(menu, free, challenge, settings, themes, levels);
+            settings.AddActionRow("Tiến độ",
+                ("Xóa tiến độ", () => ConfirmDialog.Show("Xóa toàn bộ sao và màn đã mở?\nKhông thể hoàn tác!",
+                    () => Levels.ProgressData.ResetAll())));
             var teach = gameObject.AddComponent<TeachPanel>();
             teach.Init(UIRoot, free, () => { if (!free.Active) Flow.StartFreeDraw(); });
             settings.AddActionRow("Dạy mẫu chữ",

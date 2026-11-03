@@ -2,6 +2,7 @@ using UnityEngine;
 using VeCuChiTay.Challenge;
 using VeCuChiTay.Drawing;
 using VeCuChiTay.Inputs;
+using VeCuChiTay.Levels;
 using VeCuChiTay.UI;
 
 namespace VeCuChiTay.Core
@@ -10,11 +11,16 @@ namespace VeCuChiTay.Core
     {
         MainMenu,
         FreeDraw,
+        ThemeSelect,
+        LevelSelect,
         Challenge,
     }
 
     /// <summary>
-    /// Điều phối chuyển màn hình: Menu chính ↔ Tự do ↔ Vẽ theo mẫu. Phím ESC quay về menu.
+    /// Điều phối chuyển màn hình:
+    ///   Menu chính → Tự do
+    ///   Menu chính → Chọn chủ đề → Chọn màn → Chơi → Kết quả (→ Làm lại / Màn tiếp / Chọn màn)
+    /// Phím ESC (nút Back trên Android) lùi về màn trước.
     /// </summary>
     public class GameFlow : MonoBehaviour
     {
@@ -24,43 +30,77 @@ namespace VeCuChiTay.Core
         FreeDrawMode _free;
         ChallengeManager _challenge;
         SettingsUI _settings;
+        ThemeSelectUI _themes;
+        LevelSelectUI _levels;
 
-        public void Init(MainMenuUI menu, FreeDrawMode free, ChallengeManager challenge, SettingsUI settings)
+        public void Init(MainMenuUI menu, FreeDrawMode free, ChallengeManager challenge, SettingsUI settings,
+            ThemeSelectUI themes, LevelSelectUI levels)
         {
             _menu = menu;
             _free = free;
             _challenge = challenge;
             _settings = settings;
+            _themes = themes;
+            _levels = levels;
+            _themes.ThemePicked += ShowLevelSelect;
+            _themes.BackClicked += ShowMainMenu;
+            _levels.BackClicked += ShowThemeSelect;
+            _levels.LevelPicked += StartLevel;
         }
 
         public void ShowSettings() => _settings.Show();
 
-        void ExitModes()
+        void HideAll()
         {
             if (_free.Active) _free.Exit();
             if (_challenge.Current != ChallengeManager.State.Inactive) _challenge.Exit();
+            _menu.SetVisible(false);
+            _themes.Hide();
+            _levels.Hide();
         }
 
         public void ShowMainMenu()
         {
-            ExitModes();
+            HideAll();
             _menu.SetVisible(true);
             CurrentScreen = GameScreen.MainMenu;
         }
 
         public void StartFreeDraw()
         {
-            ExitModes();
-            _menu.SetVisible(false);
+            HideAll();
             _free.Enter();
             CurrentScreen = GameScreen.FreeDraw;
         }
 
-        public void StartChallenge()
+        /// <summary>Nút "Vẽ theo mẫu" ở menu → chọn chủ đề.</summary>
+        public void StartChallenge() => ShowThemeSelect();
+
+        public void ShowThemeSelect()
         {
-            ExitModes();
-            _menu.SetVisible(false);
-            _challenge.EnterSelect();
+            HideAll();
+            _themes.Show();
+            CurrentScreen = GameScreen.ThemeSelect;
+        }
+
+        public void ShowLevelSelect(ThemeDefinition theme)
+        {
+            HideAll();
+            _levels.Show(theme);
+            CurrentScreen = GameScreen.LevelSelect;
+        }
+
+        /// <summary>Quay lại danh sách màn của chủ đề đang chơi.</summary>
+        public void BackToLevels()
+        {
+            if (_levels.Theme != null) ShowLevelSelect(_levels.Theme);
+            else ShowThemeSelect();
+        }
+
+        public void StartLevel(LevelDefinition level)
+        {
+            HideAll();
+            _challenge.StartLevel(level);
             CurrentScreen = GameScreen.Challenge;
         }
 
@@ -77,8 +117,14 @@ namespace VeCuChiTay.Core
         {
             // ESC (hoặc nút Back trên Android)
             if (!InputCompat.KeyDown(KeyCode.Escape)) return;
-            if (_settings.Visible) _settings.Hide();
-            else if (CurrentScreen != GameScreen.MainMenu) ShowMainMenu();
+            if (_settings.Visible) { _settings.Hide(); return; }
+            switch (CurrentScreen)
+            {
+                case GameScreen.Challenge: BackToLevels(); break;
+                case GameScreen.LevelSelect: ShowThemeSelect(); break;
+                case GameScreen.ThemeSelect:
+                case GameScreen.FreeDraw: ShowMainMenu(); break;
+            }
         }
     }
 }

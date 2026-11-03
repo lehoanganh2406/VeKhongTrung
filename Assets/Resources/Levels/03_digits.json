@@ -1,0 +1,114 @@
+{
+ "id": "digits",
+ "name": "Chữ số",
+ "color": "#FFC928",
+ "icon": "glyph:D:5",
+ "order": 3,
+ "levels": [
+  {
+   "id": "digit_0",
+   "name": "Số 0",
+   "type": "trace",
+   "difficulty": 1,
+   "source": "glyph:D:0",
+   "hint": "Tô theo từng nét để viết số 0"
+  },
+  {
+   "id": "digit_1",
+   "name": "Số 1",
+   "type": "trace",
+   "difficulty": 1,
+   "source": "glyph:D:1",
+   "hint": "Tô theo từng nét để viết số 1"
+  },
+  {
+   "id": "digit_2",
+   "name": "Số 2",
+   "type": "trace",
+   "difficulty": 3,
+   "source": "glyph:D:2",
+   "hint": "Tô theo từng nét để viết số 2"
+  },
+  {
+   "id": "digit_3",
+   "name": "Số 3",
+   "type": "trace",
+   "difficulty": 3,
+   "source": "glyph:D:3",
+   "hint": "Tô theo từng nét để viết số 3"
+  },
+  {
+   "id": "digit_4",
+   "name": "Số 4",
+   "type": "trace",
+   "difficulty": 2,
+   "source": "glyph:D:4",
+   "hint": "Tô theo từng nét để viết số 4"
+  },
+  {
+   "id": "digit_5",
+   "name": "Số 5",
+   "type": "trace",
+   "difficulty": 3,
+   "source": "glyph:D:5",
+   "hint": "Tô theo từng nét để viết số 5"
+  },
+  {
+   "id": "digit_6",
+   "name": "Số 6",
+   "type": "trace",
+   "difficulty": 2,
+   "source": "glyph:D:6",
+   "hint": "Tô theo từng nét để viết số 6"
+  },
+  {
+   "id": "digit_7",
+   "name": "Số 7",
+   "type": "trace",
+   "difficulty": 1,
+   "source": "glyph:D:7",
+   "hint": "Tô theo từng nét để viết số 7"
+  },
+  {
+   "id": "digit_8",
+   "name": "Số 8",
+   "type": "trace",
+   "difficulty": 3,
+   "source": "glyph:D:8",
+   "hint": "Tô theo từng nét để viết số 8"
+  },
+  {
+   "id": "digit_9",
+   "name": "Số 9",
+   "type": "trace",
+   "difficulty": 2,
+   "source": "glyph:D:9",
+   "hint": "Tô theo từng nét để viết số 9"
+  },
+  {
+   "id": "digit_free_2",
+   "name": "Tự viết số 2",
+   "type": "free",
+   "difficulty": 3,
+   "target": "D:2",
+   "hint": "Bé tự viết số 2 nhé!"
+  },
+  {
+   "id": "digit_free_5",
+   "name": "Tự viết số 5",
+   "type": "free",
+   "difficulty": 3,
+   "target": "D:5",
+   "hint": "Bé tự viết số 5 nhé!"
+  },
+  {
+   "id": "digit_free_8",
+   "name": "Tự viết số 8",
+   "type": "free",
+   "difficulty": 3,
+   "target": "D:8",
+   "hint": "Bé tự viết số 8 nhé!"
+  }
+ ],
+ "sticker": "rabbit"
+}

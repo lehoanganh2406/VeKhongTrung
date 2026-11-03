@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using VeCuChiTay.Core;
 using VeCuChiTay.Drawing;
+using VeCuChiTay.Levels;
 using VeCuChiTay.UI;
 
 namespace VeCuChiTay.Challenge
@@ -44,26 +45,18 @@ namespace VeCuChiTay.Challenge
             _ui = ui;
             _onMenu = onMenu;
 
-            _ui.LevelPicked += StartLevel;
-            _ui.MenuClicked += () => _onMenu?.Invoke();
             _ui.FinishClicked += () => { if (Current == State.Playing) Finish(); };
-            _ui.RetryClicked += () => { if (Level != null) StartLevel(Level.Index); };
+            _ui.RetryClicked += () => { if (_levelDef != null) StartLevel(_levelDef); };
             if (PlayArea.Instance != null) { PlayArea.Instance.Changed -= Relayout; PlayArea.Instance.Changed += Relayout; }
-            _ui.SelectClicked += EnterSelect;
+            _ui.SelectClicked += () => { Exit(); _onMenu?.Invoke(); };
             _ui.NextClicked += () =>
             {
-                if (Level != null && Level.Index + 1 < TemplateLibrary.Count && ProgressStore.IsUnlocked(Level.Index + 1))
-                    StartLevel(Level.Index + 1);
+                var next = _levelDef?.Next;
+                if (next != null && ProgressData.IsUnlocked(next)) StartLevel(next);
             };
         }
 
-        /// <summary>Vào màn chọn level.</summary>
-        public void EnterSelect()
-        {
-            ResetBoard();
-            Current = State.Select;
-            _ui.ShowSelect();
-        }
+        LevelDefinition _levelDef;
 
         public void Exit()
         {
@@ -81,17 +74,19 @@ namespace VeCuChiTay.Challenge
             _heatmap.Clear();
         }
 
-        public void StartLevel(int index)
+        public void StartLevel(LevelDefinition def)
         {
-            if (index < 0 || index >= TemplateLibrary.Count || !ProgressStore.IsUnlocked(index)) return;
+            if (def == null || !ProgressData.IsUnlocked(def)) return;
             ResetBoard();
-            _design = TemplateLibrary.All[index];
+            _levelDef = def;
+            _design = new TemplateShape { Index = def.Index, Name = def.Name };
+            foreach (var st in def.Strokes) _design.Strokes.Add(TemplateLibrary.Densify(st));
             _placement = PlayArea.Instance != null ? PlayArea.Instance.Fit(_design.Bounds, 1.6f) : Placement.Identity;
             Level = _design.Placed(_placement);
             _template.Show(Level);
             _drawing.CurrentColor = PlayerColor;
             _drawing.CurrentWidth = GameConfig.BrushWidths[1];
-            _ui.ShowHud($"Màn {index + 1}: {Level.Name}");
+            _ui.ShowHud($"Màn {def.Index + 1}: {def.Name}");
             _ui.SetTimer(GameConfig.ChallengeTime);
             _timer = GameConfig.CountdownSeconds;
             _lastCountdown = -1;
@@ -180,8 +175,8 @@ namespace VeCuChiTay.Challenge
             _drawing.SetAllVisible(false);
             _heatmap.Show(result, GameConfig.BrushWidths[1]);
 
-            bool newRecord = ProgressStore.SaveIfBetter(Level.Index, result.Stars);
-            bool hasNext = Level.Index + 1 < TemplateLibrary.Count && ProgressStore.IsUnlocked(Level.Index + 1);
+            bool newRecord = ProgressData.SaveIfBetter(_levelDef.Id, result.Stars);
+            bool hasNext = _levelDef.Next != null && ProgressData.IsUnlocked(_levelDef.Next);
             _ui.ShowResult(Level, result, newRecord, hasNext);
             Current = State.Result;
             float used = GameConfig.ChallengeTime - Mathf.Max(0f, _timer);
