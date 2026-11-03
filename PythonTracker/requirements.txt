@@ -1,0 +1,6 @@
+# Python 3.10 - 3.12
+opencv-python>=4.8
+# Ghim bản 0.10.14: còn API mp.solutions.hands và có wheel cho Windows/macOS (Intel + Apple Silicon)/Linux
+mediapipe==0.10.14
+# mediapipe 0.10.14 được build với numpy 1.x
+numpy<2

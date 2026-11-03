@@ -1,0 +1,103 @@
+using UnityEngine;
+
+namespace VeCuChiTay.Core
+{
+    /// <summary>
+    /// Tất cả thông số chỉnh được của game đặt ở một chỗ.
+    /// Đơn vị khoảng cách là "world unit" của camera orthographic
+    /// (màn hình cao 2 * CameraSize đơn vị).
+    /// Các trường để static (không const) để có thể đổi lúc chạy (ví dụ HoldDuration trên thanh công cụ).
+    /// </summary>
+    public static class GameConfig
+    {
+        // ---------------- Camera / hiển thị ----------------
+        public static float CameraSize = 5f;
+        public static Color BackgroundColor = new Color(0.08f, 0.09f, 0.13f);
+        public static Vector2 ReferenceResolution = new Vector2(1920, 1080);
+        public static int TargetFrameRate = 60;
+
+        // ---------------- Mạng / Input ----------------
+        public static int UdpPort = 5052;
+        /// <summary>Quá thời gian này (giây) không có gói UDP thì chuyển sang chuột.</summary>
+        public static float InputTimeout = 1.0f;
+        /// <summary>Hệ số làm mượt hàm mũ (0..1) quy về 60 fps. Lớn = bám nhanh, nhỏ = mượt.</summary>
+        public static float SmoothingAlpha = 0.35f;
+        /// <summary>Vùng chết: dịch chuyển nhỏ hơn (world unit) bị bỏ qua để chống rung.</summary>
+        public static float DeadZone = 0.025f;
+        /// <summary>Dịch chuyển lớn hơn ngưỡng này thì bám ngay (alpha = 1) để không bị trễ khi vung tay nhanh.</summary>
+        public static float FastMoveDistance = 1.2f;
+        /// <summary>Cho phép kích hoạt nút bằng cách giữ chuột (không bấm) trên nút.</summary>
+        public static bool DwellWithMouse = false;
+
+        // ---------------- Vẽ ----------------
+        public static float MinPointDistance = 0.05f;
+        public static readonly Color[] Palette =
+        {
+            new Color(1f, 1f, 1f),          // trắng
+            new Color(1f, 0.32f, 0.32f),    // đỏ
+            new Color(1f, 0.82f, 0.2f),     // vàng
+            new Color(0.3f, 0.85f, 0.4f),   // xanh lá
+            new Color(0.3f, 0.6f, 1f),      // xanh dương
+        };
+        public static readonly string[] PaletteNames = { "Trắng", "Đỏ", "Vàng", "Lá", "Lam" };
+        public static readonly float[] BrushWidths = { 0.06f, 0.12f, 0.22f };
+        public static readonly string[] BrushWidthNames = { "Mảnh", "Vừa", "Đậm" };
+        public static int DefaultColorIndex = 0;
+        public static int DefaultWidthIndex = 1;
+        /// <summary>Xòe bàn tay giữ bao lâu (giây) để xóa hết.</summary>
+        public static float PalmClearHold = 1.0f;
+
+        // ---------------- Giữ yên để nắn hình ----------------
+        public static float HoldDuration = 3f;
+        public static readonly float[] HoldDurationOptions = { 1.5f, 2f, 3f };
+        public static float HoldRadius = 0.25f;
+        /// <summary>Chỉ hiện vòng tiến trình sau khi đã giữ yên được chừng này giây (tránh nhấp nháy).</summary>
+        public static float HoldShowDelay = 0.3f;
+        /// <summary>Nét phải dài tối thiểu (world unit) mới được nắn.</summary>
+        public static float HoldMinStrokeLength = 0.8f;
+
+        // ---------------- Nhận dạng hình ----------------
+        public static int RecognizerResample = 64;
+        public static float LineStraightness = 0.9f;
+        public static float ClosedGapRatio = 0.2f;
+        public static float CircleMaxCV = 0.18f;
+        public static float EllipseMinAspect = 1.25f;
+        public static float EllipseMaxError = 0.12f;
+        /// <summary>epsilon của Ramer–Douglas–Peucker tính theo đường chéo khung bao.</summary>
+        public static float RdpEpsilonRatio = 0.08f;
+        /// <summary>Đỉnh có góc lớn hơn (độ) bị coi là thẳng hàng và bị bỏ.</summary>
+        public static float CollinearAngle = 155f;
+        public static float RightAngleTolerance = 15f;
+        public static float SquareMinRatio = 0.85f;
+        public static float SquareMaxRatio = 1.15f;
+        /// <summary>Sai số trung bình tối đa (theo đường chéo) để chấp nhận đa giác.</summary>
+        public static float PolygonMaxError = 0.06f;
+
+        // ---------------- Làm đẹp ----------------
+        public static float MorphDuration = 0.3f;
+        public static float ShapeLabelDuration = 1f;
+
+        // ---------------- Vẽ theo mẫu ----------------
+        public static float ChallengeTime = 30f;
+        public static int CountdownSeconds = 3;
+        public static float TemplateSize = 6f;
+        public static float AccuracyWeight = 0.7f;
+        public static float CoverageWeight = 0.3f;
+        /// <summary>Khoảng cách trung bình bằng tỉ lệ này * kích thước mẫu thì accuracy = 0.</summary>
+        public static float AccuracyTolerance = 0.12f;
+        /// <summary>Điểm mẫu coi là "được tô" nếu cách nét người chơi không quá tỉ lệ này * kích thước mẫu.</summary>
+        public static float CoverageRadiusRatio = 0.05f;
+        public static float HeatGreenRatio = 0.03f;
+        public static float HeatYellowRatio = 0.07f;
+        public static float Star3 = 85f, Star2 = 65f, Star1 = 40f;
+        public static float DashLength = 0.22f, DashGap = 0.16f;
+
+        // ---------------- Giao diện ----------------
+        public static float DwellTime = 1f;
+        public static int FontSizeSmall = 22, FontSizeNormal = 30, FontSizeLarge = 48, FontSizeHuge = 160;
+
+        // ---------------- Đánh giá ----------------
+        public static int RecognitionTestTrials = 20;
+        public static float PerfLogInterval = 1f;
+    }
+}
