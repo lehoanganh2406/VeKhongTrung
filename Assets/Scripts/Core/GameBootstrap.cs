@@ -9,6 +9,7 @@ using VeCuChiTay.Inputs;
 using VeCuChiTay.Online;
 using VeCuChiTay.Play;
 using VeCuChiTay.Shapes;
+using VeCuChiTay.ThreeD;
 using VeCuChiTay.UI;
 
 namespace VeCuChiTay.Core
@@ -31,6 +32,7 @@ namespace VeCuChiTay.Core
         public PlayArea Area { get; private set; }
         public GameFlow Flow { get; private set; }
         public DuelController Duel { get; private set; }
+        public CollectionViewer Collection { get; private set; }
 
         void Awake()
         {
@@ -249,6 +251,21 @@ namespace VeCuChiTay.Core
                 () => GameSettings.Current.botDifficulty == "easy" ? 0 : GameSettings.Current.botDifficulty == "hard" ? 2 : 1,
                 i => { GameSettings.Current.botDifficulty = i == 0 ? "easy" : i == 2 ? "hard" : "normal"; GameSettings.Current.Save(); });
 
+            // --- 3D: sân khấu, sảnh Thách đấu, Bộ sưu tập; chuyển cảnh mượt ---
+            var fader = gameObject.AddComponent<ScreenFader>();
+            fader.Build(CursorCanvas.transform);
+            var stageGo = new GameObject("ThreeD");
+            stageGo.transform.SetParent(transform, false);
+            var stage = stageGo.AddComponent<Stage3D>();
+            stage.Init(MainCamera);
+            var lobby3D = stageGo.AddComponent<Lobby3D>();
+            lobby3D.Init(stage, UIRoot);
+            lobby.transform.SetAsLastSibling();
+            WireDuel3D(duel, lobby3D, timedUI);
+            Collection = stageGo.AddComponent<CollectionViewer>();
+            Collection.Init(stage, UIRoot, Flow.ShowMainMenu);
+            Flow.RegisterMode("collection", Collection.Enter, Collection.Exit, () => Collection.Active);
+            WireCollection(duel, aiGuess, free);
 
 
             // --- Menu chính: các chế độ chơi ---
@@ -263,6 +280,75 @@ namespace VeCuChiTay.Core
             cursor.Build(CursorCanvas);
         }
 
+        /// <summary>
+        /// Sảnh 3D theo trạng thái Thách đấu: sảnh/tìm trận → 3D; vào trận → 2D; kết quả → ăn mừng 3D
+        /// (người thắng nhảy, cúp = bức vẽ thắng) ~4 giây rồi về bảng kết quả 2D. Chuyển cảnh bằng ScreenFader.
+        /// </summary>
+        void WireDuel3D(DuelController duel, Lobby3D lobby3D, TimedDrawUI timedUI)
+        {
+            duel.StateChanged += s =>
+            {
+                switch (s)
+                {
+                    case DuelController.State.Lobby:
+                        ScreenFader.Instance.Fade(() => lobby3D.ShowLobby(GameSettings.Current.playerName));
+                        break;
+                    case DuelController.State.Searching:
+                        lobby3D.ShowSearching();
+                        break;
+                    case DuelController.State.Playing:
+                        if (lobby3D.Visible) ScreenFader.Instance.Fade(lobby3D.Hide);
+                        break;
+                    case DuelController.State.Inactive:
+                        lobby3D.Hide();
+                        break;
+                }
+            };
+            duel.Celebrate = (r, myId, showUi) =>
+            {
+                var me = r.Find(myId);
+                var opp = me != null ? r.Other(me.userId) : null;
+                int winner = r.draw ? -1 : (me != null && r.winner == me.userId ? 0 : 1);
+                var trophy = DuelJson.ToPoints(winner == 1 && opp != null ? opp.strokes : me?.strokes);
+                StartCoroutine(Celebration(lobby3D, me?.name ?? "Bé", opp?.name ?? "Đối thủ", winner, trophy, showUi));
+                return true;
+            };
+        }
+
+        System.Collections.IEnumerator Celebration(Lobby3D lobby3D, string me, string opp, int winner,
+            System.Collections.Generic.List<System.Collections.Generic.List<Vector2>> trophy, System.Action showUi)
+        {
+            ScreenFader.Instance.Fade(() => lobby3D.ShowResult(me, opp, winner, trophy));
+            float t = 0f;
+            yield return new WaitForSeconds(0.6f);
+            // Xem ăn mừng ~4 giây (chạm để bỏ qua)
+            while (t < 4f && !Inputs.InputCompat.PointerDown) { t += Time.deltaTime; yield return null; }
+            ScreenFader.Instance.Fade(() => { lobby3D.Hide(); showUi(); });
+        }
+
+        /// <summary>Tự lưu bức vẽ vào Bộ sưu tập 3D.</summary>
+        void WireCollection(DuelController duel, AiGuessController aiGuess, FreeDrawMode free)
+        {
+            duel.MatchFinished += (r, myId, ping) =>
+            {
+                var me = r.Find(myId);
+                var opp = me != null ? r.Other(me.userId) : null;
+                if (me == null || me.strokes.Count == 0) return;
+                string res = r.draw ? "Hòa" : r.winner == me.userId ? "Thắng" : "Thua";
+                CollectionStore.Add(Capitalize(r.prompt?.vi), "duel", $"Thách đấu — {res} {opp?.name}", DuelJson.ToPoints(me.strokes));
+            };
+            aiGuess.RoundFinished += (cat, won, ms, strokes) =>
+            {
+                if (!won) return;
+                CollectionStore.Add(Capitalize(AiCategories.Vi(cat)), "ai_guess", $"AI đoán đúng sau {ms / 1000f:0.0}s",
+                    StrokeSpace.ToNet(strokes, Area.ContentRect));
+            };
+            free.DrawingSaved += strokes =>
+                CollectionStore.Add("Tranh tự do", "free", "Lưu từ chế độ Tự do", StrokeSpace.ToNet(strokes, Area.WorldRect));
+        }
+
+        static string Capitalize(string s) => string.IsNullOrEmpty(s) ? "Bức vẽ" : char.ToUpper(s[0]) + s.Substring(1);
+
         /// <summary>Thẻ chế độ chơi ở menu chính (Phase sau thêm Thách đấu, Bộ sưu tập 3D, AR).</summary>
         void BuildMenuEntries(MainMenuUI menu, AiGuessController aiGuess)
         {
@@ -270,6 +356,7 @@ namespace VeCuChiTay.Core
             menu.AddEntry("Bé tập vẽ", "letter", UITheme.Bright[3], Flow.StartChallenge);
             menu.AddEntry("AI đoán hình", "ai", UITheme.Bright[5], () => Flow.StartMode("ai_guess"));
             menu.AddEntry("Thách đấu", "duel", UITheme.Bright[1], () => Flow.StartMode("duel"));
+            menu.AddEntry("Bộ sưu tập 3D", "cube", UITheme.Bright[6], () => Flow.StartMode("collection"));
             ExtraMenuEntries?.Invoke(menu);
             // iOS không cho ứng dụng tự thoát
             if (Application.platform != RuntimePlatform.IPhonePlayer)

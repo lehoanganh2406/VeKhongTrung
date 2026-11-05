@@ -178,7 +178,7 @@ CNN tự train chấm thắng thua (phía server).
 - [x] Phase 2: AI trên thiết bị (Unity Inference Engine)
 - [x] Phase 3: Backend Docker (/server: Nakama + Postgres + ai-service + Caddy)
 - [x] Phase 4: Thách đấu trong Unity (Nakama SDK, bot offline)
-- [ ] Phase 5: 3D (sảnh, DrawingExtruder, Bộ sưu tập)
+- [x] Phase 5: 3D (sảnh, DrawingExtruder, Bộ sưu tập)
 - [ ] Phase 6: AR (AR Foundation, Triển lãm AR)
 - [ ] Phase 7: Mobile deployment + /docs
 
@@ -239,3 +239,14 @@ CNN tự train chấm thắng thua (phía server).
   `TimedDrawUI` (khung nét đối thủ realtime, hai bức vẽ cạnh nhau). Cài đặt: "Máy chủ Thách đấu" (host:port), "Độ khó bot".
 - `GameSettings`: playerName, serverScheme/Host/Port, botDifficulty. `GameConfig`: NakamaServerKey, MatchmakingWaitSeconds,
   StrokeBatchInterval, PingInterval. CSV `duels.csv`.
+
+## Phase 5 — 3D (Assets/Scripts/ThreeD/)
+- Không dùng asset ngoài: `Mesh3D` (primitive tô màu đỉnh, gộp mesh → 1 draw call), shader `Assets/Resources/Shaders/AirDrawToon.shader`
+  (CGPROGRAM, vertex color, Lambert 3 bậc + rim, ánh sáng cố định → chạy được với Renderer2D, nằm trong Resources nên luôn vào build).
+- `Stage3D`: camera phối cảnh riêng ở x = 1000, sàn tròn, xoay nhẹ; bật thì tắt camera 2D. `ScreenFader` chuyển cảnh 2D↔3D.
+- `Character3D` (nhân vật dựng từ capsule/sphere, Idle/Searching/Happy nhảy + nén giãn/Sad), `Lobby3D` (2 bệ, dấu "?",
+  cúp = bức vẽ thắng thành ống 3D xoay; tên là chữ UI bám vị trí 3D).
+- `DrawingExtruder`: nét → ống 3D (resample, vòng 8 đỉnh, nắp, màu cầu vồng; dữ liệu thuần TubeData có test winding).
+- `CollectionStore` (persistentDataPath/collection.json, ≤100) + `CollectionViewer` (vuốt xoay quán tính, lăn/chụm phóng to,
+  Trước/Sau/Xóa/"Xem trong AR"). Tự lưu: bức vẽ Thách đấu, AI đoán đúng, nút Lưu ảnh (Tự do).
+- GameBootstrap.WireDuel3D: sảnh/tìm → 3D, vào trận → 2D, kết quả → ăn mừng 3D ~4s (chạm bỏ qua) → bảng kết quả 2D.

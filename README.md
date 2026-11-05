@@ -147,6 +147,14 @@ Có **Bảng xếp hạng** và **Lịch sử trận**. Mất mạng / không c�
   khi thiếu SDK, code online không biên dịch (define `NAKAMA_SDK`) và game chỉ có bot offline.
 - Cài đặt → **Máy chủ Thách đấu**: `IP:7350` (mặc định 127.0.0.1:7350), **Độ khó bot**: Dễ/Vừa/Khó.
 
+## 1.9. 3D: sảnh Thách đấu, cúp, Bộ sưu tập 3D
+
+- Sảnh Thách đấu 3D: hai bệ, nhân vật dựng bằng code, camera xoay nhẹ; hết trận người thắng **nhảy**, bức vẽ thắng thành
+  **cúp 3D** xoay giữa sân khấu (chạm để bỏ qua) rồi về bảng kết quả.
+- Menu → **Bộ sưu tập 3D**: xem lại các bức vẽ dạng ống 3D — vuốt để xoay, lăn chuột/chụm hai ngón để phóng to.
+  Bức vẽ được tự lưu từ Thách đấu, AI đoán hình (khi thắng) và nút Lưu ảnh ở chế độ Tự do.
+- Hiệu năng: mỗi bức vẽ/nhân vật là 1 mesh (1 draw call), shader toon tự viết, tắt camera 2D khi ở cảnh 3D.
+
 ## 2. Chế độ Tự do: nhận dạng hình và chữ viết tay
 
 - Các nét cách nhau không quá **1.5 giây** được gom thành một nhóm (chữ nhiều nét như A, E, đ, ô). Giữ yên ở cuối
