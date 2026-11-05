@@ -155,6 +155,16 @@ Có **Bảng xếp hạng** và **Lịch sử trận**. Mất mạng / không c�
   Bức vẽ được tự lưu từ Thách đấu, AI đoán hình (khi thắng) và nút Lưu ảnh ở chế độ Tự do.
 - Hiệu năng: mỗi bức vẽ/nhân vật là 1 mesh (1 draw call), shader toon tự viết, tắt camera 2D khi ở cảnh 3D.
 
+## 1.10. Triển lãm AR
+
+- Menu → **Triển lãm AR** (hoặc Bộ sưu tập 3D → **Xem trong AR**): camera SAU, quét sàn/mặt bàn, **chạm** để đặt bức vẽ 3D
+  vào không gian thật; kéo để di chuyển, hai ngón chụm để phóng to / xoay để quay; nút **Chụp ảnh** (lưu PNG vào
+  `persistentDataPath/AR`), **Bức khác**, **Xóa hết**. Trong AR chỉ dùng chạm (tắt nhận diện tay camera trước).
+- Cài đặt một lần: menu **AirDraw → Configure AR** (bật ARCore/ARKit/XR Simulation, AR optional, renderer cho camera AR).
+- Test trong Editor: Project Settings → XR Plug-in Management → Standalone → **XR Simulation** (đã bật bởi menu trên),
+  Window → XR → AR Foundation → XR Environment để chọn môi trường giả lập.
+- Thiết bị không hỗ trợ ARCore/ARKit: thẻ "Triển lãm AR" tự ẩn.
+
 ## 2. Chế độ Tự do: nhận dạng hình và chữ viết tay
 
 - Các nét cách nhau không quá **1.5 giây** được gom thành một nhóm (chữ nhiều nét như A, E, đ, ô). Giữ yên ở cuối

@@ -179,7 +179,7 @@ CNN tự train chấm thắng thua (phía server).
 - [x] Phase 3: Backend Docker (/server: Nakama + Postgres + ai-service + Caddy)
 - [x] Phase 4: Thách đấu trong Unity (Nakama SDK, bot offline)
 - [x] Phase 5: 3D (sảnh, DrawingExtruder, Bộ sưu tập)
-- [ ] Phase 6: AR (AR Foundation, Triển lãm AR)
+- [x] Phase 6: AR (AR Foundation, Triển lãm AR)
 - [ ] Phase 7: Mobile deployment + /docs
 
 ## Phase 1 — /ml
@@ -250,3 +250,17 @@ CNN tự train chấm thắng thua (phía server).
 - `CollectionStore` (persistentDataPath/collection.json, ≤100) + `CollectionViewer` (vuốt xoay quán tính, lăn/chụm phóng to,
   Trước/Sau/Xóa/"Xem trong AR"). Tự lưu: bức vẽ Thách đấu, AI đoán đúng, nút Lưu ảnh (Tự do).
 - GameBootstrap.WireDuel3D: sảnh/tìm → 3D, vào trận → 2D, kết quả → ăn mừng 3D ~4s (chạm bỏ qua) → bảng kết quả 2D.
+
+## Phase 6 — AR (Assets/Scripts/AR/, Assets/Editor/AR/)
+- Package: `com.unity.xr.arfoundation` / `arcore` / `arkit` **6.7.1** (yêu cầu Unity ≥ 6000.0; XR Simulation tích hợp sẵn).
+- `ArExhibit` (assembly `VeCuChiTay.AR`, versionDefines → `AR_FOUNDATION`): dựng bằng code ARSession + ARInputManager,
+  XROrigin + Camera Offset + AR Camera (ARCameraManager, ARCameraBackground, TrackedPoseDriver Input System
+  `<HandheldARInputDevice>/devicePosition|deviceRotation`), ARPlaneManager (ngang, mẫu plane đặt dưới GameObject tắt),
+  ARRaycastManager. Chạm mặt phẳng → đặt bức vẽ 3D (cao 0.3 m) quay về camera; kéo 1 ngón di chuyển; 2 ngón chụm/xoay;
+  chụp ảnh (ẩn canvas, `ScreenCapture`, persistentDataPath/AR). Vào AR: `HandInput.ForcePointer = true` (chỉ chạm, dừng
+  camera trước MediaPipe). Thiết bị không hỗ trợ (ARSession.state Unsupported) → ẩn thẻ menu + nút "Xem trong AR".
+- Camera AR cần Universal Renderer có `ARBackgroundRendererFeature` (Renderer2D không vẽ ảnh camera): menu
+  **AirDraw/Configure AR** (`ArConfigurator`) tạo `Assets/Settings/AR_UniversalRenderer.asset`, thêm vào URP Asset; bật loader
+  ARCore (Android), ARKit (iOS), XR Simulation (Standalone/Editor); ARCore/ARKit requirement = Optional.
+  Lúc chạy `ArExhibit` tự chọn renderer có feature đó (`UniversalAdditionalCameraData.SetRenderer`).
+- Kiểm chứng: code AR biên dịch với source AR Foundation 6.7.1 (scratchpad) và trong Unity batchmode thật.

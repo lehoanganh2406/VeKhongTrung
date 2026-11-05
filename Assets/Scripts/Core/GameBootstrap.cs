@@ -33,6 +33,9 @@ namespace VeCuChiTay.Core
         public GameFlow Flow { get; private set; }
         public DuelController Duel { get; private set; }
         public CollectionViewer Collection { get; private set; }
+        public IArExhibit Ar { get; private set; }
+        CollectionItem _arItem;
+        DwellButton _arEntry;
 
         void Awake()
         {
@@ -267,9 +270,25 @@ namespace VeCuChiTay.Core
             Flow.RegisterMode("collection", Collection.Enter, Collection.Exit, () => Collection.Active);
             WireCollection(duel, aiGuess, free);
 
+            // --- AR: Triển lãm AR (chỉ khi đã cài AR Foundation và thiết bị hỗ trợ) ---
+            Ar = ArExhibitFactory.Create(stageGo);
+            Collection.SetArAvailable(false);
+            if (Ar != null)
+            {
+                Ar.Init(UIRoot, new[] { UICanvas, CursorCanvas }, (m, d) => toast.Show(m, d), Flow.ShowMainMenu);
+                Flow.RegisterMode("ar", () => Ar.Enter(_arItem ?? Collection.Current), () => { Ar.Exit(); _arItem = null; }, () => Ar.Active);
+                Collection.ViewInArRequested += item => { _arItem = item; Flow.StartMode("ar"); };
+            }
 
             // --- Menu chính: các chế độ chơi ---
             BuildMenuEntries(menu, aiGuess);
+            if (Ar != null)
+                Ar.CheckSupport(ok =>
+                {
+                    Collection.SetArAvailable(ok);
+                    menu.SetEntryVisible(_arEntry, ok);
+                    if (!ok) Debug.Log("[AR] Thiết bị không hỗ trợ AR — ẩn chế độ Triển lãm AR");
+                });
 
             ConfirmDialog.Init(OverlayRoot);
 
@@ -357,6 +376,7 @@ namespace VeCuChiTay.Core
             menu.AddEntry("AI đoán hình", "ai", UITheme.Bright[5], () => Flow.StartMode("ai_guess"));
             menu.AddEntry("Thách đấu", "duel", UITheme.Bright[1], () => Flow.StartMode("duel"));
             menu.AddEntry("Bộ sưu tập 3D", "cube", UITheme.Bright[6], () => Flow.StartMode("collection"));
+            if (Ar != null) _arEntry = menu.AddEntry("Triển lãm AR", "ar", UITheme.Bright[2], () => Flow.StartMode("ar"));
             ExtraMenuEntries?.Invoke(menu);
             // iOS không cho ứng dụng tự thoát
             if (Application.platform != RuntimePlatform.IPhonePlayer)
