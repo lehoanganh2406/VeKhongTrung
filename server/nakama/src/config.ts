@@ -1,0 +1,70 @@
+// Cấu hình chung của module Thách đấu (đọc từ biến môi trường Nakama: --runtime.env KEY=VALUE).
+// Nakama JS runtime (goja) không có import/export: các file được tsc ghép thành một build/index.js.
+
+const MODULE_NAME = 'drawduel';
+const TICK_RATE = 10;                       // 10 tick/giây → 100 ms/tick
+const WAIT_TIMEOUT_SEC = 15;               // chờ đủ người
+const COUNTDOWN_SEC = 3;
+const DRAWING_SEC = 20;
+const RESULT_LINGER_SEC = 8;               // giữ trận sau khi gửi kết quả để client nhận
+const RANK_LEADERBOARD = 'rank_points';
+const RANK_WIN = 25;
+const RANK_LOSS = -10;
+const HISTORY_COLLECTION = 'match_history';
+
+// Giới hạn chống dữ liệu sai/quá lớn
+const MAX_MESSAGE_BYTES = 16 * 1024;
+const MAX_POINTS_PER_BATCH = 400;
+const MAX_POINTS_PER_PLAYER = 6000;
+const MAX_STROKES_PER_PLAYER = 200;
+const COORD_LIMIT = 100000;
+
+// Luật thắng thua
+const RECOGNIZE_TIE_MS = 300;              // hai bên nhận ra cách nhau ≤ 300 ms → so confidence
+const PROB_TIE = 0.03;                     // chênh confidence nhỏ hơn → hòa
+
+const OpCode = {
+    STATE: 1,          // server → client: pha, thời gian còn lại, đề, người chơi
+    STROKE_BATCH: 2,   // client ⇄ server: lô điểm nét vẽ (~100 ms/lô)
+    RESULT: 3,         // server → client: kết quả do server chấm
+    CLEAR: 4,          // client → server: bé xóa bảng vẽ (server xóa nét, báo đối thủ)
+};
+
+const Phase = {
+    WAITING: 'WAITING',
+    COUNTDOWN: 'COUNTDOWN',
+    DRAWING: 'DRAWING',
+    SCORING: 'SCORING',
+    RESULT: 'RESULT',
+};
+
+// Đề bài (khớp ml/categories.json; emoji chỉ để hiển thị)
+const PROMPTS: { id: string; vi: string; emoji: string }[] = [
+    { id: 'cat', vi: 'con mèo', emoji: '🐱' }, { id: 'dog', vi: 'con chó', emoji: '🐶' },
+    { id: 'fish', vi: 'con cá', emoji: '🐟' }, { id: 'bird', vi: 'con chim', emoji: '🐦' },
+    { id: 'rabbit', vi: 'con thỏ', emoji: '🐰' }, { id: 'sea_turtle', vi: 'con rùa', emoji: '🐢' },
+    { id: 'snail', vi: 'ốc sên', emoji: '🐌' }, { id: 'butterfly', vi: 'con bướm', emoji: '🦋' },
+    { id: 'house', vi: 'ngôi nhà', emoji: '🏠' }, { id: 'tree', vi: 'cái cây', emoji: '🌳' },
+    { id: 'sun', vi: 'mặt trời', emoji: '☀️' }, { id: 'car', vi: 'ô tô', emoji: '🚗' },
+    { id: 'sailboat', vi: 'thuyền buồm', emoji: '⛵' }, { id: 'flower', vi: 'bông hoa', emoji: '🌸' },
+    { id: 'apple', vi: 'quả táo', emoji: '🍎' }, { id: 'umbrella', vi: 'cái ô', emoji: '☂️' },
+    { id: 'star', vi: 'ngôi sao', emoji: '⭐' }, { id: 'cloud', vi: 'đám mây', emoji: '☁️' },
+    { id: 'moon', vi: 'mặt trăng', emoji: '🌙' }, { id: 'banana', vi: 'quả chuối', emoji: '🍌' },
+    { id: 'bicycle', vi: 'xe đạp', emoji: '🚲' }, { id: 'birthday_cake', vi: 'bánh sinh nhật', emoji: '🎂' },
+    { id: 'carrot', vi: 'củ cà rốt', emoji: '🥕' }, { id: 'clock', vi: 'đồng hồ', emoji: '⏰' },
+    { id: 'cup', vi: 'cái cốc', emoji: '☕' }, { id: 'duck', vi: 'con vịt', emoji: '🦆' },
+    { id: 'elephant', vi: 'con voi', emoji: '🐘' }, { id: 'eye', vi: 'con mắt', emoji: '👁️' },
+    { id: 'giraffe', vi: 'hươu cao cổ', emoji: '🦒' }, { id: 'hat', vi: 'cái mũ', emoji: '🎩' },
+    { id: 'ice_cream', vi: 'que kem', emoji: '🍦' }, { id: 'key', vi: 'chìa khóa', emoji: '🔑' },
+    { id: 'ladder', vi: 'cái thang', emoji: '🪜' }, { id: 'lion', vi: 'sư tử', emoji: '🦁' },
+    { id: 'mushroom', vi: 'cây nấm', emoji: '🍄' }, { id: 'pig', vi: 'con heo', emoji: '🐷' },
+    { id: 'rainbow', vi: 'cầu vồng', emoji: '🌈' }, { id: 'snake', vi: 'con rắn', emoji: '🐍' },
+    { id: 'spider', vi: 'con nhện', emoji: '🕷️' }, { id: 'strawberry', vi: 'quả dâu tây', emoji: '🍓' },
+];
+
+const BOT_NAMES = ['Bông', 'Mít', 'Bi', 'Su Su', 'Cún', 'Bắp', 'Na', 'Kem', 'Tôm', 'Mèo Ú', 'Cà Rốt', 'Bơ'];
+const BOT_AVATARS = ['cat', 'dog', 'rabbit', 'duck', 'pig', 'lion'];
+
+function aiServiceUrl(ctx: nkruntime.Context): string {
+    return (ctx.env && ctx.env['AI_SERVICE_URL']) || 'http://ai-service:8000';
+}

@@ -1,0 +1,245 @@
+{
+ "source": "Google Quick, Draw! dataset (CC BY 4.0) - https://quickdraw.withgoogle.com/data",
+ "categories": [
+  {
+   "id": "cat",
+   "en": "cat",
+   "vi": "con mèo",
+   "emoji": "🐱"
+  },
+  {
+   "id": "dog",
+   "en": "dog",
+   "vi": "con chó",
+   "emoji": "🐶"
+  },
+  {
+   "id": "fish",
+   "en": "fish",
+   "vi": "con cá",
+   "emoji": "🐟"
+  },
+  {
+   "id": "bird",
+   "en": "bird",
+   "vi": "con chim",
+   "emoji": "🐦"
+  },
+  {
+   "id": "rabbit",
+   "en": "rabbit",
+   "vi": "con thỏ",
+   "emoji": "🐰"
+  },
+  {
+   "id": "sea_turtle",
+   "en": "sea turtle",
+   "vi": "con rùa",
+   "emoji": "🐢"
+  },
+  {
+   "id": "snail",
+   "en": "snail",
+   "vi": "ốc sên",
+   "emoji": "🐌"
+  },
+  {
+   "id": "butterfly",
+   "en": "butterfly",
+   "vi": "con bướm",
+   "emoji": "🦋"
+  },
+  {
+   "id": "house",
+   "en": "house",
+   "vi": "ngôi nhà",
+   "emoji": "🏠"
+  },
+  {
+   "id": "tree",
+   "en": "tree",
+   "vi": "cái cây",
+   "emoji": "🌳"
+  },
+  {
+   "id": "sun",
+   "en": "sun",
+   "vi": "mặt trời",
+   "emoji": "☀️"
+  },
+  {
+   "id": "car",
+   "en": "car",
+   "vi": "ô tô",
+   "emoji": "🚗"
+  },
+  {
+   "id": "sailboat",
+   "en": "sailboat",
+   "vi": "thuyền buồm",
+   "emoji": "⛵"
+  },
+  {
+   "id": "flower",
+   "en": "flower",
+   "vi": "bông hoa",
+   "emoji": "🌸"
+  },
+  {
+   "id": "apple",
+   "en": "apple",
+   "vi": "quả táo",
+   "emoji": "🍎"
+  },
+  {
+   "id": "umbrella",
+   "en": "umbrella",
+   "vi": "cái ô",
+   "emoji": "☂️"
+  },
+  {
+   "id": "star",
+   "en": "star",
+   "vi": "ngôi sao",
+   "emoji": "⭐"
+  },
+  {
+   "id": "cloud",
+   "en": "cloud",
+   "vi": "đám mây",
+   "emoji": "☁️"
+  },
+  {
+   "id": "moon",
+   "en": "moon",
+   "vi": "mặt trăng",
+   "emoji": "🌙"
+  },
+  {
+   "id": "banana",
+   "en": "banana",
+   "vi": "quả chuối",
+   "emoji": "🍌"
+  },
+  {
+   "id": "bicycle",
+   "en": "bicycle",
+   "vi": "xe đạp",
+   "emoji": "🚲"
+  },
+  {
+   "id": "birthday_cake",
+   "en": "birthday cake",
+   "vi": "bánh sinh nhật",
+   "emoji": "🎂"
+  },
+  {
+   "id": "carrot",
+   "en": "carrot",
+   "vi": "củ cà rốt",
+   "emoji": "🥕"
+  },
+  {
+   "id": "clock",
+   "en": "clock",
+   "vi": "đồng hồ",
+   "emoji": "⏰"
+  },
+  {
+   "id": "cup",
+   "en": "cup",
+   "vi": "cái cốc",
+   "emoji": "☕"
+  },
+  {
+   "id": "duck",
+   "en": "duck",
+   "vi": "con vịt",
+   "emoji": "🦆"
+  },
+  {
+   "id": "elephant",
+   "en": "elephant",
+   "vi": "con voi",
+   "emoji": "🐘"
+  },
+  {
+   "id": "eye",
+   "en": "eye",
+   "vi": "con mắt",
+   "emoji": "👁️"
+  },
+  {
+   "id": "giraffe",
+   "en": "giraffe",
+   "vi": "hươu cao cổ",
+   "emoji": "🦒"
+  },
+  {
+   "id": "hat",
+   "en": "hat",
+   "vi": "cái mũ",
+   "emoji": "🎩"
+  },
+  {
+   "id": "ice_cream",
+   "en": "ice cream",
+   "vi": "que kem",
+   "emoji": "🍦"
+  },
+  {
+   "id": "key",
+   "en": "key",
+   "vi": "chìa khóa",
+   "emoji": "🔑"
+  },
+  {
+   "id": "ladder",
+   "en": "ladder",
+   "vi": "cái thang",
+   "emoji": "🪜"
+  },
+  {
+   "id": "lion",
+   "en": "lion",
+   "vi": "sư tử",
+   "emoji": "🦁"
+  },
+  {
+   "id": "mushroom",
+   "en": "mushroom",
+   "vi": "cây nấm",
+   "emoji": "🍄"
+  },
+  {
+   "id": "pig",
+   "en": "pig",
+   "vi": "con heo",
+   "emoji": "🐷"
+  },
+  {
+   "id": "rainbow",
+   "en": "rainbow",
+   "vi": "cầu vồng",
+   "emoji": "🌈"
+  },
+  {
+   "id": "snake",
+   "en": "snake",
+   "vi": "con rắn",
+   "emoji": "🐍"
+  },
+  {
+   "id": "spider",
+   "en": "spider",
+   "vi": "con nhện",
+   "emoji": "🕷️"
+  },
+  {
+   "id": "strawberry",
+   "en": "strawberry",
+   "vi": "quả dâu tây",
+   "emoji": "🍓"
+  }
+ ]
+}

@@ -1,0 +1,62 @@
+// Điểm vào của module Nakama: đăng ký match handler, matchmaker hook, RPC, leaderboard.
+
+// Matchmaker ghép được 2 người → tạo trận authoritative 1v1.
+function matchmakerMatched(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama,
+                           matches: nkruntime.MatchmakerResult[]): string | void {
+    var users: string[] = [];
+    for (var i = 0; i < matches.length; i++) users.push(matches[i].presence.userId);
+    return nk.matchCreate(MODULE_NAME, { users: JSON.stringify(users), bot: 'false' });
+}
+
+// RPC "find_bot_match": hết 10 giây không tìm thấy người → client gọi để đấu với BOT.
+function rpcFindBotMatch(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
+    if (!ctx.userId) throw Error('Cần đăng nhập');
+    var difficulty = 'normal';
+    try {
+        var p = payload ? JSON.parse(payload) : {};
+        if (p.difficulty === 'easy' || p.difficulty === 'normal' || p.difficulty === 'hard') difficulty = p.difficulty;
+    } catch (e) { /* bỏ qua payload sai */ }
+    var matchId = nk.matchCreate(MODULE_NAME, { users: JSON.stringify([ctx.userId]), bot: 'true', difficulty: difficulty });
+    return JSON.stringify({ match_id: matchId });
+}
+
+// RPC "match_history": 20 trận gần nhất của người gọi.
+function rpcMatchHistory(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
+    if (!ctx.userId) throw Error('Cần đăng nhập');
+    var list = nk.storageList(ctx.userId, HISTORY_COLLECTION, 20);
+    var items: any[] = [];
+    var objs = (list && list.objects) || [];
+    for (var i = 0; i < objs.length; i++) items.push(objs[i].value);
+    items.sort(function (a, b) { return (b.time || 0) - (a.time || 0); });
+    return JSON.stringify({ items: items });
+}
+
+// RPC "ping": client đo độ trễ mạng (round-trip).
+function rpcPing(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
+    return JSON.stringify({ server_time: Date.now() });
+}
+
+function InitModule(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, initializer: nkruntime.Initializer) {
+    try {
+        nk.leaderboardCreate(RANK_LEADERBOARD, true, nkruntime.SortOrder.DESCENDING, nkruntime.Operator.SET, null, { name: 'Điểm hạng' });
+    } catch (e) {
+        logger.info('Leaderboard %s đã tồn tại', RANK_LEADERBOARD);
+    }
+    initializer.registerMatch(MODULE_NAME, {
+        matchInit: matchInit,
+        matchJoinAttempt: matchJoinAttempt,
+        matchJoin: matchJoin,
+        matchLeave: matchLeave,
+        matchLoop: matchLoop,
+        matchTerminate: matchTerminate,
+        matchSignal: matchSignal,
+    });
+    initializer.registerMatchmakerMatched(matchmakerMatched);
+    initializer.registerRpc('find_bot_match', rpcFindBotMatch);
+    initializer.registerRpc('match_history', rpcMatchHistory);
+    initializer.registerRpc('ping', rpcPing);
+    logger.info('AirDraw: đã nạp module Thách đấu (%s)', MODULE_NAME);
+}
+
+// Tham chiếu để trình biên dịch không coi InitModule là không dùng.
+!InitModule && InitModule.bind(null);

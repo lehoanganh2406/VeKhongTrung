@@ -1,0 +1,42 @@
+# Lệnh tiện dụng cho backend (chạy trong thư mục server/)
+COMPOSE = docker compose
+
+.PHONY: up down logs ps build test test-ai test-sim models typecheck clean
+
+up: models          ## Khởi động toàn bộ stack (build nếu cần)
+	@[ -f .env ] || cp .env.example .env
+	$(COMPOSE) up -d --build
+
+down:               ## Dừng stack (giữ dữ liệu)
+	$(COMPOSE) down
+
+logs:               ## Xem log
+	$(COMPOSE) logs -f --tail=200
+
+ps:
+	$(COMPOSE) ps
+
+build:
+	$(COMPOSE) build
+
+models:             ## Kiểm tra model đã được chép vào ai-service/models
+	@[ -f ai-service/models/model.onnx ] || (echo "Thiếu model — chạy: bash ../ml/scripts/copy_to_targets.sh" && exit 1)
+
+typecheck:          ## Kiểm tra TypeScript module Nakama
+	cd nakama && npm install --silent && npx tsc --noEmit
+
+test: test-ai test-sim
+
+test-ai:            ## pytest cho ai-service (chạy trên máy host, cần Python + requirements)
+	cd ai-service && python -m pytest -q tests
+
+test-sim:           ## Mô phỏng 2 client chơi một trận đầy đủ (stack phải đang chạy)
+	cd sim && npm install --silent && node simulate_match.mjs
+
+wheels:             ## (Mạng chậm) tải sẵn wheel Linux cho ai-service rồi build dùng --find-links
+	python3 -m pip download --dest ai-service/wheels --only-binary=:all: --python-version 3.11 \
+	  --platform manylinux2014_$(shell uname -m | sed 's/arm64/aarch64/') --platform manylinux_2_28_$(shell uname -m | sed 's/arm64/aarch64/') \
+	  --default-timeout 300 --retries 10 -r ai-service/requirements.txt
+
+clean:              ## Dừng và XÓA dữ liệu (volume)
+	$(COMPOSE) down -v

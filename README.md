@@ -121,6 +121,21 @@ bash scripts/copy_to_targets.sh                               # chép sang Unity
 - Menu → **AI đoán hình**: đề ngẫu nhiên, 20 giây, AI đoán trúng là thắng (1–3 sao theo tốc độ).
 - F1 hiện thời gian suy luận trung bình (ms).
 
+## 1.7. Backend Thách đấu (Docker, /server)
+
+Nakama 3.42 (game server, match authoritative) + Postgres 16 + ai-service (FastAPI + onnxruntime, chấm bức vẽ phía
+server, cấp nét cho BOT) + Caddy (HTTPS). Sơ đồ: `docs/architecture.md`; triển khai EC2: `docs/deploy.md`.
+
+```bash
+bash ml/scripts/copy_to_targets.sh      # model + bot_strokes → server/ai-service/models
+cd server && cp .env.example .env       # sửa mật khẩu
+make up                                 # docker compose up -d --build
+make test-ai                            # pytest ai-service
+cd nakama && npm test                   # test logic module Nakama
+make test-sim                           # 2 client mô phỏng một trận đầy đủ
+```
+Cổng: 7350 (API/WebSocket), 7351 (console, chỉ localhost), 80/443 (Caddy). Mạng tới PyPI chậm: `make wheels` trước `make up`.
+
 ## 2. Chế độ Tự do: nhận dạng hình và chữ viết tay
 
 - Các nét cách nhau không quá **1.5 giây** được gom thành một nhóm (chữ nhiều nét như A, E, đ, ô). Giữ yên ở cuối

@@ -1,0 +1,8 @@
+# SITE_ADDRESS:
+#   ":80"              → chạy local, HTTP thường (không cần HTTPS)
+#   "game.example.com" → Caddy tự xin chứng chỉ Let's Encrypt (DNS phải trỏ về máy chủ, mở cổng 80/443)
+{$SITE_ADDRESS}
+
+encode gzip
+# Nakama HTTP API + WebSocket (/ws)
+reverse_proxy nakama:7350

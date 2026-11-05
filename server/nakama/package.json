@@ -1,0 +1,15 @@
+{
+  "name": "airdraw-nakama-modules",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Nakama server-authoritative module (TypeScript) cho ch\u1ebf \u0111\u1ed9 Th\u00e1ch \u0111\u1ea5u",
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "tsc && node --test test/logic.test.mjs"
+  },
+  "devDependencies": {
+    "nakama-runtime": "git+https://github.com/heroiclabs/nakama-common.git#v1.49.0",
+    "typescript": "^5.6.0"
+  }
+}

@@ -1,0 +1,14 @@
+# Cấu hình Nakama (ghi đè bởi tham số dòng lệnh trong docker-compose.yml)
+name: airdraw
+logger:
+  level: INFO
+runtime:
+  js_entrypoint: index.js
+session:
+  token_expiry_sec: 604800        # 7 ngày
+  refresh_token_expiry_sec: 2592000
+socket:
+  max_message_size_bytes: 32768
+matchmaker:
+  interval_sec: 1                 # ghép nhanh (game chỉ chờ 10 giây)
+  max_intervals: 3

@@ -1,0 +1,9 @@
+{
+  "name": "airdraw-sim",
+  "private": true,
+  "type": "module",
+  "description": "Mô phỏng 2 client chơi một trận Thách đấu đầy đủ (và một trận với BOT)",
+  "dependencies": {
+    "@heroiclabs/nakama-js": "^2.8.0"
+  }
+}

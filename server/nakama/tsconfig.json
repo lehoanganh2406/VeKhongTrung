@@ -1,0 +1,20 @@
+{
+  "compilerOptions": {
+    "target": "es5",
+    "lib": ["es2015"],
+    "outFile": "./build/index.js",
+    "typeRoots": ["./node_modules"],
+    "strict": true,
+    "noImplicitAny": true,
+    "removeComments": false
+  },
+  "files": [
+    "./node_modules/nakama-runtime/index.d.ts",
+    "./src/config.ts",
+    "./src/validation.ts",
+    "./src/ai.ts",
+    "./src/rank.ts",
+    "./src/match.ts",
+    "./src/main.ts"
+  ]
+}

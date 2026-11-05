@@ -1,0 +1,6 @@
+fastapi>=0.110
+uvicorn>=0.29
+numpy>=1.26
+onnxruntime>=1.18
+pillow>=10
+# boto3 chỉ cần khi bật lưu ảnh lên S3 (ARCHIVE_S3_BUCKET) — cài qua build arg WITH_S3=true

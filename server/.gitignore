@@ -1,0 +1,7 @@
+.env
+nakama/node_modules/
+nakama/build/
+sim/node_modules/
+ai-service/.pytest_cache/
+__pycache__/
+ai-service/wheels/*.whl

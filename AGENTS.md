@@ -176,7 +176,7 @@ CNN tự train chấm thắng thua (phía server).
 ## Trạng thái
 - [x] Phase 1: pipeline Deep Learning (/ml)
 - [x] Phase 2: AI trên thiết bị (Unity Inference Engine)
-- [ ] Phase 3: Backend Docker (/server: Nakama + Postgres + ai-service + Caddy)
+- [x] Phase 3: Backend Docker (/server: Nakama + Postgres + ai-service + Caddy)
 - [ ] Phase 4: Thách đấu trong Unity (Nakama SDK, bot offline)
 - [ ] Phase 5: 3D (sảnh, DrawingExtruder, Bộ sưu tập)
 - [ ] Phase 6: AR (AR Foundation, Triển lãm AR)
@@ -209,3 +209,18 @@ CNN tự train chấm thắng thua (phía server).
 - Chế độ "AI đoán hình" (`Play/AiGuessController` + `UI/TimedDrawUI` + `UI/AiGuessBar`): đề ngẫu nhiên, 20s, thắng khi đề
   top-1 ≥ 0.5. Menu chính dạng lưới (`MainMenuUI.AddEntry`); `GameFlow.RegisterMode/StartMode` cho chế độ mới.
 - F1 hiện số lần + thời gian suy luận TB (ms). CSV `ai_rounds.csv`.
+
+## Phase 3 — Backend (/server)
+- `docker-compose.yml`: postgres:16-alpine (volume pgdata, healthcheck) · nakama 3.42.0 (image build multi-stage: node 20
+  biên dịch module TS → build/index.js) · ai-service (FastAPI + onnxruntime; build context = gốc repo để COPY
+  ml/quickdraw_ml/{rasterizer,scoring,timing}.py) · caddy 2 (SITE_ADDRESS ":80" local, tên miền → HTTPS tự động).
+- Module TS (`server/nakama/src`, tsc outFile, không import/export): `config.ts` (OpCode STATE=1, STROKE_BATCH=2,
+  RESULT=3, CLEAR=4; 40 đề; giới hạn), `validation.ts`, `ai.ts` (nk.httpRequest → ai-service), `rank.ts` (leaderboard
+  rank_points SET, +25/−10, không âm; storage match_history), `match.ts` (WAITING→COUNTDOWN 3s→DRAWING 20s→SCORING→RESULT,
+  bot phát nét theo t, chấm phía server, thoát giữa trận), `main.ts` (matchmakerMatched, RPC find_bot_match / match_history / ping).
+- ai-service: POST /score (chấm theo thời gian mỗi 250 ms, ngưỡng 0.5), GET /bot/strokes (easy/normal/hard theo phân vị
+  confidence + hệ số tốc độ; tọa độ đổi sang 0..1000), GET /health, /categories, POST /archive (S3, tắt mặc định).
+- Test: `cd server/ai-service && pytest` (10), `cd server/nakama && npm test` (5, logic thuần trong sandbox vm),
+  `server/sim/simulate_match.mjs` (2 client nakama-js: người vs người, vs bot, thoát giữa trận) — cần stack chạy.
+- `Makefile` (up/down/logs/test/test-ai/test-sim/typecheck/wheels), `.env.example`, `deploy/ec2_setup.sh`, `deploy/deploy.sh`.
+- Mạng chậm: `make wheels` tải sẵn wheel Linux → Dockerfile ai-service dùng `--find-links wheels`.
