@@ -84,8 +84,11 @@ namespace VeCuChiTay.Evaluation
             Refresh();
         }
 
+        float _aiRefresh;
+
         void Update()
         {
+            if (Visible && (_aiRefresh += Time.unscaledDeltaTime) > 0.5f) { _aiRefresh = 0f; Refresh(); }
             if (InputCompat.KeyDown(KeyCode.F1)) Toggle();
             if (Visible && !_free.Active) _panel.gameObject.SetActive(false);
         }
@@ -179,6 +182,11 @@ namespace VeCuChiTay.Evaluation
                     sb.Append("</size>");
                 }
             }
+            var clf = VeCuChiTay.AI.DrawingClassifier.Instance;
+            if (clf != null)
+                sb.Append(clf.IsReady
+                    ? $"\n<size=20><color=#9FD8FF>CNN: {clf.InferenceCount} lần suy luận, TB {clf.AverageMs:0.0} ms, lần cuối {clf.LastMs:0.0} ms</color></size>"
+                    : $"\n<size=20>CNN: {clf.Status}</size>");
             _stats.text = sb.ToString();
         }
     }

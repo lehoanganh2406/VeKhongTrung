@@ -46,6 +46,19 @@ namespace VeCuChiTay.Drawing
 
         public Transform Root => _root;
 
+        /// <summary>Tăng mỗi khi nội dung bức vẽ thay đổi (để AI biết khi nào cần đoán lại).</summary>
+        public int Version { get; private set; }
+
+        void LateUpdate()
+        {
+            // Đếm điểm rẻ: chỉ so tổng số điểm + số nét
+            int sig = _strokes.Count * 100003;
+            foreach (var s in _strokes) sig += s.Count;
+            if (sig != _lastSignature) { _lastSignature = sig; Version++; }
+        }
+
+        int _lastSignature;
+
         readonly List<Stroke> _strokes = new List<Stroke>();
         Stroke _current;
         bool _waitRelease;   // phải thả cử chỉ Draw rồi mới được bắt đầu nét mới

@@ -24,7 +24,7 @@ namespace VeCuChiTay.Evaluation
 
         static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
-        StreamWriter _perf, _recog, _challenge;
+        StreamWriter _perf, _recog, _challenge, _ai;
         HandInput _input;
 
         float _windowTime;
@@ -51,6 +51,7 @@ namespace VeCuChiTay.Evaluation
                     "time,context,via_hold,expected,recognized,confidence,correct,details");
                 _challenge = Open("challenge.csv",
                     "time,theme,level_id,level_name,type,difficulty,score,stars,retries,time_used_s");
+                _ai = Open("ai_rounds.csv", "time,mode,category,won,time_ms,avg_inference_ms");
                 Debug.Log("[EvalLogger] Ghi CSV đánh giá tại: " + SessionDir);
             }
             catch (Exception e)
@@ -125,6 +126,13 @@ namespace VeCuChiTay.Evaluation
                 GameSettings.Current.difficulty.ToString(), F(score), stars.ToString(Inv), retries.ToString(Inv), F(timeUsed)));
         }
 
+        /// <summary>Một lượt "AI đoán hình".</summary>
+        public void LogAiGuess(string category, bool won, float timeMs, float avgInferenceMs)
+        {
+            if (_ai == null) return;
+            _ai.WriteLine(string.Join(",", Now(), "ai_guess", category, won ? "1" : "0", F(timeMs), F(avgInferenceMs)));
+        }
+
         static string F(float v) => v.ToString("0.###", Inv);
         static string Now() => DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff", Inv);
         static string Quote(string s) => "\"" + (s ?? "").Replace("\"", "\"\"") + "\"";
@@ -135,7 +143,8 @@ namespace VeCuChiTay.Evaluation
             _perf?.Dispose();
             _recog?.Dispose();
             _challenge?.Dispose();
-            _perf = _recog = _challenge = null;
+            _ai?.Dispose();
+            _perf = _recog = _challenge = _ai = null;
             if (Instance == this) Instance = null;
         }
     }

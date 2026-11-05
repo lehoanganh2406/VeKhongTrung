@@ -4,7 +4,8 @@
     "references": [
         "VeCuChiTay",
         "UnityEngine.TestRunner",
-        "UnityEditor.TestRunner"
+        "UnityEditor.TestRunner",
+        "Unity.InferenceEngine"
     ],
     "includePlatforms": [
         "Editor"

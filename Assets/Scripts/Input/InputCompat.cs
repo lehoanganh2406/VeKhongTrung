@@ -99,6 +99,19 @@ namespace VeCuChiTay.Inputs
             }
         }
 
+        /// <summary>Ký tự gõ trong frame này (desktop, Input Manager cũ). '\b' = xóa lùi, '\n' / '\r' = Enter.</summary>
+        public static string InputString
+        {
+            get
+            {
+#if ENABLE_LEGACY_INPUT_MANAGER
+                return Input.inputString;
+#else
+                return "";
+#endif
+            }
+        }
+
         /// <summary>Phím vừa nhấn trong frame này (hỗ trợ các phím game dùng).</summary>
         public static bool KeyDown(KeyCode key)
         {

@@ -23,6 +23,16 @@ namespace VeCuChiTay.Core
         public bool autoRecognize = true;
         public RecognizeKind recognizeKind = RecognizeKind.Both;
         public float holdDuration = 2f;
+        /// <summary>Hiện nhãn "AI đoán: ..." khi vẽ ở chế độ Tự do.</summary>
+        public bool aiGuess = true;
+        /// <summary>Tên hiển thị trong chế độ Thách đấu.</summary>
+        public string playerName = "";
+        /// <summary>Máy chủ Nakama (đổi trong Cài đặt).</summary>
+        public string serverScheme = "http";
+        public string serverHost = "127.0.0.1";
+        public int serverPort = 7350;
+        /// <summary>Độ khó BOT khi không tìm thấy người: easy | normal | hard.</summary>
+        public string botDifficulty = "normal";
 
         public static event Action Changed;
 

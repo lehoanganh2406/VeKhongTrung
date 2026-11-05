@@ -86,13 +86,13 @@ namespace VeCuChiTay.Drawing
             _toolbar.SetVisible(false);
         }
 
-        DwellButton _autoBtn, _kindBtn;
+        DwellButton _autoBtn, _kindBtn, _aiBtn;
 
         /// <summary>
         /// Thêm các nút nhận dạng: bật/tắt "Tự nhận dạng" (giữ yên để nắn), chọn loại nhận dạng
         /// (Hình / Chữ / Cả hai), mở bảng "Dạy mẫu". Cuối cùng thêm nút "Menu".
         /// </summary>
-        public void FinishToolbar(Action onTeach)
+        public void FinishToolbar(Action onTeach, Action onToggleAi = null)
         {
             _autoBtn = _toolbar.AddButton("AutoRecognize", "magic", "Tự nhận", () =>
             {
@@ -109,6 +109,7 @@ namespace VeCuChiTay.Drawing
                 _toast.Show("Nhận dạng: " + KindName(st.recognizeKind), 1.5f);
             });
             if (onTeach != null) _toolbar.AddButton("Teach", "teach", "Dạy mẫu", onTeach);
+            if (onToggleAi != null) _aiBtn = _toolbar.AddButton("AiGuess", "ai", "AI đoán", onToggleAi);
             _toolbar.AddMenuButton();
             GameSettings.Changed += RefreshRecognitionButtons;
             RefreshRecognitionButtons();
@@ -124,6 +125,7 @@ namespace VeCuChiTay.Drawing
             if (_autoBtn == null) return;
             var st = GameSettings.Current;
             _autoBtn.Selected = st.autoRecognize;
+            if (_aiBtn != null) _aiBtn.Selected = st.aiGuess;
             UIFactory.SetIcon(_kindBtn, st.recognizeKind == RecognizeKind.Shapes ? "shape"
                 : st.recognizeKind == RecognizeKind.Letters ? "letter" : "both");
             _kindBtn.SetLabel(KindName(st.recognizeKind));

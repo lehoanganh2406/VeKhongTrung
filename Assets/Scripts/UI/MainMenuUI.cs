@@ -1,37 +1,36 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using VeCuChiTay.Core;
 
 namespace VeCuChiTay.UI
 {
-    /// <summary>Màn hình menu chính: "Tự do", "Vẽ theo mẫu", "Thoát" + nút Cài đặt, bật/tắt âm thanh.</summary>
+    /// <summary>
+    /// Menu chính: lưới thẻ chế độ chơi (biểu tượng + tên, nhiều màu), nút Cài đặt và bật/tắt âm thanh.
+    /// Các chế độ được thêm bằng AddEntry() (GameBootstrap); lưới tự chọn 2–4 cột theo bề ngang màn hình.
+    /// </summary>
     public class MainMenuUI : MonoBehaviour
     {
-        RectTransform _root;
+        RectTransform _root, _grid;
         DwellButton _soundBtn;
+        readonly List<DwellButton> _entries = new List<DwellButton>();
+        Vector2 _lastSize;
 
-        public void Build(Transform parent, Action onFree, Action onChallenge, Action onSettings, Action onQuit)
+        public void Build(Transform parent, Action onSettings)
         {
             _root = UIFactory.CreateRect(parent, "MainMenu");
             UIFactory.Stretch(_root);
 
-            var title = UIFactory.CreateText(_root, "Title", "VẼ BẰNG CỬ CHỈ TAY", 96, UITheme.Accent,
+            var title = UIFactory.CreateText(_root, "Title", "VẼ BẰNG CỬ CHỈ TAY", 88, UITheme.Accent,
                 TextAnchor.MiddleCenter, FontStyle.Bold);
-            UIFactory.Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -90), new Vector2(1600, 130));
+            UIFactory.Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -40), new Vector2(1500, 120));
             UIFactory.AddShadow(title);
             var sub = UIFactory.CreateText(_root, "Subtitle",
-                Application.isMobilePlatform ? "Chạm và vẽ bằng ngón tay — giữ yên cuối nét để nắn thành hình đẹp"
-                                             : "Giơ ngón trỏ để vẽ trên không trung — giữ con trỏ trên nút 1 giây để chọn",
-                32, UITheme.TextDim);
-            UIFactory.Place(sub.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -205), new Vector2(1600, 50));
-
-            var size = UIMetrics.AtLeast(new Vector2(560, 120));
-            AddButton("BtnFree", "Tự do", new Vector2(0, 130), size, onFree, UITheme.Bright[4]);
-            AddButton("BtnChallenge", "Vẽ theo mẫu", new Vector2(0, -20), size, onChallenge, UITheme.Bright[3]);
-            // iOS không cho ứng dụng tự thoát
-            if (Application.platform != RuntimePlatform.IPhonePlayer)
-                AddButton("BtnQuit", "Thoát", new Vector2(0, -170), size, onQuit, UITheme.Bright[0]);
+                Application.isMobilePlatform ? "Chạm và vẽ bằng ngón tay — AI sẽ đoán bé vẽ gì!"
+                                             : "Vẽ bằng ngón tay trên không trung hoặc bằng chuột — AI sẽ đoán bé vẽ gì!",
+                30, UITheme.TextDim);
+            UIFactory.Place(sub.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -150), new Vector2(1600, 50));
 
             var icon = UIMetrics.AtLeast(new Vector2(110, 110));
             var gear = UIFactory.CreateIconButton(_root, "Settings", "gear", "", icon, onSettings);
@@ -41,14 +40,54 @@ namespace VeCuChiTay.UI
             RefreshSound();
             GameSettings.Changed += RefreshSound;
 
-            var help = UIFactory.CreateText(_root, "Help",
-                "Ngón trỏ: VẼ   •   Trỏ + giữa: DI CHUYỂN   •   Xòe tay giữ 1s: XÓA HẾT   •   Nắm tay: dừng\n" +
-                "Không có camera? Dùng chuột hoặc chạm: giữ để vẽ, bấm để chọn nút.",
-                26, UITheme.TextDim);
-            UIFactory.Place(help.rectTransform, new Vector2(0.5f, 0f), new Vector2(0, 30), new Vector2(1700, 100));
+            _grid = UIFactory.CreateRect(_root, "Grid");
+            _grid.anchorMin = new Vector2(0f, 0f);
+            _grid.anchorMax = new Vector2(1f, 1f);
+            _grid.offsetMin = new Vector2(40, 30);
+            _grid.offsetMax = new Vector2(-40, -210);
         }
 
         void OnDestroy() => GameSettings.Changed -= RefreshSound;
+
+        /// <summary>Thêm một thẻ chế độ chơi.</summary>
+        public DwellButton AddEntry(string label, string icon, Color color, Action onClick)
+        {
+            var b = UIFactory.CreateIconButton(_grid, "Mode_" + label, icon, label, new Vector2(300, 220), onClick);
+            b.NormalColor = color;
+            b.HoverColor = Color.Lerp(color, Color.white, 0.3f);
+            b.Label.fontSize = 34;
+            b.Label.resizeTextMaxSize = 34;
+            _entries.Add(b);
+            _lastSize = Vector2.zero;
+            return b;
+        }
+
+        void Update()
+        {
+            if (_grid == null) return;
+            var size = _grid.rect.size;
+            if (size == _lastSize || size.x < 10 || _entries.Count == 0) return;
+            _lastSize = size;
+            int n = _entries.Count;
+            int cols = Mathf.Clamp(Mathf.FloorToInt(size.x / 380f), 2, 4);
+            if (n <= cols) cols = n;
+            int rows = Mathf.CeilToInt(n / (float)cols);
+            float gap = 24f;
+            float w = (size.x - gap * (cols - 1)) / cols;
+            float h = Mathf.Min((size.y - gap * (rows - 1)) / rows, w * 0.7f);
+            h = Mathf.Max(h, UIMetrics.MinTouch);
+            float totalH = rows * h + (rows - 1) * gap;
+            for (int i = 0; i < n; i++)
+            {
+                int r = i / cols, c = i % cols;
+                int inRow = Mathf.Min(cols, n - r * cols);
+                float rowW = inRow * w + (inRow - 1) * gap;
+                var rt = _entries[i].Rect;
+                rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0f, 1f);
+                rt.anchoredPosition = new Vector2((size.x - rowW) / 2f + c * (w + gap), -(size.y - totalH) / 2f - r * (h + gap));
+                rt.sizeDelta = new Vector2(w, h);
+            }
+        }
 
         void ToggleSound()
         {
@@ -61,14 +100,10 @@ namespace VeCuChiTay.UI
             if (_soundBtn != null) UIFactory.SetIcon(_soundBtn, GameSettings.Current.soundOn ? "sound_on" : "sound_off");
         }
 
-        void AddButton(string name, string label, Vector2 pos, Vector2 size, Action onClick, Color color)
+        public void SetVisible(bool v)
         {
-            var b = UIFactory.CreateButton(_root, name, label, size, onClick, 48);
-            b.NormalColor = color;
-            b.HoverColor = Color.Lerp(color, Color.white, 0.3f);
-            UIFactory.Place(b.Rect, new Vector2(0.5f, 0.5f), pos, size);
+            _root.gameObject.SetActive(v);
+            if (v) _lastSize = Vector2.zero;
         }
-
-        public void SetVisible(bool v) => _root.gameObject.SetActive(v);
     }
 }

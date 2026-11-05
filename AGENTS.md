@@ -175,7 +175,7 @@ CNN tự train chấm thắng thua (phía server).
 
 ## Trạng thái
 - [x] Phase 1: pipeline Deep Learning (/ml)
-- [ ] Phase 2: AI trên thiết bị (Unity Inference Engine)
+- [x] Phase 2: AI trên thiết bị (Unity Inference Engine)
 - [ ] Phase 3: Backend Docker (/server: Nakama + Postgres + ai-service + Caddy)
 - [ ] Phase 4: Thách đấu trong Unity (Nakama SDK, bot offline)
 - [ ] Phase 5: 3D (sảnh, DrawingExtruder, Bộ sưu tập)
@@ -193,3 +193,19 @@ CNN tự train chấm thắng thua (phía server).
   `server/ai-service/models/`.
 - Docker: `ml/Dockerfile` (torch CPU) + `ml/docker-compose.ml.yml` (`run --rm ml download|train|evaluate|export|all`).
 - Máy dev: venv `ml/.venv` (torch cài từ download.pytorch.org vì PyPI chậm).
+
+## Phase 2 — AI trên thiết bị (Assets/Scripts/AI/)
+- Package `com.unity.ai.inference` **2.6.1** (đã có trong manifest; hỗ trợ ONNX opset ≤ 25). Assembly VeCuChiTay tham chiếu
+  `Unity.InferenceEngine`.
+- Trình chuyển ONNX chỉ có ở Editor → `Assets/Editor/AiModelConverter.cs` tự chuyển `Assets/Resources/AI/model.onnx`
+  (ModelAsset) thành `StreamingAssets/AI/model.sentis` khi import (menu AirDraw/AI/Convert Model).
+- `DrawingClassifier`: nạp `.sentis` qua `StreamingAssetsReader` (UnityWebRequest trên Android), dự phòng
+  `Resources.Load<ModelAsset>("AI/model")`; Worker CPU, `ReadbackAndCloneAsync` (không chặn khung hình), giữ yêu cầu mới
+  nhất, ≤ `GameConfig.AiMaxRatePerSecond` (5)/giây; `ClassifyBlocking` cho chấm offline; thống kê ms suy luận.
+- `DrawingRasterizer` (port y hệt Python, double) + `DrawingRasterizerTests` so golden; `ModelInferenceTests` (UnityOnly)
+  so xác suất Inference Engine với onnxruntime (`ml/golden/model_reference.txt`).
+- `StrokeSpace`: tọa độ mạng/lưu trữ 0..1000, y xuống. `AiCategories` đọc `StreamingAssets/AI/categories.json`.
+- Tự do: `AiLiveGuess` hiện "AI đoán: con mèo 87%" (nút "AI đoán" trên thanh công cụ / Cài đặt, `GameSettings.aiGuess`).
+- Chế độ "AI đoán hình" (`Play/AiGuessController` + `UI/TimedDrawUI` + `UI/AiGuessBar`): đề ngẫu nhiên, 20s, thắng khi đề
+  top-1 ≥ 0.5. Menu chính dạng lưới (`MainMenuUI.AddEntry`); `GameFlow.RegisterMode/StartMode` cho chế độ mới.
+- F1 hiện số lần + thời gian suy luận TB (ms). CSV `ai_rounds.csv`.

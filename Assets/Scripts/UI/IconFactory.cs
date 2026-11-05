@@ -187,6 +187,43 @@ namespace VeCuChiTay.UI
                     c.Arc(V(0.25f, 0.7f), 0.1f, 90f, 270f, t * 0.7f);
                     c.Arc(V(0.75f, 0.7f), 0.1f, 90f, -90f, t * 0.7f);
                     break;
+                case "ai":   // mặt robot
+                    c.RoundRectOutline(V(0.18f, 0.2f), V(0.82f, 0.72f), t);
+                    c.Disc(V(0.37f, 0.48f), 0.08f);
+                    c.Disc(V(0.63f, 0.48f), 0.08f);
+                    c.Line(V(0.38f, 0.3f), V(0.62f, 0.3f), t * 0.8f);
+                    c.Line(V(0.5f, 0.72f), V(0.5f, 0.86f), t * 0.8f);
+                    c.Disc(V(0.5f, 0.88f), 0.06f);
+                    break;
+                case "duel":  // hai bút chéo nhau
+                    c.Line(V(0.15f, 0.15f), V(0.8f, 0.8f), t * 1.3f);
+                    c.Line(V(0.85f, 0.15f), V(0.2f, 0.8f), t * 1.3f);
+                    c.Polygon(V(0.08f, 0.08f), V(0.24f, 0.13f), V(0.13f, 0.24f));
+                    c.Polygon(V(0.92f, 0.08f), V(0.87f, 0.24f), V(0.76f, 0.13f));
+                    break;
+                case "cube":  // khối 3D
+                    c.Polyline(t, V(0.5f, 0.88f), V(0.86f, 0.7f), V(0.86f, 0.3f), V(0.5f, 0.12f), V(0.14f, 0.3f), V(0.14f, 0.7f), V(0.5f, 0.88f));
+                    c.Polyline(t, V(0.14f, 0.7f), V(0.5f, 0.52f), V(0.86f, 0.7f));
+                    c.Line(V(0.5f, 0.52f), V(0.5f, 0.12f), t);
+                    break;
+                case "ar":    // khung camera + chữ AR
+                    c.Polyline(t, V(0.1f, 0.3f), V(0.1f, 0.1f), V(0.3f, 0.1f));
+                    c.Polyline(t, V(0.7f, 0.1f), V(0.9f, 0.1f), V(0.9f, 0.3f));
+                    c.Polyline(t, V(0.9f, 0.7f), V(0.9f, 0.9f), V(0.7f, 0.9f));
+                    c.Polyline(t, V(0.3f, 0.9f), V(0.1f, 0.9f), V(0.1f, 0.7f));
+                    c.Polyline(t, V(0.5f, 0.75f), V(0.75f, 0.6f), V(0.75f, 0.35f), V(0.5f, 0.22f), V(0.25f, 0.35f), V(0.25f, 0.6f), V(0.5f, 0.75f));
+                    break;
+                case "list":
+                    for (int k = 0; k < 3; k++)
+                    {
+                        c.Disc(V(0.2f, 0.75f - k * 0.25f), 0.06f);
+                        c.Line(V(0.35f, 0.75f - k * 0.25f), V(0.85f, 0.75f - k * 0.25f), t);
+                    }
+                    break;
+                case "user":
+                    c.Ring(V(0.5f, 0.66f), 0.17f, t);
+                    c.Arc(V(0.5f, 0.12f), 0.32f, 20f, 160f, t);
+                    break;
                 default:
                     c.Ring(V(0.5f, 0.5f), 0.35f, t);
                     break;

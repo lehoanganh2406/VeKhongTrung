@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using UnityEngine;
 using VeCuChiTay.Drawing;
 using VeCuChiTay.Inputs;
@@ -14,6 +16,8 @@ namespace VeCuChiTay.Core
         ThemeSelect,
         LevelSelect,
         Challenge,
+        /// <summary>Chế độ đăng ký thêm (AI đoán hình, Thách đấu, Bộ sưu tập 3D, AR...).</summary>
+        Extra,
     }
 
     /// <summary>
@@ -50,6 +54,39 @@ namespace VeCuChiTay.Core
 
         public void ShowSettings() => _settings.Show();
 
+        // ------------------------------------------------------------------ chế độ đăng ký thêm
+
+        class ExtraMode
+        {
+            public Func<bool> Enter;
+            public Action Exit;
+            public Func<bool> IsActive;
+        }
+
+        readonly Dictionary<string, ExtraMode> _extra = new Dictionary<string, ExtraMode>();
+        public string CurrentExtra { get; private set; }
+
+        /// <summary>
+        /// Đăng ký một chế độ chơi. enter() trả về false nếu không vào được (ví dụ chưa có model) → ở lại menu.
+        /// </summary>
+        public void RegisterMode(string id, Func<bool> enter, Action exit, Func<bool> isActive)
+        {
+            _extra[id] = new ExtraMode { Enter = enter, Exit = exit, IsActive = isActive };
+        }
+
+        public void StartMode(string id)
+        {
+            if (!_extra.TryGetValue(id, out var m)) return;
+            HideAll();
+            if (!m.Enter())
+            {
+                ShowMainMenu();
+                return;
+            }
+            CurrentExtra = id;
+            CurrentScreen = GameScreen.Extra;
+        }
+
         /// <summary>Lớp phủ (sổ sticker...) — đóng trước khi ESC lùi màn.</summary>
         public StickerBookUI StickerBook { get; set; }
 
@@ -61,6 +98,8 @@ namespace VeCuChiTay.Core
             _themes.Hide();
             _levels.Hide();
             if (StickerBook != null) StickerBook.Hide();
+            foreach (var m in _extra.Values) if (m.IsActive()) m.Exit();
+            CurrentExtra = null;
         }
 
         public void ShowMainMenu()
@@ -127,6 +166,7 @@ namespace VeCuChiTay.Core
             {
                 case GameScreen.Challenge: BackToLevels(); break;
                 case GameScreen.LevelSelect: ShowThemeSelect(); break;
+                case GameScreen.Extra:
                 case GameScreen.ThemeSelect:
                 case GameScreen.FreeDraw: ShowMainMenu(); break;
             }

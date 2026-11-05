@@ -139,6 +139,25 @@ namespace VeCuChiTay.Core
         /// <summary>Tổng số sao cần để mở từng sticker con vật.</summary>
         public static readonly int[] StickerThresholds = { 3, 10, 20, 35, 50, 70, 95, 125, 160, 200 };
 
+        // ---------------- AI nhận dạng bức vẽ (CNN) ----------------
+        /// <summary>Số lần suy luận tối đa mỗi giây khi đang vẽ.</summary>
+        public static float AiMaxRatePerSecond = 5f;
+        /// <summary>Xác suất tối thiểu để coi là AI "đoán ra" (đề đứng top-1).</summary>
+        public static float AiRecognizeProb = 0.5f;
+        /// <summary>Thời gian một lượt "AI đoán hình" / Thách đấu (giây).</summary>
+        public static float AiRoundSeconds = 20f;
+
+        // ---------------- Thách đấu online (Nakama) ----------------
+        /// <summary>Phải trùng NAKAMA_SERVER_KEY của server (server/.env).</summary>
+        public static string NakamaServerKey = "defaultkey";
+        public static int NetworkTimeoutSeconds = 10;
+        /// <summary>Chờ tìm người chơi bao lâu trước khi ghép với BOT.</summary>
+        public static float MatchmakingWaitSeconds = 10f;
+        /// <summary>Gửi nét vẽ theo lô mỗi chừng này giây.</summary>
+        public static float StrokeBatchInterval = 0.1f;
+        /// <summary>Đo ping mỗi chừng này giây khi đang trong trận (ghi log đánh giá).</summary>
+        public static float PingInterval = 2f;
+
         // ---------------- Giao diện responsive / mobile ----------------
         /// <summary>DPI dùng khi Screen.dpi không xác định.</summary>
         public static float FallbackDpi = 160f;

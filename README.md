@@ -111,6 +111,16 @@ bash scripts/copy_to_targets.sh                               # chép sang Unity
 # Hoặc Docker:  docker compose -f docker-compose.ml.yml run --rm ml all
 ```
 
+## 1.6. AI trên điện thoại (Unity Inference Engine)
+
+- Package `com.unity.ai.inference` 2.6.1 (có sẵn trong `Packages/manifest.json`; nếu thiếu: Package Manager →
+  Unity Registry → "Inference Engine").
+- Sau `copy_to_targets.sh`, Unity import `Assets/Resources/AI/model.onnx` và **tự** sinh `StreamingAssets/AI/model.sentis`
+  (hoặc menu **AirDraw → AI → Convert Model**). Trên Android file được đọc qua UnityWebRequest.
+- Tự do: nhãn **"AI đoán: con mèo 87%"** cập nhật khi vẽ (nút "AI đoán" trên thanh công cụ để bật/tắt).
+- Menu → **AI đoán hình**: đề ngẫu nhiên, 20 giây, AI đoán trúng là thắng (1–3 sao theo tốc độ).
+- F1 hiện thời gian suy luận trung bình (ms).
+
 ## 2. Chế độ Tự do: nhận dạng hình và chữ viết tay
 
 - Các nét cách nhau không quá **1.5 giây** được gom thành một nhóm (chữ nhiều nét như A, E, đ, ô). Giữ yên ở cuối

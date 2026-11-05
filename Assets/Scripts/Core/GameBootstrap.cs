@@ -1,4 +1,5 @@
 using UnityEngine;
+using VeCuChiTay.AI;
 using VeCuChiTay.Audio;
 using VeCuChiTay.Challenge;
 using VeCuChiTay.Drawing;
@@ -154,7 +155,7 @@ namespace VeCuChiTay.Core
             Flow = gameObject.AddComponent<GameFlow>();
             var menu = gameObject.AddComponent<MainMenuUI>();
             var settings = gameObject.AddComponent<SettingsUI>();
-            menu.Build(UIRoot, Flow.StartFreeDraw, Flow.StartChallenge, Flow.ShowSettings, Flow.Quit);
+            menu.Build(UIRoot, Flow.ShowSettings);
             free.Init(drawing, toolbar, toast, shapeLabel, beautifier, MainCamera, Flow.ShowMainMenu);
             challenge.Init(drawing, guide, demo, playUI, beautifier, confetti, burst, toast, Flow.BackToLevels);
             var themes = gameObject.AddComponent<ThemeSelectUI>();
@@ -171,7 +172,12 @@ namespace VeCuChiTay.Core
                     () => Levels.ProgressData.ResetAll())));
             var teach = gameObject.AddComponent<TeachPanel>();
             teach.Init(UIRoot, free, () => { if (!free.Active) Flow.StartFreeDraw(); });
-            free.FinishToolbar(() => { if (teach.Visible) teach.Hide(); else teach.Show(); });
+            free.FinishToolbar(() => { if (teach.Visible) teach.Hide(); else teach.Show(); }, () =>
+            {
+                GameSettings.Current.aiGuess = !GameSettings.Current.aiGuess;
+                GameSettings.Current.Save();
+                toast.Show(GameSettings.Current.aiGuess ? "AI đoán: BẬT" : "AI đoán: TẮT", 1.2f);
+            });
             settings.AddActionRow("Dạy mẫu chữ",
                 ("Mở bảng Dạy mẫu", () => { settings.Hide(); teach.Show(); }),
                 ("Xóa mẫu đã dạy", () => ConfirmDialog.Show("Xóa tất cả mẫu chữ/hình đã dạy?",
@@ -196,6 +202,28 @@ namespace VeCuChiTay.Core
             themes.StickersClicked += stickerBook.Show;
             Flow.StickerBook = stickerBook;
 
+            // --- AI nhận dạng bức vẽ (CNN trên thiết bị) ---
+            var aiGo = new GameObject("AI");
+            aiGo.transform.SetParent(transform, false);
+            var classifier = aiGo.AddComponent<DrawingClassifier>();
+            classifier.MaxRatePerSecond = GameConfig.AiMaxRatePerSecond;
+            var liveGuess = aiGo.AddComponent<AiLiveGuess>();
+            liveGuess.Init(UIRoot, free);
+            var timedUI = gameObject.AddComponent<TimedDrawUI>();
+            timedUI.Build(UIRoot);
+            Area.RegisterOccluder(timedUI.TopBar);
+            Area.RegisterOccluder(timedUI.SidePanel);
+            var aiGuess = aiGo.AddComponent<AiGuessController>();
+            aiGuess.Init(drawing, timedUI, toast, confetti, Flow.ShowMainMenu);
+            Flow.RegisterMode("ai_guess", aiGuess.Enter, aiGuess.Exit, () => aiGuess.Current != AiGuessController.State.Inactive);
+            aiGuess.RoundFinished += (cat, won, ms, strokes) => logger.LogAiGuess(cat, won, ms, classifier.AverageMs);
+            settings.AddChoiceRow("AI đoán khi vẽ tự do", new[] { "Bật", "Tắt" },
+                () => GameSettings.Current.aiGuess ? 0 : 1,
+                i => { GameSettings.Current.aiGuess = i == 0; GameSettings.Current.Save(); });
+
+            // --- Menu chính: các chế độ chơi ---
+            BuildMenuEntries(menu, aiGuess);
+
             ConfirmDialog.Init(OverlayRoot);
 
             // --- Debug + con trỏ (luôn nằm trên cùng) ---
@@ -204,5 +232,20 @@ namespace VeCuChiTay.Core
             var cursor = gameObject.AddComponent<CursorView>();
             cursor.Build(CursorCanvas);
         }
+
+        /// <summary>Thẻ chế độ chơi ở menu chính (Phase sau thêm Thách đấu, Bộ sưu tập 3D, AR).</summary>
+        void BuildMenuEntries(MainMenuUI menu, AiGuessController aiGuess)
+        {
+            menu.AddEntry("Tự do", "palette", UITheme.Bright[4], Flow.StartFreeDraw);
+            menu.AddEntry("Bé tập vẽ", "letter", UITheme.Bright[3], Flow.StartChallenge);
+            menu.AddEntry("AI đoán hình", "ai", UITheme.Bright[5], () => Flow.StartMode("ai_guess"));
+            ExtraMenuEntries?.Invoke(menu);
+            // iOS không cho ứng dụng tự thoát
+            if (Application.platform != RuntimePlatform.IPhonePlayer)
+                menu.AddEntry("Thoát", "close", UITheme.Bright[0], Flow.Quit);
+        }
+
+        /// <summary>Điểm nối cho các phần thêm thẻ menu.</summary>
+        public static System.Action<MainMenuUI> ExtraMenuEntries;
     }
 }

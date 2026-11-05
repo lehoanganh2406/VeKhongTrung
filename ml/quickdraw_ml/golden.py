@@ -63,3 +63,22 @@ def read(path=GOLDEN):
             elif parts[0] == "end":
                 out.append(cur)
     return out
+
+
+REFERENCE = os.path.join(HERE, "golden", "model_reference.txt")
+
+
+def write_model_reference(out_dir, path=REFERENCE, log=print):
+    """Xác suất onnxruntime cho các bức vẽ golden — test Unity so kết quả Inference Engine với file này."""
+    import json
+
+    from .scoring import OnnxScorer
+    labels = json.load(open(os.path.join(out_dir, "model_info.json")))["labels"]
+    scorer = OnnxScorer(os.path.join(out_dir, "model.onnx"), labels)
+    with open(path, "w") as f:
+        f.write("# Xác suất (onnxruntime) cho từng bức vẽ trong rasterizer_golden.txt; thứ tự nhãn: "
+                + " ".join(labels) + "\n")
+        for it in read():
+            p = scorer.probs(it["strokes"])
+            f.write(f"probs {it['name']} " + " ".join(f"{v:.6f}" for v in p) + "\n")
+    log(f"[golden] {path}")
