@@ -93,6 +93,24 @@ thiết bị* → tin cậy nhà phát triển. Plugin MediaPipe trên iOS cần
 
 ---
 
+## 1.5. AI nhận dạng bức vẽ — pipeline train (/ml)
+
+CNN tự train trên **Google Quick, Draw!** (CC BY 4.0), 40 đề thân thiện trẻ em (`ml/categories.json`).
+Kết quả test: **top-1 92.8%, top-3 98.4%**, nét vẽ dang dở top-1 83.2% — chi tiết `ml/notes/TRAINING_NOTES.md`.
+
+```bash
+cd ml
+python3.11 -m venv .venv
+.venv/bin/pip install torch --index-url https://download.pytorch.org/whl/cpu
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python -m quickdraw_ml download --per-class 4000   # stream ~100 MB
+.venv/bin/python -m quickdraw_ml train --epochs 12            # ~7 phút (GPU Apple) / ~30 phút CPU
+.venv/bin/python -m quickdraw_ml evaluate                     # metrics.json, confusion_matrix.png
+.venv/bin/python -m quickdraw_ml export                       # model.onnx, bot_strokes/, golden
+bash scripts/copy_to_targets.sh                               # chép sang Unity + server
+# Hoặc Docker:  docker compose -f docker-compose.ml.yml run --rm ml all
+```
+
 ## 2. Chế độ Tự do: nhận dạng hình và chữ viết tay
 
 - Các nét cách nhau không quá **1.5 giây** được gom thành một nhóm (chữ nhiều nét như A, E, đ, ô). Giữ yên ở cuối

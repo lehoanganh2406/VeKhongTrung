@@ -163,3 +163,33 @@ Assets/Tests/EditMode/  unit test NUnit (ShapeRecognizer...)
   `MediaPipePluginSource` (Tasks HandLandmarker LIVE_STREAM, camera trước 640x480, model hand_landmarker.bytes
   trong StreamingAssets) tự đăng ký `MobileCameraSourceFactory.Factory`; không có → `MediaPipeStubSource`.
 - Viết theo API plugin 0.16.x, CHƯA biên dịch thử với plugin thật (máy dev không có plugin) — nếu tên API khác chỉ sửa file này.
+
+
+---
+
+# Nâng cấp v3: Game mobile nhiều người chơi có AI (Phase 1–7)
+
+Tiêu chí chấm (mỗi mục 20 điểm): Unity 2D & 3D · AR + Deep learning · Mobile deployment · Cloud · Docker.
+Tính năng chính: **Thách đấu** — ghép 2 người vẽ cùng đề trong 20 giây; 10 giây không có người → BOT AI;
+CNN tự train chấm thắng thua (phía server).
+
+## Trạng thái
+- [x] Phase 1: pipeline Deep Learning (/ml)
+- [ ] Phase 2: AI trên thiết bị (Unity Inference Engine)
+- [ ] Phase 3: Backend Docker (/server: Nakama + Postgres + ai-service + Caddy)
+- [ ] Phase 4: Thách đấu trong Unity (Nakama SDK, bot offline)
+- [ ] Phase 5: 3D (sảnh, DrawingExtruder, Bộ sưu tập)
+- [ ] Phase 6: AR (AR Foundation, Triển lãm AR)
+- [ ] Phase 7: Mobile deployment + /docs
+
+## Phase 1 — /ml
+- `ml/categories.json`: 40 đề {id, en, vi, emoji}. `python -m quickdraw_ml download|train|evaluate|export|golden|all`.
+- **Rasterizer duy nhất** `ml/quickdraw_ml/rasterizer.py` (28x28, pad 2, nét 1.6 px, y xuống) ↔ C# `DrawingRasterizer` ↔
+  ai-service; file golden `ml/golden/rasterizer_golden.txt` (Python test + C# test + ai-service test).
+- SketchCNN 3 conv (~0.4M tham số), train đủ nét + dang dở (30–100% nét), augmentation nhẹ. Kết quả: test top-1 92.8%,
+  top-3 98.4%, dang dở top-1 83.2% (`ml/notes/TRAINING_NOTES.md`). ONNX opset 15, `input` [1,1,28,28] → `probs` [1,40].
+- `bot_strokes/<id>.json`: 200 bức vẽ thật + confidence + thời gian tự sinh. `ml/scripts/copy_to_targets.sh` chép sang
+  `Assets/StreamingAssets/AI/` (bot rút gọn 30/đề, định dạng {x,y,t}, tọa độ 0..1000), `Assets/AI/model.onnx`,
+  `server/ai-service/models/`.
+- Docker: `ml/Dockerfile` (torch CPU) + `ml/docker-compose.ml.yml` (`run --rm ml download|train|evaluate|export|all`).
+- Máy dev: venv `ml/.venv` (torch cài từ download.pytorch.org vì PyPI chậm).

@@ -1,0 +1,102 @@
+{
+ "params": 398568,
+ "device": "mps",
+ "epochs": [
+  {
+   "epoch": 1,
+   "loss": 1.9026804375648498,
+   "val_top1": 0.828375,
+   "val_top3": 0.943375,
+   "val_partial_top1": 0.6999375,
+   "seconds": 32.6
+  },
+  {
+   "epoch": 2,
+   "loss": 1.1421837823390961,
+   "val_top1": 0.862875,
+   "val_top3": 0.9583125,
+   "val_partial_top1": 0.751375,
+   "seconds": 25.1
+  },
+  {
+   "epoch": 3,
+   "loss": 1.010792846441269,
+   "val_top1": 0.8866875,
+   "val_top3": 0.9696875,
+   "val_partial_top1": 0.78825,
+   "seconds": 26.8
+  },
+  {
+   "epoch": 4,
+   "loss": 0.9373155661821365,
+   "val_top1": 0.9035,
+   "val_top3": 0.9753125,
+   "val_partial_top1": 0.8038125,
+   "seconds": 25.8
+  },
+  {
+   "epoch": 5,
+   "loss": 0.8906209962964058,
+   "val_top1": 0.9060625,
+   "val_top3": 0.9783125,
+   "val_partial_top1": 0.807125,
+   "seconds": 25.6
+  },
+  {
+   "epoch": 6,
+   "loss": 0.8542973858118057,
+   "val_top1": 0.91,
+   "val_top3": 0.978375,
+   "val_partial_top1": 0.8100625,
+   "seconds": 26.4
+  },
+  {
+   "epoch": 7,
+   "loss": 0.822460122346878,
+   "val_top1": 0.91475,
+   "val_top3": 0.9791875,
+   "val_partial_top1": 0.8169375,
+   "seconds": 26.9
+  },
+  {
+   "epoch": 8,
+   "loss": 0.7860379087924957,
+   "val_top1": 0.915375,
+   "val_top3": 0.9799375,
+   "val_partial_top1": 0.8236875,
+   "seconds": 25.5
+  },
+  {
+   "epoch": 9,
+   "loss": 0.7487258653640747,
+   "val_top1": 0.91775,
+   "val_top3": 0.9824375,
+   "val_partial_top1": 0.8269375,
+   "seconds": 26.6
+  },
+  {
+   "epoch": 10,
+   "loss": 0.7123744268417358,
+   "val_top1": 0.91875,
+   "val_top3": 0.982,
+   "val_partial_top1": 0.8295625,
+   "seconds": 27.2
+  },
+  {
+   "epoch": 11,
+   "loss": 0.6825324903726577,
+   "val_top1": 0.920625,
+   "val_top3": 0.9820625,
+   "val_partial_top1": 0.8326875,
+   "seconds": 26.6
+  },
+  {
+   "epoch": 12,
+   "loss": 0.6657025577425957,
+   "val_top1": 0.9204375,
+   "val_top3": 0.9819375,
+   "val_partial_top1": 0.832875,
+   "seconds": 25.9
+  }
+ ]
+}

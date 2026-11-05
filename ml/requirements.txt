@@ -1,0 +1,7 @@
+# Pipeline ML (Python 3.11). Docker dùng bản torch CPU (xem Dockerfile).
+numpy>=1.26
+torch>=2.3
+onnx>=1.16
+onnxruntime>=1.18
+matplotlib>=3.8
+pytest>=8

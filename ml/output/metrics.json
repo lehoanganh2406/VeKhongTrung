@@ -1,0 +1,103 @@
+{
+ "num_classes": 40,
+ "params": 398568,
+ "test_samples": 16000,
+ "top1": 0.9276875,
+ "top3": 0.9835,
+ "partial_top1": 0.832375,
+ "partial_top3": 0.9380625,
+ "per_class_top1": {
+  "cat": 0.8075,
+  "dog": 0.6975,
+  "fish": 0.9375,
+  "bird": 0.795,
+  "rabbit": 0.9025,
+  "sea_turtle": 0.92,
+  "snail": 0.955,
+  "butterfly": 0.9775,
+  "house": 0.9775,
+  "tree": 0.94,
+  "sun": 0.935,
+  "car": 0.95,
+  "sailboat": 0.9825,
+  "flower": 0.9625,
+  "apple": 0.9525,
+  "umbrella": 0.96,
+  "star": 0.975,
+  "cloud": 0.935,
+  "moon": 0.8625,
+  "banana": 0.9125,
+  "bicycle": 0.995,
+  "birthday_cake": 0.9825,
+  "carrot": 0.935,
+  "clock": 0.975,
+  "cup": 0.965,
+  "duck": 0.85,
+  "elephant": 0.855,
+  "eye": 0.9475,
+  "giraffe": 0.975,
+  "hat": 0.94,
+  "ice_cream": 0.96,
+  "key": 0.925,
+  "ladder": 0.9875,
+  "lion": 0.9075,
+  "mushroom": 0.9425,
+  "pig": 0.84,
+  "rainbow": 0.9875,
+  "snake": 0.925,
+  "spider": 0.9325,
+  "strawberry": 0.9425
+ },
+ "most_confused": [
+  {
+   "true": "duck",
+   "pred": "bird",
+   "count": 44
+  },
+  {
+   "true": "bird",
+   "pred": "duck",
+   "count": 41
+  },
+  {
+   "true": "elephant",
+   "pred": "dog",
+   "count": 29
+  },
+  {
+   "true": "dog",
+   "pred": "pig",
+   "count": 29
+  },
+  {
+   "true": "dog",
+   "pred": "elephant",
+   "count": 27
+  },
+  {
+   "true": "banana",
+   "pred": "moon",
+   "count": 26
+  },
+  {
+   "true": "pig",
+   "pred": "dog",
+   "count": 25
+  },
+  {
+   "true": "cat",
+   "pred": "pig",
+   "count": 23
+  },
+  {
+   "true": "moon",
+   "pred": "banana",
+   "count": 22
+  },
+  {
+   "true": "cat",
+   "pred": "dog",
+   "count": 20
+  }
+ ]
+}

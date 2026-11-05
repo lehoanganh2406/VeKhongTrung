@@ -1,0 +1,28 @@
+# Pipeline ML trong Docker. Chạy từ thư mục ml/:
+#   docker compose -f docker-compose.ml.yml run --rm ml download
+#   docker compose -f docker-compose.ml.yml run --rm ml train
+#   docker compose -f docker-compose.ml.yml run --rm ml evaluate
+#   docker compose -f docker-compose.ml.yml run --rm ml export
+#   (hoặc: ... run --rm ml all)
+# Dữ liệu và kết quả nằm trên máy host: ml/data, ml/output.
+services:
+  ml:
+    build: .
+    image: airdraw-ml:latest
+    environment:
+      PER_CLASS: ${PER_CLASS:-4000}
+      EPOCHS: ${EPOCHS:-10}
+      BOT_COUNT: ${BOT_COUNT:-200}
+      DATA_DIR: /ml/data
+      OUT_DIR: /ml/output
+    volumes:
+      - ./data:/ml/data
+      - ./output:/ml/output
+      - ./golden:/ml/golden
+  test:
+    build: .
+    image: airdraw-ml:latest
+    entrypoint: ["python", "-m", "pytest", "-q", "tests"]
+    volumes:
+      - ./output:/ml/output
+      - ./golden:/ml/golden

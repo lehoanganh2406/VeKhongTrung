@@ -1,0 +1,19 @@
+[dataset] train: 256000 ảnh
+[dataset] val: 16000 ảnh
+[dataset] test: 16000 ảnh
+[dataset] val_partial: 16000 ảnh
+[dataset] test_partial: 16000 ảnh
+[train] thiết bị: mps, train=256000, val=16000
+[train] epoch 1/12 loss=1.903 val_top1=0.828 top3=0.943 partial_top1=0.700 (32.6s)
+[train] epoch 2/12 loss=1.142 val_top1=0.863 top3=0.958 partial_top1=0.751 (25.1s)
+[train] epoch 3/12 loss=1.011 val_top1=0.887 top3=0.970 partial_top1=0.788 (26.8s)
+[train] epoch 4/12 loss=0.937 val_top1=0.903 top3=0.975 partial_top1=0.804 (25.8s)
+[train] epoch 5/12 loss=0.891 val_top1=0.906 top3=0.978 partial_top1=0.807 (25.6s)
+[train] epoch 6/12 loss=0.854 val_top1=0.910 top3=0.978 partial_top1=0.810 (26.4s)
+[train] epoch 7/12 loss=0.822 val_top1=0.915 top3=0.979 partial_top1=0.817 (26.9s)
+[train] epoch 8/12 loss=0.786 val_top1=0.915 top3=0.980 partial_top1=0.824 (25.5s)
+[train] epoch 9/12 loss=0.749 val_top1=0.918 top3=0.982 partial_top1=0.827 (26.6s)
+[train] epoch 10/12 loss=0.712 val_top1=0.919 top3=0.982 partial_top1=0.830 (27.2s)
+[train] epoch 11/12 loss=0.683 val_top1=0.921 top3=0.982 partial_top1=0.833 (26.6s)
+[train] epoch 12/12 loss=0.666 val_top1=0.920 top3=0.982 partial_top1=0.833 (25.9s)
+[done] train trong 387s

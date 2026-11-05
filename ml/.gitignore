@@ -1,0 +1,6 @@
+.venv/
+data/
+output/model.pt
+output/bot_strokes/
+__pycache__/
+.pytest_cache/
