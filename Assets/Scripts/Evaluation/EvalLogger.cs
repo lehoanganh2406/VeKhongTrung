@@ -21,10 +21,13 @@ namespace VeCuChiTay.Evaluation
     {
         public static EvalLogger Instance { get; private set; }
         public string SessionDir { get; private set; }
+        /// <summary>Nguồn số liệu thêm cho perf.csv: thời gian suy luận CNN, ping mạng (ms, -1 nếu không có).</summary>
+        public VeCuChiTay.AI.DrawingClassifier Cnn;
+        public System.Func<float> PingProvider;
 
         static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
-        StreamWriter _perf, _recog, _challenge, _ai;
+        StreamWriter _perf, _recog, _challenge, _ai, _duel;
         HandInput _input;
 
         float _windowTime;
@@ -46,12 +49,14 @@ namespace VeCuChiTay.Evaluation
                     "session_" + DateTime.Now.ToString("yyyyMMdd_HHmmss", Inv));
                 Directory.CreateDirectory(SessionDir);
                 _perf = Open("perf.csv",
-                    "time,elapsed_s,source,game_fps,tracker_fps,latency_avg_ms,latency_max_ms,packets_per_s,gesture");
+                    "time,elapsed_s,source,game_fps,tracker_fps,latency_avg_ms,latency_max_ms,packets_per_s,gesture,cnn_avg_ms,cnn_last_ms,ping_ms");
                 _recog = Open("recognition.csv",
                     "time,context,via_hold,expected,recognized,confidence,correct,details");
                 _challenge = Open("challenge.csv",
                     "time,theme,level_id,level_name,type,difficulty,score,stars,retries,time_used_s");
                 _ai = Open("ai_rounds.csv", "time,mode,category,won,time_ms,avg_inference_ms");
+                _duel = Open("duels.csv", "time,match_id,prompt,network,with_bot,result,reason,my_recognized_ms,my_prob," +
+                                          "opp_recognized_ms,opp_prob,rank_delta,avg_ping_ms,avg_inference_ms");
                 Debug.Log("[EvalLogger] Ghi CSV đánh giá tại: " + SessionDir);
             }
             catch (Exception e)
@@ -89,7 +94,9 @@ namespace VeCuChiTay.Evaluation
             string latMax = _latCount > 0 ? F(_latMax) : "";
             _perf.WriteLine(string.Join(",",
                 Now(), F(Time.realtimeSinceStartup - _startTime), hand ? "hand" : "mouse", F(fps),
-                hand ? F(_input.TrackerFps) : "", lat, latMax, F(_packets / _windowTime), _input.Gesture.ToString()));
+                hand ? F(_input.TrackerFps) : "", lat, latMax, F(_packets / _windowTime), _input.Gesture.ToString(),
+                Cnn != null && Cnn.InferenceCount > 0 ? F(Cnn.AverageMs) : "", Cnn != null && Cnn.InferenceCount > 0 ? F(Cnn.LastMs) : "",
+                PingProvider != null && PingProvider() >= 0 ? F(PingProvider()) : ""));
 
             _windowTime = 0f;
             _windowFrames = 0;
@@ -133,6 +140,20 @@ namespace VeCuChiTay.Evaluation
             _ai.WriteLine(string.Join(",", Now(), "ai_guess", category, won ? "1" : "0", F(timeMs), F(avgInferenceMs)));
         }
 
+        /// <summary>Một trận Thách đấu: đề, online/offline, có bot, kết quả, thời điểm AI nhận ra, ping TB.</summary>
+        public void LogDuel(VeCuChiTay.Online.DuelResultMsg r, string myId, float avgPingMs, float avgInferenceMs)
+        {
+            if (_duel == null || r == null) return;
+            var me = r.Find(myId);
+            var opp = me != null ? r.Other(me.userId) : null;
+            string result = r.draw ? "draw" : (me != null && r.winner == me.userId ? "win" : "lose");
+            _duel.WriteLine(string.Join(",", Now(), Quote(r.matchId), Quote(r.prompt != null ? r.prompt.id : ""),
+                r.offline ? "offline" : "online", r.withBot ? "1" : "0", result, Quote(r.reason),
+                me != null && me.recognized ? F(me.firstRecognizedMs) : "", me != null ? F(me.finalProb) : "",
+                opp != null && opp.recognized ? F(opp.firstRecognizedMs) : "", opp != null ? F(opp.finalProb) : "",
+                me != null ? me.delta.ToString(Inv) : "", avgPingMs >= 0 ? F(avgPingMs) : "", F(avgInferenceMs)));
+        }
+
         static string F(float v) => v.ToString("0.###", Inv);
         static string Now() => DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff", Inv);
         static string Quote(string s) => "\"" + (s ?? "").Replace("\"", "\"\"") + "\"";
@@ -144,7 +165,8 @@ namespace VeCuChiTay.Evaluation
             _recog?.Dispose();
             _challenge?.Dispose();
             _ai?.Dispose();
-            _perf = _recog = _challenge = _ai = null;
+            _duel?.Dispose();
+            _perf = _recog = _challenge = _ai = _duel = null;
             if (Instance == this) Instance = null;
         }
     }

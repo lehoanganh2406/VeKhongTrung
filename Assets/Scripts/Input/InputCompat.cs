@@ -83,6 +83,41 @@ namespace VeCuChiTay.Inputs
         public static bool MouseHeld => PointerHeld;
         public static bool MouseDown => PointerDown;
 
+        /// <summary>Số ngón tay đang chạm màn hình.</summary>
+        public static int TouchCount
+        {
+            get
+            {
+#if ENABLE_LEGACY_INPUT_MANAGER
+                return Input.touchCount;
+#elif ENABLE_INPUT_SYSTEM
+                var ts = UnityEngine.InputSystem.Touchscreen.current;
+                if (ts == null) return 0;
+                int n = 0;
+                foreach (var t in ts.touches) if (t.press.isPressed) n++;
+                return n;
+#else
+                return 0;
+#endif
+            }
+        }
+
+        /// <summary>Vị trí ngón tay thứ i (pixel).</summary>
+        public static Vector2 TouchPosition(int i)
+        {
+#if ENABLE_LEGACY_INPUT_MANAGER
+            return i < Input.touchCount ? Input.GetTouch(i).position : Vector2.zero;
+#elif ENABLE_INPUT_SYSTEM
+            var ts = UnityEngine.InputSystem.Touchscreen.current;
+            if (ts == null) return Vector2.zero;
+            int n = 0;
+            foreach (var t in ts.touches) if (t.press.isPressed) { if (n == i) return t.position.ReadValue(); n++; }
+            return Vector2.zero;
+#else
+            return Vector2.zero;
+#endif
+        }
+
         /// <summary>Lăn chuột theo trục dọc (dương = lăn lên).</summary>
         public static float ScrollDelta
         {

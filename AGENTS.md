@@ -177,7 +177,7 @@ CNN tự train chấm thắng thua (phía server).
 - [x] Phase 1: pipeline Deep Learning (/ml)
 - [x] Phase 2: AI trên thiết bị (Unity Inference Engine)
 - [x] Phase 3: Backend Docker (/server: Nakama + Postgres + ai-service + Caddy)
-- [ ] Phase 4: Thách đấu trong Unity (Nakama SDK, bot offline)
+- [x] Phase 4: Thách đấu trong Unity (Nakama SDK, bot offline)
 - [ ] Phase 5: 3D (sảnh, DrawingExtruder, Bộ sưu tập)
 - [ ] Phase 6: AR (AR Foundation, Triển lãm AR)
 - [ ] Phase 7: Mobile deployment + /docs
@@ -224,3 +224,18 @@ CNN tự train chấm thắng thua (phía server).
   `server/sim/simulate_match.mjs` (2 client nakama-js: người vs người, vs bot, thoát giữa trận) — cần stack chạy.
 - `Makefile` (up/down/logs/test/test-ai/test-sim/typecheck/wheels), `.env.example`, `deploy/ec2_setup.sh`, `deploy/deploy.sh`.
 - Mạng chậm: `make wheels` tải sẵn wheel Linux → Dockerfile ai-service dùng `--find-links wheels`.
+
+## Phase 4 — Thách đấu (Unity)
+- Nakama Unity SDK **v3.22.1** qua UPM git URL (`Packages/manifest.json`). Code SDK nằm ở `Assets/Scripts/OnlineNakama/`
+  (assembly `VeCuChiTay.Online`, versionDefines → `NAKAMA_SDK`): `NakamaNetworkService` (device id, tên hiển thị, socket
+  main thread, tự kết nối lại 1-2-4-8-16s, matchmaker 10s → hủy vé → RPC find_bot_match, leaderboard, lịch sử, ping),
+  `NakamaDuelSession` (STATE/STROKE_BATCH/RESULT/CLEAR). Tự đăng ký `NetworkServiceFactory`.
+- Assembly chính (`Assets/Scripts/Online/`): `DuelProtocol` (JSON khớp server; `DuelJson.ParseResult` đổi null → −1),
+  `IDuelSession`/`INetworkService`, `DuelRules` (luật thắng TRÙNG server + chấm theo thời gian bằng CNN trên máy),
+  `OfflineBotSession` (mô phỏng match handler: 3s + 20s, bot phát nét `StreamingAssets/AI/bot_strokes`),
+  `BotStrokeLibrary`, `DuelController` (sảnh → tìm 10s → trận → kết quả; gửi lô 100 ms, tọa độ StrokeSpace; mất mạng /
+  không có server → bot offline + thông báo; `Celebrate` hook cho màn ăn mừng 3D).
+- UI: `DuelLobbyUI` (tên + Đổi tên qua `TextEntry`, Tìm trận, bot offline, Bảng xếp hạng, Lịch sử, vòng đếm 10s + Hủy),
+  `TimedDrawUI` (khung nét đối thủ realtime, hai bức vẽ cạnh nhau). Cài đặt: "Máy chủ Thách đấu" (host:port), "Độ khó bot".
+- `GameSettings`: playerName, serverScheme/Host/Port, botDifficulty. `GameConfig`: NakamaServerKey, MatchmakingWaitSeconds,
+  StrokeBatchInterval, PingInterval. CSV `duels.csv`.

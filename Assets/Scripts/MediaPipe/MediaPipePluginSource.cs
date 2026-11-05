@@ -141,7 +141,7 @@ namespace VeCuChiTay.Inputs
 
         void Update()
         {
-            if (!_running || _webcam == null || !_webcam.didUpdateThisFrame) return;
+            if (!_running || _userPaused || _webcam == null || !_webcam.didUpdateThisFrame) return;
             // Chép khung hình camera, lật dọc (texture Unity gốc dưới-trái, MediaPipe gốc trên-trái)
             _webcam.GetPixels32(_pixels);
             int w = _webcam.width, h = _webcam.height;
@@ -218,10 +218,20 @@ namespace VeCuChiTay.Inputs
 
         void OnDestroy() => Shutdown();
 
+        bool _userPaused;
+
+        /// <summary>Tạm dừng camera trước (khi vào AR dùng camera sau) / chạy lại.</summary>
+        public void SetPaused(bool paused)
+        {
+            _userPaused = paused;
+            if (_webcam == null) return;
+            if (paused) _webcam.Stop(); else _webcam.Play();
+        }
+
         void OnApplicationPause(bool paused)
         {
             if (_webcam == null) return;
-            if (paused) _webcam.Pause(); else _webcam.Play();
+            if (paused) _webcam.Pause(); else if (!_userPaused) _webcam.Play();
         }
     }
 }

@@ -136,6 +136,17 @@ make test-sim                           # 2 client mô phỏng một trận đ�
 ```
 Cổng: 7350 (API/WebSocket), 7351 (console, chỉ localhost), 80/443 (Caddy). Mạng tới PyPI chậm: `make wheels` trước `make up`.
 
+## 1.8. Chế độ Thách đấu
+
+Menu → **Thách đấu** → (đổi tên) → **Tìm trận**: ghép ngẫu nhiên 2 người vẽ cùng một đề trong 20 giây; 10 giây không có ai
+→ ghép với **BOT AI** (hiển thị như người chơi). Thấy nét đối thủ realtime, thanh "AI đoán" của mình chạy trên máy;
+kết quả do **server** chấm (AI nhận ra sớm hơn thắng): thắng/thua/hòa, điểm hạng (+25/−10), hai bức vẽ cạnh nhau.
+Có **Bảng xếp hạng** và **Lịch sử trận**. Mất mạng / không có server → tự chuyển **bot offline** (chấm bằng AI trên máy).
+- Nakama Unity SDK cài tự động qua UPM git URL (`https://github.com/heroiclabs/nakama-unity.git?path=/Packages/Nakama#v3.22.1`).
+  Nếu Unity không tải được (không có git/mạng): Package Manager → + → Add package from git URL với địa chỉ trên;
+  khi thiếu SDK, code online không biên dịch (define `NAKAMA_SDK`) và game chỉ có bot offline.
+- Cài đặt → **Máy chủ Thách đấu**: `IP:7350` (mặc định 127.0.0.1:7350), **Độ khó bot**: Dễ/Vừa/Khó.
+
 ## 2. Chế độ Tự do: nhận dạng hình và chữ viết tay
 
 - Các nét cách nhau không quá **1.5 giây** được gom thành một nhóm (chữ nhiều nét như A, E, đ, ô). Giữ yên ở cuối

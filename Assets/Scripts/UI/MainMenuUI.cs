@@ -62,6 +62,16 @@ namespace VeCuChiTay.UI
             return b;
         }
 
+        /// <summary>Ẩn/hiện một thẻ (ví dụ "Triển lãm AR" khi thiết bị không hỗ trợ AR).</summary>
+        public void SetEntryVisible(DwellButton b, bool v)
+        {
+            if (b == null) return;
+            b.gameObject.SetActive(v);
+            if (v && !_entries.Contains(b)) _entries.Add(b);
+            if (!v) _entries.Remove(b);
+            _lastSize = Vector2.zero;
+        }
+
         void Update()
         {
             if (_grid == null) return;

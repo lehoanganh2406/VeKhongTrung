@@ -1,0 +1,23 @@
+{
+    "name": "VeCuChiTay.Online",
+    "rootNamespace": "VeCuChiTay.Online",
+    "references": [
+        "VeCuChiTay",
+        "NakamaRuntime"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [
+        {
+            "name": "com.heroiclabs.nakama-unity",
+            "expression": "3.0.0",
+            "define": "NAKAMA_SDK"
+        }
+    ],
+    "noEngineReferences": false
+}

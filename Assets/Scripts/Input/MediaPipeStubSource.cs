@@ -6,6 +6,8 @@ namespace VeCuChiTay.Inputs
     public interface IMobileCameraSource : IHandInputSource
     {
         void StartCamera();
+        /// <summary>Tạm dừng / chạy lại camera (ví dụ khi vào AR dùng camera sau).</summary>
+        void SetPaused(bool paused);
     }
 
     /// <summary>
@@ -37,6 +39,7 @@ namespace VeCuChiTay.Inputs
         public float Fps => 0f;
         public float LatencyMs => 0f;
         public void StartCamera() { }
+        public void SetPaused(bool paused) { }
         public void Tick(Camera cam) { }
         public void Shutdown() { }
     }

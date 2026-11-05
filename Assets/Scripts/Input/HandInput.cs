@@ -46,6 +46,21 @@ namespace VeCuChiTay.Inputs
         public event Action<IHandInputSource> SourceChanged;
 
         readonly List<IHandInputSource> _sources = new List<IHandInputSource>();
+
+        static bool _forcePointer;
+        /// <summary>
+        /// Ép dùng chuột/chạm (ví dụ trong AR: chỉ dùng chạm) và TẠM DỪNG camera trước của MediaPipe
+        /// để không tranh camera với AR (camera sau).
+        /// </summary>
+        public static bool ForcePointer
+        {
+            get => _forcePointer;
+            set
+            {
+                _forcePointer = value;
+                if (Instance != null && Instance.MobileCamera is IMobileCameraSource m) m.SetPaused(value);
+            }
+        }
         readonly CursorSmoother _smoother = new CursorSmoother(
             GameConfig.SmoothingAlpha, GameConfig.DeadZone, GameConfig.FastMoveDistance);
 
@@ -107,7 +122,7 @@ namespace VeCuChiTay.Inputs
         /// <summary>Chọn nguồn theo chế độ: nguồn camera có dữ liệu được ưu tiên, chuột/chạm là dự phòng.</summary>
         IHandInputSource ChooseSource(InputMode mode)
         {
-            if (mode != InputMode.Pointer)
+            if (mode != InputMode.Pointer && !_forcePointer)
             {
                 foreach (var s in _sources)
                     if (s != Pointer && s.IsAvailable && s.HasData) return s;

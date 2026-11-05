@@ -92,6 +92,24 @@ namespace VeCuChiTay.UI
             _y -= h + 26f;
         }
 
+        /// <summary>Thêm một dòng nhập chữ (ví dụ địa chỉ máy chủ): ô hiển thị giá trị + nút "Sửa".</summary>
+        public void AddTextRow(string label, Func<string> get, Action<string> set)
+        {
+            float h = Mathf.Max(90f, UIMetrics.MinTouch);
+            AddRowLabel(label, h);
+            var box = UIFactory.CreateRoundedPanel(_content, label + "Box", new Color(1f, 1f, 1f, 0.1f));
+            PlaceInRow(box.rectTransform, 420f, h, 560f);
+            var text = UIFactory.CreateText(box.transform, "Value", get(), 32, Color.white, TextAnchor.MiddleLeft);
+            UIFactory.Stretch(text.rectTransform);
+            text.rectTransform.offsetMin = new Vector2(16, 0);
+            var entry = _root.GetComponent<TextEntry>() ?? _root.gameObject.AddComponent<TextEntry>();
+            var b = UIFactory.CreateButton(_content, label + "Edit", "Sửa", new Vector2(200, h), () =>
+                entry.Begin(text, get(), 64, v => { set(v); text.text = get(); }), 30);
+            PlaceInRow(b.Rect, 1000f, h, 200f);
+            _refreshers.Add(() => { if (!entry.Active) text.text = get(); });
+            _y -= h + 26f;
+        }
+
         void AddRowLabel(string label, float h)
         {
             var t = UIFactory.CreateText(_content, "L_" + label, label, 36, Color.white, TextAnchor.MiddleLeft, FontStyle.Bold);

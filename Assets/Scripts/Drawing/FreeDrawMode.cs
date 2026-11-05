@@ -24,6 +24,8 @@ namespace VeCuChiTay.Drawing
     {
         /// <summary>(kết quả, true nếu do giữ yên để nắn)</summary>
         public event Action<RecognitionResult, bool> GroupRecognized;
+        /// <summary>Phát ra khi bấm Lưu ảnh (để thêm vào Bộ sưu tập 3D).</summary>
+        public event Action<List<List<Vector2>>> DrawingSaved;
 
         DrawingManager _drawing;
         ToolbarUI _toolbar;
@@ -299,6 +301,7 @@ namespace VeCuChiTay.Drawing
         {
             string path = PngExporter.SaveCameraView(_cam);
             if (path != null) SoundFX.Instance?.Save();
+            if (path != null) DrawingSaved?.Invoke(CollectPoints(_drawing.Strokes));
             // Điện thoại: đường dẫn dài và người dùng không mở được thư mục → chỉ báo tên file + kích thước
             if (path != null && Application.isMobilePlatform)
                 _toast.Show($"Đã lưu tranh ({Screen.width}×{Screen.height}) vào bộ nhớ ứng dụng:\n{System.IO.Path.GetFileName(path)}",

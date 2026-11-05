@@ -171,6 +171,8 @@ namespace VeCuChiTay.Core
         public static float PlayAreaPadding = 0.4f;
         /// <summary>Số điểm tối đa một nét; vượt quá thì gộp bớt điểm (tiết kiệm bộ nhớ trên điện thoại).</summary>
         public static int MaxPointsPerStroke = 1200;
+        /// <summary>FPS trung bình thấp hơn ngưỡng này (2 lần đo 5 giây liên tiếp) → tắt nhận diện tay, gợi ý dùng chạm.</summary>
+        public static float MinFpsForHandTracking = 20f;
 
         // ---------------- Giao diện ----------------
         public static float DwellTime = 1f;

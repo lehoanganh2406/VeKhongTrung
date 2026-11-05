@@ -6,6 +6,7 @@ using VeCuChiTay.Drawing;
 using VeCuChiTay.Effects;
 using VeCuChiTay.Evaluation;
 using VeCuChiTay.Inputs;
+using VeCuChiTay.Online;
 using VeCuChiTay.Play;
 using VeCuChiTay.Shapes;
 using VeCuChiTay.UI;
@@ -29,6 +30,7 @@ namespace VeCuChiTay.Core
         public HandInput Hand { get; private set; }
         public PlayArea Area { get; private set; }
         public GameFlow Flow { get; private set; }
+        public DuelController Duel { get; private set; }
 
         void Awake()
         {
@@ -221,6 +223,34 @@ namespace VeCuChiTay.Core
                 () => GameSettings.Current.aiGuess ? 0 : 1,
                 i => { GameSettings.Current.aiGuess = i == 0; GameSettings.Current.Save(); });
 
+            // --- Thách đấu (Nakama / bot offline) ---
+            var lobby = gameObject.AddComponent<DuelLobbyUI>();
+            lobby.Build(UIRoot);
+            var duel = aiGo.AddComponent<DuelController>();
+            duel.Init(drawing, timedUI, lobby, toast, confetti, Flow.ShowMainMenu);
+            if (duel.Network != null)
+            {
+                lobby.LoadLeaderboard = () => duel.Network.GetLeaderboardAsync(20);
+                lobby.LoadHistory = duel.Network.GetHistoryAsync;
+            }
+            Flow.RegisterMode("duel", duel.Enter, duel.Exit, () => duel.Current != DuelController.State.Inactive);
+            duel.MatchFinished += (r, myId, ping) => logger.LogDuel(r, myId, ping, classifier.AverageMs);
+            Duel = duel;
+            settings.AddTextRow("Máy chủ Thách đấu",
+                () => $"{GameSettings.Current.serverHost}:{GameSettings.Current.serverPort}",
+                v =>
+                {
+                    var parts = v.Trim().Split(':');
+                    if (parts.Length >= 1 && parts[0].Length > 0) GameSettings.Current.serverHost = parts[0];
+                    if (parts.Length >= 2 && int.TryParse(parts[1], out int port)) GameSettings.Current.serverPort = port;
+                    GameSettings.Current.Save();
+                });
+            settings.AddChoiceRow("Độ khó bot", new[] { "Dễ", "Vừa", "Khó" },
+                () => GameSettings.Current.botDifficulty == "easy" ? 0 : GameSettings.Current.botDifficulty == "hard" ? 2 : 1,
+                i => { GameSettings.Current.botDifficulty = i == 0 ? "easy" : i == 2 ? "hard" : "normal"; GameSettings.Current.Save(); });
+
+
+
             // --- Menu chính: các chế độ chơi ---
             BuildMenuEntries(menu, aiGuess);
 
@@ -239,6 +269,7 @@ namespace VeCuChiTay.Core
             menu.AddEntry("Tự do", "palette", UITheme.Bright[4], Flow.StartFreeDraw);
             menu.AddEntry("Bé tập vẽ", "letter", UITheme.Bright[3], Flow.StartChallenge);
             menu.AddEntry("AI đoán hình", "ai", UITheme.Bright[5], () => Flow.StartMode("ai_guess"));
+            menu.AddEntry("Thách đấu", "duel", UITheme.Bright[1], () => Flow.StartMode("duel"));
             ExtraMenuEntries?.Invoke(menu);
             // iOS không cho ứng dụng tự thoát
             if (Application.platform != RuntimePlatform.IPhonePlayer)
