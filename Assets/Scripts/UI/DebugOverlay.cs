@@ -25,7 +25,7 @@ namespace VeCuChiTay.UI
                 Color.white, TextAnchor.UpperLeft);
             UIFactory.Stretch(_text.rectTransform, new Vector2(12, 8), new Vector2(-12, -8));
             // Điện thoại không có phím F2 → mặc định ẩn
-            if (Application.isMobilePlatform) _bg.gameObject.SetActive(false);
+            _bg.gameObject.SetActive(!Application.isMobilePlatform);
         }
 
         void Update()

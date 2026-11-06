@@ -7,11 +7,12 @@ using VeCuChiTay.UI;
 namespace VeCuChiTay.EditorTools
 {
     /// <summary>
-    /// Tiện ích chỉnh giao diện trong Editor:
-    /// - Tự nạp UITheme.asset / UITemplates.asset khi mở Editor → ThemedGraphic, DwellButton, Prefab Mode
-    ///   hiển thị đúng màu/font/sprite kể cả khi chưa mở scene nào.
-    /// - Menu "AirDraw/UI Preview/…": chỉ hiện một màn hình trong scene Main để chỉnh cho dễ (khi Play,
-    ///   code tự ẩn/hiện màn hình theo trạng thái game nên lựa chọn ở đây không ảnh hưởng gameplay).
+    /// Tiện ích chỉnh giao diện trong Editor (không cần Play):
+    /// - Tự nạp UITheme.asset / UITemplates.asset khi mở Editor → ThemedGraphic, DwellButton, Prefab Mode hiển thị đúng
+    ///   màu/font/sprite kể cả khi chưa mở scene nào.
+    /// - Menu "AirDraw/UI/Show Screen/&lt;màn&gt;": bật đúng màn đó trong UICanvas (host + nội dung trực tiếp), tắt các màn
+    ///   khác, chọn nó trong Hierarchy và frame Scene view. "Show All Off" tắt hết.
+    ///   Khi Play, GameScene.ResetScreenStates() đặt lại trạng thái như runtime nên lựa chọn ở đây không ảnh hưởng game.
     /// </summary>
     [InitializeOnLoad]
     public static class UIEditorTools
@@ -32,25 +33,30 @@ namespace VeCuChiTay.EditorTools
                 UIFactory.Templates = AssetDatabase.LoadAssetAtPath<UITemplateLibrary>(SceneGenerator.TemplatesPath);
         }
 
-        const string Menu = "AirDraw/UI Preview/";
+        const string Menu = "AirDraw/UI/Show Screen/";
 
-        [MenuItem(Menu + "Menu chính", false, 100)] static void PMenu() => Solo("MainMenuScreen");
-        [MenuItem(Menu + "Tự do (thanh công cụ)", false, 101)] static void PFree() => Solo("ToolbarScreen");
-        [MenuItem(Menu + "Chọn chủ đề", false, 102)] static void PTheme() => Solo("ThemeSelectScreen");
-        [MenuItem(Menu + "Chọn màn", false, 103)] static void PLevel() => Solo("LevelSelectScreen");
-        [MenuItem(Menu + "Đang chơi (HUD + kết quả)", false, 104)] static void PPlay() => Solo("PlayScreen");
-        [MenuItem(Menu + "AI đoán hình / Thách đấu (đồng hồ, khung đối thủ, kết quả)", false, 105)] static void PTimed() => Solo("TimedDrawScreen");
-        [MenuItem(Menu + "Sảnh Thách đấu", false, 106)] static void PLobby() => Solo("DuelLobbyScreen");
-        [MenuItem(Menu + "Cài đặt", false, 107)] static void PSettings() => Solo("SettingsScreen");
-        [MenuItem(Menu + "Sổ sticker", false, 108)] static void PSticker() => Solo("StickerBookScreen");
-        [MenuItem(Menu + "Bộ sưu tập 3D", false, 109)] static void PCollection() => Solo("CollectionScreen");
-        [MenuItem(Menu + "Dạy mẫu", false, 110)] static void PTeach() => Solo("TeachScreen");
-        [MenuItem(Menu + "Kiểm thử nhận dạng (F1)", false, 111)] static void PTest() => Solo("RecognitionTestScreen");
-        [MenuItem(Menu + "Hộp thoại xác nhận", false, 112)] static void PConfirm() => Solo("ConfirmDialog");
-        [MenuItem(Menu + "Ẩn tất cả", false, 130)] static void PNone() => Solo(null);
+        [MenuItem(Menu + "Main Menu", false, 100)] static void S01() => Show("MainMenuScreen");
+        [MenuItem(Menu + "Free Draw Toolbar", false, 101)] static void S02() => Show("ToolbarScreen");
+        [MenuItem(Menu + "Theme Select", false, 102)] static void S03() => Show("ThemeSelectScreen");
+        [MenuItem(Menu + "Level Select", false, 103)] static void S04() => Show("LevelSelectScreen");
+        [MenuItem(Menu + "Play HUD + Result", false, 104)] static void S05() => Show("PlayScreen");
+        [MenuItem(Menu + "Timed Draw (AI Guess, Duel)", false, 105)] static void S06() => Show("TimedDrawScreen");
+        [MenuItem(Menu + "Duel Lobby", false, 106)] static void S07() => Show("DuelLobbyScreen");
+        [MenuItem(Menu + "Lobby 3D Labels", false, 107)] static void S08() => Show("Lobby3DScreen");
+        [MenuItem(Menu + "Collection 3D", false, 108)] static void S09() => Show("CollectionScreen");
+        [MenuItem(Menu + "Settings", false, 109)] static void S10() => Show("SettingsScreen");
+        [MenuItem(Menu + "Sticker Book", false, 110)] static void S11() => Show("StickerBookScreen");
+        [MenuItem(Menu + "Teach Panel", false, 111)] static void S12() => Show("TeachScreen");
+        [MenuItem(Menu + "Recognition Test (F1)", false, 112)] static void S13() => Show("RecognitionTestScreen");
+        [MenuItem(Menu + "AI Live Guess", false, 113)] static void S14() => Show("AiLiveGuessScreen");
+        [MenuItem(Menu + "Confirm Dialog", false, 114)] static void S15() => Show("ConfirmDialog");
+        [MenuItem(Menu + "Show All Off", false, 200)] static void SOff() => Show(null);
 
-        /// <summary>Hiện nội dung của một màn hình (mọi object con của host), ẩn nội dung các màn hình khác.</summary>
-        static void Solo(string host)
+        /// <summary>
+        /// Bật host `name` (+ mọi con trực tiếp) trong UICanvas/SafeArea (hoặc CursorCanvas/SafeArea với hộp thoại),
+        /// tắt các host khác. name = null → tắt hết. Thông báo, debug, con trỏ không bị đụng tới.
+        /// </summary>
+        public static void Show(string name)
         {
             var scene = EditorSceneManager.GetActiveScene();
             var roots = scene.GetRootGameObjects();
@@ -58,32 +64,54 @@ namespace VeCuChiTay.EditorTools
             var cur = roots.FirstOrDefault(g => g.name == "CursorCanvas");
             if (ui == null)
             {
-                EditorUtility.DisplayDialog("UI Preview", "Hãy mở scene Assets/Scenes/Main.unity trước.", "OK");
+                EditorUtility.DisplayDialog("Show Screen", "Hãy mở scene Assets/Scenes/Main.unity trước\n(hoặc chạy AirDraw → Generate Scenes & Prefabs).", "OK");
                 return;
             }
-            void Apply(Transform safeArea, bool keepOverlays)
-            {
-                if (safeArea == null) return;
-                for (int i = 0; i < safeArea.childCount; i++)
+            Transform target = null;
+            var uiRoot = ui.transform.Find("SafeArea");
+            if (uiRoot != null)
+                for (int i = 0; i < uiRoot.childCount; i++)
                 {
-                    var h = safeArea.GetChild(i);
-                    bool show = h.name == host;
-                    // Thông báo / debug không phải "màn hình" → giữ nguyên
-                    if (keepOverlays && h.name != "ConfirmDialog") continue;
-                    for (int k = 0; k < h.childCount; k++)
-                    {
-                        var c = h.GetChild(k).gameObject;
-                        if (c.activeSelf == show) continue;
-                        Undo.RecordObject(c, "UI Preview");
-                        c.SetActive(show);
-                    }
+                    var h = uiRoot.GetChild(i);
+                    bool show = h.name == name;
+                    SetActive(h.gameObject, show);
+                    if (show) { target = h; ShowChildren(h); }
                 }
+            var dialog = cur != null ? cur.transform.Find("SafeArea/ConfirmDialog") : null;
+            if (dialog != null)
+            {
+                bool show = name == "ConfirmDialog";
+                SetActive(dialog.gameObject, true);
+                for (int k = 0; k < dialog.childCount; k++) SetActive(dialog.GetChild(k).gameObject, show);
+                if (show) target = dialog;
             }
-            Apply(ui.transform.Find("SafeArea"), false);
-            if (cur != null) Apply(cur.transform.Find("SafeArea"), true);
             EditorSceneManager.MarkSceneDirty(scene);
-            var target = host == null ? null : ui.transform.Find("SafeArea/" + host) ?? (cur != null ? cur.transform.Find("SafeArea/" + host) : null);
-            if (target != null) Selection.activeTransform = target;
+            if (target == null)
+            {
+                Selection.activeGameObject = ui;
+                return;
+            }
+            Selection.activeGameObject = target.gameObject;
+            EditorGUIUtility.PingObject(target.gameObject);
+            var sv = SceneView.lastActiveSceneView;
+            if (sv != null)
+            {
+                sv.in2DMode = true;
+                sv.FrameSelected();
+                sv.Repaint();
+            }
+        }
+
+        static void ShowChildren(Transform host)
+        {
+            for (int k = 0; k < host.childCount; k++) SetActive(host.GetChild(k).gameObject, true);
+        }
+
+        static void SetActive(GameObject go, bool v)
+        {
+            if (go.activeSelf == v) return;
+            Undo.RecordObject(go, "Show Screen");
+            go.SetActive(v);
         }
     }
 }

@@ -32,11 +32,11 @@ namespace VeCuChiTay.UI
                 DwellButton b;
                 if (g.IsText)
                 {
-                    b = UIFactory.CreateButton(picker._scroll.Content, id, g.Symbol, Vector2.one * 90, null, 40);
+                    b = UIFactory.CreateButton(picker._scroll.Content, "Glyph_" + UIFactory.SafeName(id), g.Symbol, Vector2.one * 90, null, 40);
                 }
                 else
                 {
-                    b = UIFactory.CreateButton(picker._scroll.Content, id, "", Vector2.one * 90, null);
+                    b = UIFactory.CreateButton(picker._scroll.Content, "Glyph_" + UIFactory.SafeName(id), "", Vector2.one * 90, null);
                     var img = UIFactory.CreateImage(b.Rect, "Icon", Color.white, IconFactory.FromStrokes("glyph_" + id, g.Strokes));
                     if (UIFactory.IsNew(img)) img.preserveAspect = true;
                     UIFactory.Stretch(img.rectTransform, new Vector2(8, 8), new Vector2(-8, -8));

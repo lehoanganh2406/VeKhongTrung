@@ -325,7 +325,15 @@ CNN tự train chấm thắng thua (phía server).
 - [ExecuteAlways] layout: SafeAreaPanel (applySafeArea), MainMenuUI (autoLayout, thẻ chuẩn `Entries` + `SetAction(id)`),
   ToolbarUI (autoLayout, mọi nút dựng sẵn trong Build; FreeDrawMode.AddButton cùng id → gắn hành động), ThemeSelectUI.
 - Cài đặt: mọi dòng dựng trong `SettingsUI.Build` (sự kiện `OpenTeachClicked`); menu chính thẻ chuẩn trong `MainMenuUI.Entries`.
-- Menu `AirDraw/UI Preview/…`: chỉ hiện một màn hình trong scene Main để chỉnh.
+- Menu `AirDraw/UI/Show Screen/<màn>` (+ `Show All Off`): bật đúng host màn đó + con trực tiếp, tắt host khác, chọn +
+  frame Scene view (UIEditorTools). Khi Play, `GameScene.ResetScreenStates()` bật lại mọi host + con trực tiếp và xóa
+  phần tử mẫu trước khi Build → trạng thái như runtime.
+- Tên object tiếng Anh (code tìm theo tên — đổi tên trong code thì phải Regenerate): `Mode_<FreeDraw|KidDraw|AiGuess|Duel|
+  Collection3D|ArExhibit|Quit>`, Settings `Rows/Row_<Id>/{LabelText, Option0.., <Id>Button, ValueBox, EditButton}`,
+  Duel lobby `FindMatchButton`…, Teach `SaveSampleButton`…, glyph `Glyph_<SafeName(id)>` (UIFactory.SafeName).
+- Phần tử mẫu: `UIPreviewOnly` + tên `[Preview] ...` + tag EditorOnly (ScreenSpec.preview trong SceneGenerator, thêm SAU
+  khi tách Sections): LevelCard ×2, StickerCell ×2, ListRow ×2.
+- `DwellButton.Click` bỏ qua nút chưa có hành động (không "nuốt" cú bấm của nút khác chồng lên).
 - `Evaluation/SmokeTest`: bản build chạy với `-airdrawSmoke` tự mở mọi màn hình, đếm lỗi, báo object trùng tên
   (trùng = gắn vào scene thất bại), thoát mã 0/1.
 

@@ -523,7 +523,7 @@ RectTransform:
   - {fileID: 4724463909596783889}
   - {fileID: 5337683227336416528}
   - {fileID: 3947759187775132594}
-  - {fileID: 4959223142432544036}
+  - {fileID: 3390119714692167671}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0}
@@ -877,7 +877,7 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 37ca30386106d4df79779dfaed0ef936, type: 3}
---- !u!224 &4959223142432544036 stripped
+--- !u!224 &3390119714692167671 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 7772839979647034068, guid: 37ca30386106d4df79779dfaed0ef936, type: 3}
   m_PrefabInstance: {fileID: 4959223142432544035}

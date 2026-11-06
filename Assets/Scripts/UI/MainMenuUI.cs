@@ -17,15 +17,15 @@ namespace VeCuChiTay.UI
     public class MainMenuUI : MonoBehaviour
     {
         /// <summary>Thẻ chuẩn: id, tên, biểu tượng, chỉ số màu tươi trong theme.</summary>
-        public static readonly (string id, string label, string icon, int color)[] Entries =
+        public static readonly (string id, string name, string label, string icon, int color)[] Entries =
         {
-            ("free", "Tự do", "palette", 4),
-            ("kid", "Bé tập vẽ", "letter", 3),
-            ("ai_guess", "AI đoán hình", "ai", 5),
-            ("duel", "Thách đấu", "duel", 1),
-            ("collection", "Bộ sưu tập 3D", "cube", 6),
-            ("ar", "Triển lãm AR", "ar", 2),
-            ("quit", "Thoát", "close", 0),
+            ("free", "FreeDraw", "Tự do", "palette", 4),
+            ("kid", "KidDraw", "Bé tập vẽ", "letter", 3),
+            ("ai_guess", "AiGuess", "AI đoán hình", "ai", 5),
+            ("duel", "Duel", "Thách đấu", "duel", 1),
+            ("collection", "Collection3D", "Bộ sưu tập 3D", "cube", 6),
+            ("ar", "ArExhibit", "Triển lãm AR", "ar", 2),
+            ("quit", "Quit", "Thoát", "close", 0),
         };
 
         [SerializeField] RectTransform _root, _grid;
@@ -43,37 +43,38 @@ namespace VeCuChiTay.UI
             _root = UIFactory.CreateRect(parent, "MainMenu");
             UIFactory.Stretch(_root);
 
-            var title = UIFactory.CreateText(_root, "Title", "VẼ BẰNG CỬ CHỈ TAY", 88, UITheme.Accent,
+            var title = UIFactory.CreateText(_root, "TitleText", "VẼ BẰNG CỬ CHỈ TAY", 88, UITheme.Accent,
                 TextAnchor.MiddleCenter, FontStyle.Bold);
             UIFactory.Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -40), new Vector2(1500, 120));
             UIFactory.AddShadow(title);
-            _subtitle = UIFactory.CreateText(_root, "Subtitle", "", 30, UITheme.TextDim);
+            _subtitle = UIFactory.CreateText(_root, "SubtitleText", "", 30, UITheme.TextDim);
             UIFactory.Place(_subtitle.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -150), new Vector2(1600, 50));
             // Phụ đề theo nền tảng (logic) → luôn đặt lại
             _subtitle.text = Application.isMobilePlatform ? "Chạm và vẽ bằng ngón tay — AI sẽ đoán bé vẽ gì!"
                                                          : "Vẽ bằng ngón tay trên không trung hoặc bằng chuột — AI sẽ đoán bé vẽ gì!";
 
             var icon = UIMetrics.AtLeast(new Vector2(110, 110));
-            _settingsBtn = UIFactory.CreateIconButton(_root, "Settings", "gear", "", icon, onSettings);
+            _settingsBtn = UIFactory.CreateIconButton(_root, "SettingsButton", "gear", "", icon, onSettings);
             UIFactory.Place(_settingsBtn.Rect, new Vector2(1f, 1f), new Vector2(-24, -24), icon);
-            _soundBtn = UIFactory.CreateIconButton(_root, "Sound", "sound_on", "", icon, ToggleSound);
+            _soundBtn = UIFactory.CreateIconButton(_root, "SoundButton", "sound_on", "", icon, ToggleSound);
             UIFactory.Place(_soundBtn.Rect, new Vector2(1f, 1f), new Vector2(-48 - icon.x, -24), icon);
             RefreshSound();
             GameSettings.Changed -= RefreshSound;
             GameSettings.Changed += RefreshSound;
 
-            _grid = UIFactory.CreateRect(_root, "Grid");
+            _grid = UIFactory.CreateRect(_root, "ModeGrid");
             UIFactory.Anchors(_grid, Vector2.zero, Vector2.one, new Vector2(40, 30), new Vector2(-40, -210));
 
-            foreach (var e in Entries) _byId[e.id] = AddEntry(e.label, e.icon, UITheme.Bright[e.color % UITheme.Bright.Length], null);
+            foreach (var e in Entries) _byId[e.id] = AddEntry(e.label, e.icon, UITheme.Bright[e.color % UITheme.Bright.Length], null, e.name);
         }
 
         void OnDestroy() => GameSettings.Changed -= RefreshSound;
 
         /// <summary>Thêm một thẻ chế độ chơi (hoặc dùng lại thẻ cùng tên đã có trong scene).</summary>
-        public DwellButton AddEntry(string label, string icon, Color color, Action onClick)
+        /// <param name="objectName">Tên object trong Hierarchy (tiếng Anh); bỏ trống = theo label.</param>
+        public DwellButton AddEntry(string label, string icon, Color color, Action onClick, string objectName = null)
         {
-            var b = UIFactory.CreateIconButton(_grid, "Mode_" + label, icon, label, new Vector2(300, 220), onClick);
+            var b = UIFactory.CreateIconButton(_grid, "Mode_" + (objectName ?? UIFactory.SafeName(label)), icon, label, new Vector2(300, 220), onClick);
             if (UIFactory.IsNew(b))
             {
                 b.NormalColor = color;

@@ -114,6 +114,20 @@ namespace VeCuChiTay.UI
 
         static void MarkReused(Transform t) => Reused.Add(t.gameObject.GetInstanceID());
 
+        /// <summary>Tên object ASCII cho Hierarchy: chữ/số giữ nguyên, ký tự khác → _ hoặc mã uXXXX.</summary>
+        public static string SafeName(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "Item";
+            var sb = new System.Text.StringBuilder();
+            foreach (char c in s)
+            {
+                if (c < 128 && char.IsLetterOrDigit(c)) sb.Append(c);
+                else if (c == ' ' || c == ':' || c == '-' || c == '_' || c == '/') sb.Append('_');
+                else if (c >= 128) sb.Append("u").Append(((int)c).ToString("X4"));
+            }
+            return sb.Length > 0 ? sb.ToString() : "Item";
+        }
+
         public static T GetOrAdd<T>(GameObject go) where T : Component
         {
             var c = go.GetComponent<T>();

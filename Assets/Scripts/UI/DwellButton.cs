@@ -200,6 +200,8 @@ namespace VeCuChiTay.UI
 
         public void Click()
         {
+            // Nút chưa gắn hành động (ví dụ object thừa từ prefab cũ) không được "nuốt" cú bấm của nút khác
+            if (_onClick == null) return;
             // Mỗi frame chỉ một nút được kích hoạt (tránh nút mới hiện ra nhận luôn cú bấm cũ)
             if (Time.frameCount == _lastClickFrame) return;
             _lastClickFrame = Time.frameCount;

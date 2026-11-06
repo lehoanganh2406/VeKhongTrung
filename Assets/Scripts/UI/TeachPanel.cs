@@ -46,9 +46,9 @@ namespace VeCuChiTay.UI
             UIHitTest.Register(_panel);
             PlayArea.Instance?.RegisterOccluder(_panel);
 
-            var title = UIFactory.CreateText(_panel, "Title", "DẠY MẪU", 34, UITheme.Accent, TextAnchor.MiddleCenter, FontStyle.Bold);
+            var title = UIFactory.CreateText(_panel, "TitleText", "DẠY MẪU", 34, UITheme.Accent, TextAnchor.MiddleCenter, FontStyle.Bold);
             UIFactory.Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -pad), new Vector2(w - 2 * pad, 46));
-            var close = UIFactory.CreateIconButton(_panel, "Close", "close", "", Vector2.one * Mathf.Max(70f, UIMetrics.MinTouch), Hide);
+            var close = UIFactory.CreateIconButton(_panel, "CloseButton", "close", "", Vector2.one * Mathf.Max(70f, UIMetrics.MinTouch), Hide);
             UIFactory.Place(close.Rect, new Vector2(1f, 1f), new Vector2(-8, -8), close.Rect.sizeDelta);
 
             var area = UIFactory.CreateRect(_panel, "PickerArea");
@@ -56,24 +56,24 @@ namespace VeCuChiTay.UI
             _picker = GlyphPicker.Create(area);
             _picker.Picked += _ => Refresh();
 
-            _preview = UIFactory.CreateImage(_panel, "Preview", Color.white);
+            _preview = UIFactory.CreateImage(_panel, "GlyphPreview", Color.white);
             if (UIFactory.IsNew(_preview)) _preview.preserveAspect = true;
             UIFactory.Layout(_preview.rectTransform, new Vector2(0f, 0.45f), new Vector2(0f, 0.45f), new Vector2(0f, 1f), new Vector2(pad, -16f), new Vector2(150, 150));
-            _info = UIFactory.CreateText(_panel, "Info", "", 26, Color.white, TextAnchor.UpperLeft);
+            _info = UIFactory.CreateText(_panel, "InfoText", "", 26, Color.white, TextAnchor.UpperLeft);
             UIFactory.Layout(_info.rectTransform, new Vector2(0f, 0.45f), new Vector2(0f, 0.45f), new Vector2(0f, 1f),
                 new Vector2(pad + 170f, -16f), new Vector2(w - 3 * pad - 170f, 170f));
 
             float bh = Mathf.Max(76f, UIMetrics.MinTouch), bw = (w - 3 * pad) / 2f;
-            AddButton("Lưu mẫu", new Vector2(pad, pad + 2 * (bh + 10)), new Vector2(bw, bh), SaveSample, UITheme.Bright[3]);
-            AddButton("Xóa nét", new Vector2(2 * pad + bw, pad + 2 * (bh + 10)), new Vector2(bw, bh), () => _free.ClearAll(), UITheme.ButtonNormal);
-            AddButton("Xóa mẫu chữ này", new Vector2(pad, pad + bh + 10), new Vector2(w - 2 * pad, bh), DeleteSelected, UITheme.Bright[1]);
-            AddButton("Xóa tất cả mẫu đã dạy", new Vector2(pad, pad), new Vector2(w - 2 * pad, bh), DeleteAll, UITheme.Bright[0]);
+            AddButton("SaveSampleButton", "Lưu mẫu", new Vector2(pad, pad + 2 * (bh + 10)), new Vector2(bw, bh), SaveSample, UITheme.Bright[3]);
+            AddButton("ClearStrokesButton", "Xóa nét", new Vector2(2 * pad + bw, pad + 2 * (bh + 10)), new Vector2(bw, bh), () => _free.ClearAll(), UITheme.ButtonNormal);
+            AddButton("DeleteGlyphSamplesButton", "Xóa mẫu chữ này", new Vector2(pad, pad + bh + 10), new Vector2(w - 2 * pad, bh), DeleteSelected, UITheme.Bright[1]);
+            AddButton("DeleteAllSamplesButton", "Xóa tất cả mẫu đã dạy", new Vector2(pad, pad), new Vector2(w - 2 * pad, bh), DeleteAll, UITheme.Bright[0]);
             Refresh();
         }
 
-        void AddButton(string label, Vector2 pos, Vector2 size, Action onClick, Color color)
+        void AddButton(string name, string label, Vector2 pos, Vector2 size, Action onClick, Color color)
         {
-            var b = UIFactory.CreateButton(_panel, label, label, size, onClick, 26);
+            var b = UIFactory.CreateButton(_panel, name, label, size, onClick, 26);
             if (!UIFactory.IsNew(b)) return;
             b.NormalColor = color;
             var rt = b.Rect;

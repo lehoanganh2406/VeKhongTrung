@@ -115,11 +115,33 @@ namespace VeCuChiTay.Core
             area = Comp(area, "Game");
             area.Init(mainCamera);
             SetupCanvases();
+            // Trạng thái màn hình KHÔNG phụ thuộc màn bạn đang bật trong Editor (AirDraw/UI/Show Screen):
+            // bật lại mọi host + nội dung trực tiếp, xóa phần tử mẫu "[Preview]"; Build/GameFlow bên dưới
+            // tự ẩn/hiện đúng như runtime.
+            ResetScreenStates();
             // Màn hình đang ẩn trong scene không nhận sự kiện đổi theme ở Editor → áp theme hiện tại một lượt
             ThemedGraphic.ApplyAll(uiCanvas.gameObject);
             ThemedGraphic.ApplyAll(cursorCanvas.gameObject);
             using (UIFactory.BindScope()) SetupGame(services);
             flow.ShowMainMenu();
+        }
+
+        void ResetScreenStates()
+        {
+            UIPreviewOnly.RemoveAll(uiCanvas.gameObject);
+            UIPreviewOnly.RemoveAll(cursorCanvas.gameObject);
+            foreach (var parent in new Transform[] { uiRoot, overlayRoot, cursorCanvas.transform })
+            {
+                if (parent == null) continue;
+                parent.gameObject.SetActive(true);
+                for (int i = 0; i < parent.childCount; i++)
+                {
+                    var host = parent.GetChild(i);
+                    if (host == uiRoot || host == overlayRoot) continue;
+                    host.gameObject.SetActive(true);
+                    for (int k = 0; k < host.childCount; k++) host.GetChild(k).gameObject.SetActive(true);
+                }
+            }
         }
 
         // ------------------------------------------------------------------ tìm/tạo object

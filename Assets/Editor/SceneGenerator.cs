@@ -314,6 +314,7 @@ namespace VeCuChiTay.EditorTools
             public Action<RectTransform> fill;          // dựng bên trong host phủ kín (host = gốc prefab)
             public Func<Transform, GameObject> custom;   // hoặc: tự tạo gốc (thông báo)
             public bool hideAfterBuild;
+            public Action<RectTransform> preview;        // thêm phần tử mẫu "[Preview]" (nội dung sinh lúc chạy)
         }
 
         public enum Layer { UI, Overlay, Cursor }
@@ -351,14 +352,24 @@ namespace VeCuChiTay.EditorTools
                 t.Build(h);
                 t.ForceLayout();
             } },
-            new ScreenSpec { name = "LevelSelectScreen", layer = Layer.UI, fill = h => Add<LevelSelectUI>(h).Build(h) },
+            new ScreenSpec { name = "LevelSelectScreen", layer = Layer.UI, fill = h => Add<LevelSelectUI>(h).Build(h),
+                preview = h => AddPreviews(h, "LevelSelect/Levels/Content", UITemplateLibrary.LevelCard, LevelSelectUI.BuildCardTemplate,
+                    new Vector2(220, 250), (go, i) => SetLabel(go, $"{i + 1}. Màn mẫu")) },
             new ScreenSpec { name = "SettingsScreen", layer = Layer.UI, fill = h => Add<SettingsUI>(h).Build(h) },
             new ScreenSpec { name = "TeachScreen", layer = Layer.UI, fill = h => Add<TeachPanel>(h).Build(h), hideAfterBuild = true },
             new ScreenSpec { name = "RecognitionTestScreen", layer = Layer.UI, fill = h => Add<RecognitionTestPanel>(h).Build(h), hideAfterBuild = true },
-            new ScreenSpec { name = "StickerBookScreen", layer = Layer.UI, fill = h => Add<StickerBookUI>(h).Build(h) },
+            new ScreenSpec { name = "StickerBookScreen", layer = Layer.UI, fill = h => Add<StickerBookUI>(h).Build(h),
+                preview = h => AddPreviews(h, "StickerBook/Grid/Content", UITemplateLibrary.StickerCell, StickerBookUI.BuildCellTemplate,
+                    new Vector2(300, 320), (go, i) => go.transform.Find("Lock")?.gameObject.SetActive(i == 1)) },
             new ScreenSpec { name = "AiLiveGuessScreen", layer = Layer.UI, fill = h => WithTemp<AiLiveGuess>(c => c.BuildUI(h)), hideAfterBuild = true },
             new ScreenSpec { name = "TimedDrawScreen", layer = Layer.UI, fill = h => Add<TimedDrawUI>(h).Build(h) },
-            new ScreenSpec { name = "DuelLobbyScreen", layer = Layer.UI, fill = h => Add<DuelLobbyUI>(h).Build(h) },
+            new ScreenSpec { name = "DuelLobbyScreen", layer = Layer.UI, fill = h => Add<DuelLobbyUI>(h).Build(h),
+                preview = h => AddPreviews(h, "DuelLobby/ListPanel/ListScroll/Content", UITemplateLibrary.ListRow, DuelLobbyUI.BuildRowTemplate,
+                    new Vector2(840, 64), (go, i) =>
+                    {
+                        var t = go.transform.Find("RowText")?.GetComponent<Text>();
+                        if (t != null) t.text = i == 0 ? "#1   Bé Na   —   250 điểm" : "#2   Bé Bi   —   175 điểm";
+                    }) },
             new ScreenSpec { name = "Lobby3DScreen", layer = Layer.UI, fill = h => WithTemp<Lobby3D>(c => c.BuildLabels(h)) },
             new ScreenSpec { name = "CollectionScreen", layer = Layer.UI, fill = h => WithTemp<CollectionViewer>(c => c.BuildUI(h)) },
             new ScreenSpec { name = "Toast", layer = Layer.Overlay, custom = p =>
@@ -397,6 +408,8 @@ namespace VeCuChiTay.EditorTools
                     // Phần đã thay bằng prefab có sẵn → dựng lại ở chế độ "gắn vào cái có sẵn" để nối lại tham chiếu
                     if (replaced && spec.fill != null)
                         using (UIFactory.BindScope()) spec.fill((RectTransform)root.transform);
+                    // Phần tử mẫu thêm SAU khi tách Sections → nằm trong prefab màn hình, không lẫn vào prefab phần
+                    spec.preview?.Invoke((RectTransform)root.transform);
                     PrefabUtility.SaveAsPrefabAsset(root, path);
                     Log("• Prefab màn hình " + path);
                 }
@@ -409,6 +422,36 @@ namespace VeCuChiTay.EditorTools
                     stage.Dispose();
                 }
             }
+        }
+
+        /// <summary>
+        /// Thêm 2 phần tử mẫu (instance prefab khuôn) tên "[Preview] ...", tag EditorOnly + UIPreviewOnly →
+        /// thấy bố cục trong Editor; GameScene xóa khi Play, bản build tự loại bỏ.
+        /// </summary>
+        static void AddPreviews(RectTransform host, string contentPath, string templateId, Func<Transform, GameObject> fallback,
+            Vector2 cell, Action<GameObject, int> fill, int count = 2, float gap = 20f)
+        {
+            var content = host.Find(contentPath);
+            if (content == null) { Debug.LogWarning($"[AirDraw] Không thấy {contentPath} để thêm phần tử mẫu"); return; }
+            var tpl = UIFactory.Templates != null ? UIFactory.Templates.Get(templateId) : null;
+            for (int i = 0; i < count; i++)
+            {
+                var go = tpl != null ? UIFactory.InstantiateTemplate(tpl, content) : fallback(content);
+                go.name = UIPreviewOnly.Prefix + templateId + " " + (i + 1);
+                go.tag = "EditorOnly";
+                go.AddComponent<UIPreviewOnly>();
+                var rt = (RectTransform)go.transform;
+                rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0f, 1f);
+                rt.anchoredPosition = new Vector2(gap + i * (cell.x + gap), -gap);
+                rt.sizeDelta = cell;
+                fill?.Invoke(go, i);
+            }
+        }
+
+        static void SetLabel(GameObject go, string text)
+        {
+            var b = go.GetComponent<DwellButton>();
+            if (b != null && b.Label != null) b.Label.text = text;
         }
 
         static RectTransform NewHost(Transform parent, string name)
@@ -704,7 +747,7 @@ namespace VeCuChiTay.EditorTools
         static void EnsureBuildSettings()
         {
             var list = EditorBuildSettings.scenes.ToList();
-            list.RemoveAll(s => s.path == BootScene || s.path == MainScene);
+            list.RemoveAll(s => s.path == BootScene || s.path == MainScene || !File.Exists(s.path));
             list.Insert(0, new EditorBuildSettingsScene(MainScene, true));
             list.Insert(0, new EditorBuildSettingsScene(BootScene, true));
             EditorBuildSettings.scenes = list.ToArray();

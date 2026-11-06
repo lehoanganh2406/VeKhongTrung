@@ -207,9 +207,12 @@ GameFlow như cũ). Mỗi màn hình là prefab riêng nên vẫn mở chỉnh �
 AR Camera) vẫn dựng lúc chạy vì package AR Foundation là tùy chọn (assembly riêng, chỉ biên dịch khi đã cài).
 
 **Mở từng màn hình để chỉnh**
-- Cách 1 — trong scene: mở `Main.unity` → menu **AirDraw → UI Preview → (tên màn hình)**: chỉ hiện màn đó (ẩn các màn
-  khác) rồi chỉnh trong Scene/Game view. Khi Play, code tự bật/tắt màn hình theo trạng thái game nên lựa chọn này
-  không ảnh hưởng gameplay.
+- Cách 1 — trong scene: mở `Main.unity` → menu **AirDraw → UI → Show Screen → (Main Menu, Level Select, Settings…)**:
+  bật đúng màn đó, tắt các màn khác, chọn nó trong Hierarchy và frame Scene view. **Show All Off** tắt hết.
+  Khi bấm Play, `GameScene` tự đặt lại trạng thái mọi màn như runtime (không phụ thuộc màn bạn đang bật).
+- Hierarchy: `UICanvas/SafeArea/<Tên>Screen` — mỗi màn một nhóm, tên object tiếng Anh (`TitleText`, `BackButton`,
+  `Mode_FreeDraw`, `Row_InputMode/Option0`…). Danh sách sinh lúc chạy (thẻ màn, ô sticker, dòng bảng xếp hạng) có 2 phần
+  tử mẫu **`[Preview] …`** (tag EditorOnly) để thấy bố cục — tự xóa khi Play, không có trong bản build.
 - Cách 2 — Prefab Mode: nhấp đúp `Assets/Prefabs/UI/Screens/<Màn hình>.prefab` (hoặc Sections/Templates).
   Sửa prefab khuôn (ví dụ `LevelCard`) → mọi thẻ màn sinh lúc chạy đổi theo.
 - Đổi tỉ lệ khung hình ở tab **Game** hoặc chọn máy ở **Device Simulator**: SafeArea, lưới menu chính, thanh công cụ,

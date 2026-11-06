@@ -35,30 +35,30 @@ namespace VeCuChiTay.UI
             _entry = UIFactory.GetOrAdd<TextEntry>(_root.gameObject);
             float btn = Mathf.Max(96f, UIMetrics.MinTouch);
 
-            var back = UIFactory.CreateIconButton(_root, "Back", "home", "", Vector2.one * btn, () => BackClicked?.Invoke());
+            var back = UIFactory.CreateIconButton(_root, "BackButton", "home", "", Vector2.one * btn, () => BackClicked?.Invoke());
             UIFactory.Place(back.Rect, new Vector2(0f, 1f), new Vector2(20, -20), back.Rect.sizeDelta);
-            var title = UIFactory.CreateText(_root, "Title", "THÁCH ĐẤU", 72, UITheme.Accent, TextAnchor.MiddleCenter, FontStyle.Bold);
+            var title = UIFactory.CreateText(_root, "TitleText", "THÁCH ĐẤU", 72, UITheme.Accent, TextAnchor.MiddleCenter, FontStyle.Bold);
             UIFactory.Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -30), new Vector2(1000, 100));
             UIFactory.AddShadow(title);
 
-            var card = UIFactory.CreateRoundedPanel(_root, "Card", UITheme.PanelColor);
+            var card = UIFactory.CreateRoundedPanel(_root, "ProfileCard", UITheme.PanelColor);
             _card = card.rectTransform;
             float w = 640f;
             UIFactory.Place(_card, new Vector2(0f, 0.5f), new Vector2(30, -40), new Vector2(w, 820));
             UIHitTest.Register(_card);
             var y = -30f;
-            var lbl = UIFactory.CreateText(_card, "NameLabel", "Tên của bé:", 30, UITheme.TextDim, TextAnchor.MiddleLeft);
+            var lbl = UIFactory.CreateText(_card, "NameCaptionText", "Tên của bé:", 30, UITheme.TextDim, TextAnchor.MiddleLeft);
             Row(lbl.rectTransform, ref y, 40);
-            _name = UIFactory.CreateText(_card, "Name", "", 48, Color.white, TextAnchor.MiddleLeft, FontStyle.Bold);
+            _name = UIFactory.CreateText(_card, "PlayerNameText", "", 48, Color.white, TextAnchor.MiddleLeft, FontStyle.Bold);
             Row(_name.rectTransform, ref y, 70);
-            var rename = UIFactory.CreateIconButton(_card, "Rename", "teach", "", Vector2.one * 80, BeginRename);
+            var rename = UIFactory.CreateIconButton(_card, "RenameButton", "teach", "", Vector2.one * 80, BeginRename);
             UIFactory.Place(rename.Rect, new Vector2(1f, 1f), new Vector2(-24, -60), new Vector2(80, 80));
             y -= 10;
-            _findBtn = Button("Tìm trận", UITheme.Bright[3], ref y, btn + 20, () => FindClicked?.Invoke(), 46);
-            Button("Đấu với bot (offline)", UITheme.Bright[5], ref y, btn, () => OfflineClicked?.Invoke(), 32);
-            Button("Bảng xếp hạng", UITheme.Bright[1], ref y, btn, () => ShowList(true), 32);
-            Button("Lịch sử trận", UITheme.Bright[4], ref y, btn, () => ShowList(false), 32);
-            _status = UIFactory.CreateText(_card, "Status", "", 24, UITheme.TextDim, TextAnchor.UpperLeft);
+            _findBtn = Button("FindMatchButton", "Tìm trận", UITheme.Bright[3], ref y, btn + 20, () => FindClicked?.Invoke(), 46);
+            Button("OfflineBotButton", "Đấu với bot (offline)", UITheme.Bright[5], ref y, btn, () => OfflineClicked?.Invoke(), 32);
+            Button("LeaderboardButton", "Bảng xếp hạng", UITheme.Bright[1], ref y, btn, () => ShowList(true), 32);
+            Button("HistoryButton", "Lịch sử trận", UITheme.Bright[4], ref y, btn, () => ShowList(false), 32);
+            _status = UIFactory.CreateText(_card, "ServerStatusText", "", 24, UITheme.TextDim, TextAnchor.UpperLeft);
             Row(_status.rectTransform, ref y, 90);
 
             BuildSearching();
@@ -79,9 +79,9 @@ namespace VeCuChiTay.UI
             y -= h + 16;
         }
 
-        DwellButton Button(string label, Color color, ref float y, float h, Action onClick, int font)
+        DwellButton Button(string name, string label, Color color, ref float y, float h, Action onClick, int font)
         {
-            var b = UIFactory.CreateButton(_card, label, label, new Vector2(100, h), onClick, font);
+            var b = UIFactory.CreateButton(_card, name, label, new Vector2(100, h), onClick, font);
             if (UIFactory.IsNew(b)) b.NormalColor = color;
             Row(b.Rect, ref y, h);
             return b;
@@ -94,18 +94,18 @@ namespace VeCuChiTay.UI
             UIFactory.MarkSection(dim, "SearchingOverlay");
             UIFactory.Stretch(_searching);
             UIHitTest.Register(_searching);
-            var bg = UIFactory.CreateImage(_searching, "RingBg", new Color(1, 1, 1, 0.15f), RenderUtil.Ring);
+            var bg = UIFactory.CreateImage(_searching, "CountdownRingBg", new Color(1, 1, 1, 0.15f), RenderUtil.Ring);
             UIFactory.Place(bg.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 80), new Vector2(260, 260));
-            _ring = UIFactory.CreateImage(_searching, "Ring", UITheme.Bright[3], RenderUtil.Ring);
+            _ring = UIFactory.CreateImage(_searching, "CountdownRing", UITheme.Bright[3], RenderUtil.Ring);
             UIFactory.Place(_ring.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 80), new Vector2(260, 260));
             // Kiểu vòng tiến trình (logic) → luôn đặt
             _ring.type = Image.Type.Filled;
             _ring.fillMethod = Image.FillMethod.Radial360;
             _ring.fillOrigin = (int)Image.Origin360.Top;
-            _searchText = UIFactory.CreateText(_searching, "Text", "", 44, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+            _searchText = UIFactory.CreateText(_searching, "SearchingText", "", 44, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
             UIFactory.Place(_searchText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -120), new Vector2(1400, 120));
             float btn = Mathf.Max(96f, UIMetrics.MinTouch);
-            var cancel = UIFactory.CreateButton(_searching, "Cancel", "Hủy", new Vector2(320, btn), () => CancelClicked?.Invoke(), 40);
+            var cancel = UIFactory.CreateButton(_searching, "CancelButton", "Hủy", new Vector2(320, btn), () => CancelClicked?.Invoke(), 40);
             if (UIFactory.IsNew(cancel)) cancel.NormalColor = UITheme.Bright[0];
             UIFactory.Place(cancel.Rect, new Vector2(0.5f, 0.5f), new Vector2(0, -260), new Vector2(320, btn));
         }
@@ -117,11 +117,11 @@ namespace VeCuChiTay.UI
             UIFactory.MarkSection(bg, "ListPanel");
             UIFactory.Place(_listPanel, new Vector2(1f, 0.5f), new Vector2(-30, -40), new Vector2(900, 820));
             UIHitTest.Register(_listPanel);
-            _listTitle = UIFactory.CreateText(_listPanel, "Title", "", 40, UITheme.Accent, TextAnchor.MiddleCenter, FontStyle.Bold);
+            _listTitle = UIFactory.CreateText(_listPanel, "ListTitleText", "", 40, UITheme.Accent, TextAnchor.MiddleCenter, FontStyle.Bold);
             UIFactory.Place(_listTitle.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -16), new Vector2(800, 60));
-            var close = UIFactory.CreateIconButton(_listPanel, "Close", "close", "", Vector2.one * 72, () => _listPanel.gameObject.SetActive(false));
+            var close = UIFactory.CreateIconButton(_listPanel, "CloseButton", "close", "", Vector2.one * 72, () => _listPanel.gameObject.SetActive(false));
             UIFactory.Place(close.Rect, new Vector2(1f, 1f), new Vector2(-12, -12), close.Rect.sizeDelta);
-            _list = ScrollArea.Create(_listPanel, "List");
+            _list = ScrollArea.Create(_listPanel, "ListScroll");
             UIFactory.Stretch(_list.Viewport, new Vector2(20, 20), new Vector2(-20, -96));
             _listPanel.gameObject.SetActive(false);
         }
@@ -219,7 +219,7 @@ namespace VeCuChiTay.UI
             var tg = bg.GetComponent<ThemedGraphic>();
             if (tg != null) tg.color = ThemeColor.None;
             ((RectTransform)bg.transform).sizeDelta = new Vector2(800, 64);
-            var t = UIFactory.CreateText(bg.transform, "T", "Dòng", 28, Color.white, TextAnchor.MiddleLeft);
+            var t = UIFactory.CreateText(bg.transform, "RowText", "Dòng", 28, Color.white, TextAnchor.MiddleLeft);
             UIFactory.Stretch(t.rectTransform, new Vector2(16, 0), Vector2.zero);
             return bg.gameObject;
         }
@@ -231,10 +231,10 @@ namespace VeCuChiTay.UI
             var rts = new List<RectTransform>();
             for (int i = 0; i < lines.Count; i++)
             {
-                var row = UIFactory.FromTemplate(UITemplateLibrary.ListRow, _list.Content, "Row" + i, BuildRowTemplate);
+                var row = UIFactory.FromTemplate(UITemplateLibrary.ListRow, _list.Content, "ListRow_" + i, BuildRowTemplate);
                 var bg = row.GetComponent<Image>();
                 if (bg != null) bg.color = i == highlight ? UITheme.ButtonSelected : new Color(1, 1, 1, 0.06f);
-                var t = row.transform.Find("T")?.GetComponent<Text>();
+                var t = row.transform.Find("RowText")?.GetComponent<Text>();
                 if (t != null) t.text = lines[i];
                 _rows.Add(row);
                 rts.Add((RectTransform)row.transform);

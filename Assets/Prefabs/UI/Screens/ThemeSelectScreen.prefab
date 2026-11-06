@@ -143,7 +143,7 @@ RectTransform:
   - {fileID: 8682212803395495904}
   - {fileID: 4093225691004026529}
   - {fileID: 873270515796177756}
-  - {fileID: 7020664607486888706}
+  - {fileID: 1479976204248755020}
   - {fileID: 6004239290964263812}
   - {fileID: 2431178545605223810}
   m_Father: {fileID: 2771196700891852766}
@@ -305,7 +305,7 @@ MonoBehaviour:
   - {fileID: 3858646013685847434}
   - {fileID: 8448699599946271947}
   - {fileID: 4751221164575949110}
-  - {fileID: 7020664607486888707}
+  - {fileID: 6446953536982047014}
   - {fileID: 2207493083016868334}
   - {fileID: 7803762407345346536}
 --- !u!1 &7568639946905889675
@@ -337,7 +337,7 @@ RectTransform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 5934139171161469084}
-  - {fileID: 2818546764832840801}
+  - {fileID: 5531495244251594420}
   - {fileID: 3084415366693932144}
   - {fileID: 4673010503814201926}
   - {fileID: 2771196700891852766}
@@ -818,11 +818,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7772839979647034068, guid: 37ca30386106d4df79779dfaed0ef936, type: 3}
       propertyPath: m_SizeDelta.x
-      value: 100
+      value: 112.360916
       objectReference: {fileID: 0}
     - target: {fileID: 7772839979647034068, guid: 37ca30386106d4df79779dfaed0ef936, type: 3}
       propertyPath: m_SizeDelta.y
-      value: 100
+      value: 112.360916
       objectReference: {fileID: 0}
     - target: {fileID: 7772839979647034068, guid: 37ca30386106d4df79779dfaed0ef936, type: 3}
       propertyPath: m_LocalPosition.x
@@ -885,7 +885,7 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 37ca30386106d4df79779dfaed0ef936, type: 3}
---- !u!224 &2818546764832840801 stripped
+--- !u!224 &5531495244251594420 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 7772839979647034068, guid: 37ca30386106d4df79779dfaed0ef936, type: 3}
   m_PrefabInstance: {fileID: 2818546764832840800}
@@ -944,11 +944,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7772839979647034068, guid: 37ca30386106d4df79779dfaed0ef936, type: 3}
       propertyPath: m_SizeDelta.x
-      value: 100
+      value: 112.360916
       objectReference: {fileID: 0}
     - target: {fileID: 7772839979647034068, guid: 37ca30386106d4df79779dfaed0ef936, type: 3}
       propertyPath: m_SizeDelta.y
-      value: 100
+      value: 112.360916
       objectReference: {fileID: 0}
     - target: {fileID: 7772839979647034068, guid: 37ca30386106d4df79779dfaed0ef936, type: 3}
       propertyPath: m_LocalPosition.x
@@ -1491,12 +1491,12 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 236b617c3c63f4fdfaad474532cd8732, type: 3}
---- !u!224 &7020664607486888706 stripped
+--- !u!224 &1479976204248755020 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 8495908512070557773, guid: 236b617c3c63f4fdfaad474532cd8732, type: 3}
   m_PrefabInstance: {fileID: 7020664607486888705}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &7020664607486888707 stripped
+--- !u!114 &6446953536982047014 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 4041496154316902951, guid: 236b617c3c63f4fdfaad474532cd8732, type: 3}
   m_PrefabInstance: {fileID: 7020664607486888705}
