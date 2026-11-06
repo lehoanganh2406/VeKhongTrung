@@ -136,6 +136,10 @@ make test-sim                           # 2 client mô phỏng một trận đ�
 ```
 Cổng: 7350 (API/WebSocket), 7351 (console, chỉ localhost), 80/443 (Caddy). Mạng tới PyPI chậm: `make wheels` trước `make up`.
 
+Kết quả `make test-sim` trên máy dev: trận người–người, người–BOT và thoát giữa trận đều tới RESULT đúng giờ
+(đếm ngược 3 s, vẽ 20 s, chấm điểm ~70 ms). Server ghi log mỗi lần đổi pha kèm số tick và cảnh báo nếu một tick > 100 ms
+(`make logs`). Mọi lời gọi ai-service có timeout 2,5 s; ai-service lỗi thì trận kết thúc hòa (`ai_unavailable`), không treo.
+
 ## 1.8. Chế độ Thách đấu
 
 Menu → **Thách đấu** → (đổi tên) → **Tìm trận**: ghép ngẫu nhiên 2 người vẽ cùng một đề trong 20 giây; 10 giây không có ai
@@ -164,6 +168,15 @@ Có **Bảng xếp hạng** và **Lịch sử trận**. Mất mạng / không c�
 - Test trong Editor: Project Settings → XR Plug-in Management → Standalone → **XR Simulation** (đã bật bởi menu trên),
   Window → XR → AR Foundation → XR Environment để chọn môi trường giả lập.
 - Thiết bị không hỗ trợ ARCore/ARKit: thẻ "Triển lãm AR" tự ẩn.
+
+## 1.11. Triển khai mobile và tài liệu báo cáo
+
+- **AirDraw → Configure Mobile Build**: Android IL2CPP ARM64, API 25+, quyền Camera + Internet, cho phép HTTP (server dev),
+  APK (menu **AirDraw → Android: Build AAB** cho Google Play), ARCore/ARKit optional; iOS: mô tả quyền camera tiếng Việt.
+- Tối ưu: 60 FPS, camera MediaPipe 640x480, FPS < 20 khi dùng camera → tự tắt nhận diện tay và gợi ý chạm; 1 mesh/bức vẽ 3D.
+- Log đánh giá CSV: FPS, ms suy luận CNN, ping, kết quả trận (`persistentDataPath/Evaluation/`).
+- Tài liệu: `docs/architecture.md` (sơ đồ toàn hệ thống + pipeline train), `docs/grading-map.md` (tiêu chí → tính năng →
+  file → cách demo), `docs/demo-script.md` (kịch bản 5 phút), `docs/deploy.md` (EC2 + build Android/iOS từng bước).
 
 ## 2. Chế độ Tự do: nhận dạng hình và chữ viết tay
 

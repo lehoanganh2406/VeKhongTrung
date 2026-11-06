@@ -14,6 +14,12 @@ namespace VeCuChiTay.EditorTools
             "Ứng dụng dùng camera trước để nhận diện cử chỉ bàn tay khi bé vẽ trên không trung. " +
             "Hình ảnh chỉ được xử lý trên máy, không lưu và không gửi đi đâu.";
 
+        [MenuItem("AirDraw/Android: Build APK (cắm cáp)")]
+        static void UseApk() { EditorUserBuildSettings.buildAppBundle = false; Debug.Log("[AirDraw] Android sẽ build APK"); }
+
+        [MenuItem("AirDraw/Android: Build AAB (Google Play)")]
+        static void UseAab() { EditorUserBuildSettings.buildAppBundle = true; Debug.Log("[AirDraw] Android sẽ build AAB (App Bundle)"); }
+
         [MenuItem("AirDraw/Configure Mobile Build")]
         public static void Configure()
         {
@@ -36,6 +42,13 @@ namespace VeCuChiTay.EditorTools
                 PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android).StartsWith("com.DefaultCompany"))
                 PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.iuh.vecuchitay");
             // Quyền CAMERA được chèn vào AndroidManifest lúc build bởi AndroidCameraPermissionPostprocessor.
+            // Quyền INTERNET (Thách đấu online qua Nakama) — luôn khai báo.
+            PlayerSettings.Android.forceInternetPermission = true;
+            // Máy chủ dev/EC2 chưa có HTTPS (http:// và ws://) → cho phép HTTP. Khi đã có tên miền + Caddy HTTPS
+            // có thể đổi lại thành HTTPSOnly.
+            PlayerSettings.insecureHttpOption = InsecureHttpOption.AlwaysAllowed;
+            // APK để cắm cáp Build And Run; menu AirDraw/Android: Build AAB để đưa lên Google Play.
+            EditorUserBuildSettings.buildAppBundle = false;
 
             // --- iOS ---
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.iOS, ScriptingImplementation.IL2CPP);
@@ -43,6 +56,10 @@ namespace VeCuChiTay.EditorTools
             if (string.IsNullOrEmpty(PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.iOS)) ||
                 PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.iOS).StartsWith("com.DefaultCompany"))
                 PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, "com.iuh.vecuchitay");
+
+            // AR: bật ARCore/ARKit/XR Simulation trong XR Management, AR "Optional", renderer cho camera AR
+            bool ar = EditorApplication.ExecuteMenuItem("AirDraw/Configure AR");
+            if (!ar) Debug.LogWarning("[AirDraw] Chưa có menu AirDraw/Configure AR (AR Foundation chưa được cài?)");
 
             AssetDatabase.SaveAssets();
             Debug.Log("[AirDraw] Đã cấu hình Player Settings cho mobile: Android min API 25, IL2CPP, ARM64, " +

@@ -240,6 +240,9 @@ namespace VeCuChiTay.Core
             }
             Flow.RegisterMode("duel", duel.Enter, duel.Exit, () => duel.Current != DuelController.State.Inactive);
             duel.MatchFinished += (r, myId, ping) => logger.LogDuel(r, myId, ping, classifier.AverageMs);
+            logger.Cnn = classifier;
+            logger.PingProvider = () => duel.LastPingMs;
+            gameObject.AddComponent<PerformanceGuard>().Init(toast);
             Duel = duel;
             settings.AddTextRow("Máy chủ Thách đấu",
                 () => $"{GameSettings.Current.serverHost}:{GameSettings.Current.serverPort}",

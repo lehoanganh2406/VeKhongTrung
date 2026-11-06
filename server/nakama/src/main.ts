@@ -16,7 +16,14 @@ function rpcFindBotMatch(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: n
         var p = payload ? JSON.parse(payload) : {};
         if (p.difficulty === 'easy' || p.difficulty === 'normal' || p.difficulty === 'hard') difficulty = p.difficulty;
     } catch (e) { /* bỏ qua payload sai */ }
-    var matchId = nk.matchCreate(MODULE_NAME, { users: JSON.stringify([ctx.userId]), bot: 'true', difficulty: difficulty });
+    // Chọn đề + lấy nét bot MỘT lần ở đây (timeout ngắn); lỗi → bot không vẽ nhưng trận vẫn chạy.
+    var prompt = PROMPTS[Math.floor(Math.random() * PROMPTS.length)];
+    var drawing = aiBotStrokes(ctx, logger, nk, prompt.id, difficulty);
+    if (!drawing) logger.warn('Không lấy được nét bot cho %s — bot sẽ không vẽ', prompt.id);
+    var matchId = nk.matchCreate(MODULE_NAME, {
+        users: JSON.stringify([ctx.userId]), bot: 'true', difficulty: difficulty, prompt: prompt.id,
+        botDrawing: drawing ? JSON.stringify(drawing) : '',
+    });
     return JSON.stringify({ match_id: matchId });
 }
 

@@ -30,6 +30,20 @@ interface DuelState {
     resultSent: boolean;
 }
 
+// QUAN TRỌNG: giữa các lần gọi, Nakama (goja) chuyển state thành map của Go. Đọc state.players[id] trả về
+// một BẢN SAO bọc, nên gán thuộc tính lồng nhau (p.presence = ..., p.strokes.push(...)) sẽ bị MẤT.
+// → Đầu mỗi handler sao state về object JS thuần (JSON), sửa thoải mái rồi trả lại nguyên object.
+// Presence sau JSON vẫn đủ userId/sessionId/node/username nên dispatcher dùng được.
+function ownState(state: nkruntime.MatchState): DuelState {
+    return JSON.parse(JSON.stringify(state)) as DuelState;
+}
+
+function findPrompt(id: string | undefined): { id: string; vi: string; emoji: string } | null {
+    if (!id) return null;
+    for (var i = 0; i < PROMPTS.length; i++) if (PROMPTS[i].id === id) return PROMPTS[i];
+    return null;
+}
+
 function newPlayer(userId: string, username: string, displayName: string, avatar: string, isBot: boolean): PlayerState {
     return { userId: userId, username: username, displayName: displayName || username, avatar: avatar,
              isBot: isBot, presence: null, strokes: [], left: false };
@@ -53,7 +67,12 @@ function broadcastState(dispatcher: nkruntime.MatchDispatcher, state: DuelState)
     }));
 }
 
+// Mọi lần đổi pha đều ghi log kèm số tick (để kiểm tra trận không bị kẹt).
+var phaseLogger: nkruntime.Logger | null = null;
+
 function enterPhase(state: DuelState, phase: string, seconds: number): void {
+    if (phaseLogger && state.phase !== phase)
+        phaseLogger.info('Trận đổi pha %s → %s ở tick %d (%d s)', state.phase, phase, state.tick, seconds);
     state.phase = phase;
     state.phaseTicks = Math.round(seconds * TICK_RATE);
 }
@@ -71,7 +90,7 @@ function humans(state: DuelState): PlayerState[] {
 
 function matchInit(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama,
                    params: { [key: string]: string }): { state: nkruntime.MatchState; tickRate: number; label: string } {
-    var prompt = PROMPTS[Math.floor(Math.random() * PROMPTS.length)];
+    var prompt = findPrompt(params['prompt']) || PROMPTS[Math.floor(Math.random() * PROMPTS.length)];
     var expected: string[] = params['users'] ? JSON.parse(params['users']) : [];
     var state: DuelState = {
         phase: Phase.WAITING, phaseTicks: WAIT_TIMEOUT_SEC * TICK_RATE, tick: 0, prompt: prompt,
@@ -85,7 +104,11 @@ function matchInit(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkrunti
         var avatar = BOT_AVATARS[Math.floor(Math.random() * BOT_AVATARS.length)];
         state.players[botId] = newPlayer(botId, name, name, avatar, true);
         state.order.push(botId);
-        var drawing = aiBotStrokes(ctx, logger, nk, prompt.id, params['difficulty'] || 'normal');
+        // Nét bot đã được lấy MỘT lần trong RPC find_bot_match (trước khi tạo trận) → matchInit/matchLoop
+        // không gọi HTTP. Đề do RPC chọn để khớp với nét bot.
+        var drawing: BotDrawing | null = null;
+        try { drawing = params['botDrawing'] ? JSON.parse(params['botDrawing']) as BotDrawing : null; }
+        catch (e) { logger.warn('botDrawing hỏng: %s', '' + e); }
         state.bot = { userId: botId, drawing: drawing, cursor: [] };
         if (!drawing) logger.warn('Không lấy được nét bot cho %s — bot sẽ không vẽ', prompt.id);
     }
@@ -96,7 +119,7 @@ function matchInit(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkrunti
 function matchJoinAttempt(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama,
                           dispatcher: nkruntime.MatchDispatcher, tick: number, state: nkruntime.MatchState,
                           presence: nkruntime.Presence, metadata: { [key: string]: any }) {
-    var s = state as DuelState;
+    var s = ownState(state);
     var existing = s.players[presence.userId];
     // Cho phép người đã có trong trận vào lại (mất kết nối) trừ khi đã thoát hẳn
     if (existing && !existing.isBot) return { state: s, accept: !existing.left };
@@ -110,14 +133,22 @@ function matchJoinAttempt(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: 
 function matchJoin(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama,
                    dispatcher: nkruntime.MatchDispatcher, tick: number, state: nkruntime.MatchState,
                    presences: nkruntime.Presence[]) {
-    var s = state as DuelState;
+    var s = ownState(state);
     for (var i = 0; i < presences.length; i++) {
         var pr = presences[i];
         var p = s.players[pr.userId];
         if (!p) {
-            var account = nk.accountGetId(pr.userId);
-            var display = (account.user && account.user.displayName) || pr.username;
-            var avatar = (account.user && account.user.avatarUrl) || 'cat';
+            // Lỗi đọc tài khoản KHÔNG được làm hỏng matchJoin (nếu không presence sẽ không bao giờ được ghi nhận)
+            var display = pr.username, avatar = 'cat';
+            try {
+                var account = nk.accountGetId(pr.userId);
+                if (account && account.user) {
+                    display = account.user.displayName || pr.username;
+                    avatar = account.user.avatarUrl || 'cat';
+                }
+            } catch (e) {
+                logger.warn('Không đọc được tài khoản %s: %s', pr.userId, '' + e);
+            }
             p = newPlayer(pr.userId, pr.username, display, avatar, false);
             s.players[pr.userId] = p;
             s.order.push(pr.userId);
@@ -125,7 +156,10 @@ function matchJoin(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkrunti
         p.presence = pr;
         // Người vào lại giữa trận: gửi lại toàn bộ nét của đối thủ
         if (s.phase === Phase.DRAWING) resendOpponentStrokes(dispatcher, s, p);
+        logger.info('Người chơi %s vào trận ở tick %d (pha %s)', p.displayName, tick, s.phase);
     }
+    // Đủ người thì chuyển COUNTDOWN NGAY, không chờ tick sau
+    tryStartCountdown(logger, dispatcher, s);
     broadcastState(dispatcher, s);
     return { state: s };
 }
@@ -146,7 +180,7 @@ function resendOpponentStrokes(dispatcher: nkruntime.MatchDispatcher, s: DuelSta
 function matchLeave(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama,
                     dispatcher: nkruntime.MatchDispatcher, tick: number, state: nkruntime.MatchState,
                     presences: nkruntime.Presence[]) {
-    var s = state as DuelState;
+    var s = ownState(state);
     for (var i = 0; i < presences.length; i++) {
         var p = s.players[presences[i].userId];
         if (!p) continue;
@@ -168,21 +202,40 @@ function matchLeave(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkrunt
 function matchLoop(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama,
                    dispatcher: nkruntime.MatchDispatcher, tick: number, state: nkruntime.MatchState,
                    messages: nkruntime.MatchMessage[]) {
-    var s = state as DuelState;
+    var t0 = Date.now();
+    var s = ownState(state);
+    phaseLogger = logger;
     s.tick = tick;
     s.phaseTicks--;
+    var out = matchStep(ctx, logger, nk, dispatcher, tick, s, messages);
+    var dt = Date.now() - t0;
+    if (dt > 1000 / TICK_RATE) logger.warn('Tick %d chậm: %d ms (pha %s)', tick, dt, s.phase);
+    return out;
+}
+
+// Đủ 2 người (hoặc 1 người + bot) có presence → vào COUNTDOWN, không chờ thêm tín hiệu nào khác.
+function tryStartCountdown(logger: nkruntime.Logger, dispatcher: nkruntime.MatchDispatcher, s: DuelState): boolean {
+    if (s.phase !== Phase.WAITING) return false;
+    var needed = s.bot ? 1 : 2;
+    var present = 0, hs = humans(s);
+    for (var h = 0; h < hs.length; h++) if (hs[h].presence) present++;
+    if (present < needed) return false;
+    phaseLogger = logger;
+    enterPhase(s, Phase.COUNTDOWN, COUNTDOWN_SEC);
+    broadcastState(dispatcher, s);
+    return true;
+}
+
+function matchStep(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama,
+                   dispatcher: nkruntime.MatchDispatcher, tick: number, s: DuelState,
+                   messages: nkruntime.MatchMessage[]): { state: nkruntime.MatchState } | null {
 
     for (var i = 0; i < messages.length; i++) handleMessage(dispatcher, s, messages[i], logger);
 
     switch (s.phase) {
         case Phase.WAITING: {
-            var needed = s.bot ? 1 : 2;
-            var present = 0, hs = humans(s);
-            for (var h = 0; h < hs.length; h++) if (hs[h].presence) present++;
-            if (present >= needed) {
-                enterPhase(s, Phase.COUNTDOWN, COUNTDOWN_SEC);
-                broadcastState(dispatcher, s);
-            } else if (s.phaseTicks <= 0) {
+            if (tryStartCountdown(logger, dispatcher, s)) break;
+            if (s.phaseTicks <= 0) {
                 logger.info('Hết thời gian chờ người chơi — đóng trận');
                 return null;
             }
@@ -205,7 +258,7 @@ function matchLoop(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkrunti
             }
             break;
         case Phase.RESULT:
-            if (s.phaseTicks <= 0) return null;
+            if (s.phaseTicks <= 0) { logger.info('Đóng trận ở tick %d', tick); return null; }
             break;
     }
     // Không còn người thật nào → đóng trận

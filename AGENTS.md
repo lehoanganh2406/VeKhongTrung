@@ -180,7 +180,7 @@ CNN tự train chấm thắng thua (phía server).
 - [x] Phase 4: Thách đấu trong Unity (Nakama SDK, bot offline)
 - [x] Phase 5: 3D (sảnh, DrawingExtruder, Bộ sưu tập)
 - [x] Phase 6: AR (AR Foundation, Triển lãm AR)
-- [ ] Phase 7: Mobile deployment + /docs
+- [x] Phase 7: Mobile deployment + /docs
 
 ## Phase 1 — /ml
 - `ml/categories.json`: 40 đề {id, en, vi, emoji}. `python -m quickdraw_ml download|train|evaluate|export|golden|all`.
@@ -224,6 +224,12 @@ CNN tự train chấm thắng thua (phía server).
   `server/sim/simulate_match.mjs` (2 client nakama-js: người vs người, vs bot, thoát giữa trận) — cần stack chạy.
 - `Makefile` (up/down/logs/test/test-ai/test-sim/typecheck/wheels), `.env.example`, `deploy/ec2_setup.sh`, `deploy/deploy.sh`.
 - Mạng chậm: `make wheels` tải sẵn wheel Linux → Dockerfile ai-service dùng `--find-links wheels`.
+- **Bẫy goja (đã sửa)**: giữa các lần gọi handler, Nakama đổi match state thành map Go; đọc `state.players[id]` trả bản sao
+  bọc → gán lồng nhau (`p.presence = pr`, `strokes.push`) bị MẤT (trận kẹt WAITING). `match.ts` dùng `ownState(state)`
+  (JSON roundtrip thành object JS thuần) ở đầu mỗi handler. Đủ 2 người (hoặc 1 + bot) → COUNTDOWN ngay trong matchJoin.
+- Không gọi HTTP trong tick: nét bot lấy MỘT lần trong RPC `find_bot_match` (truyền vào matchCreate qua param `botDrawing`,
+  `prompt`); `/score` gọi một lần khi vào SCORING. Mọi `nk.httpRequest` timeout `AI_TIMEOUT_MS` = 2500; lỗi → `ai_unavailable`
+  (hòa, không đổi hạng) / bot không vẽ, trận không treo. Log mỗi lần đổi pha kèm tick; cảnh báo tick > 100 ms.
 
 ## Phase 4 — Thách đấu (Unity)
 - Nakama Unity SDK **v3.22.1** qua UPM git URL (`Packages/manifest.json`). Code SDK nằm ở `Assets/Scripts/OnlineNakama/`
@@ -264,3 +270,22 @@ CNN tự train chấm thắng thua (phía server).
   ARCore (Android), ARKit (iOS), XR Simulation (Standalone/Editor); ARCore/ARKit requirement = Optional.
   Lúc chạy `ArExhibit` tự chọn renderer có feature đó (`UniversalAdditionalCameraData.SetRenderer`).
 - Kiểm chứng: code AR biên dịch với source AR Foundation 6.7.1 (scratchpad) và trong Unity batchmode thật.
+
+## Phase 7 — Mobile deployment + tài liệu
+- `AirDraw/Configure Mobile Build`: Android IL2CPP, ARM64, min API 25 (ARCore cần ≥ 24; Unity 6.3 tối thiểu 25),
+  quyền Camera (postprocessor manifest) + Internet (`forceInternetPermission`), cho phép HTTP (server dev chưa HTTPS),
+  APK mặc định (menu Android: Build AAB cho Google Play); iOS mô tả quyền camera tiếng Việt; tự gọi `AirDraw/Configure AR`
+  (ARKit/ARCore Optional).
+- `Core/PerformanceGuard`: FPS TB < `GameConfig.MinFpsForHandTracking` (20) hai lần đo 5s khi đang dùng camera → tắt nhận diện
+  tay (`HandInput.ForcePointer`), gợi ý chạm. Camera MediaPipe 640x480. targetFrameRate 60.
+- CSV (`persistentDataPath/Evaluation/session_*`): perf.csv (+ cnn_avg_ms, cnn_last_ms, ping_ms), duels.csv, ai_rounds.csv.
+- `/docs`: architecture.md, grading-map.md, demo-script.md, deploy.md.
+
+## Kiểm chứng đã làm (máy dev)
+- Biên dịch ngoài Editor (Roslyn của Unity) 3 cấu hình + Online (với Nakama.dll thật) + AR (với source AR Foundation 6.7.1)
+  + từng mốc commit; **Unity 6.3 batchmode trên bản sao project**: tải 61 package, biên dịch mọi assembly không lỗi.
+- Test: C# (runner ngoài Unity, bỏ qua `Category("UnityOnly")`), Python ml (pytest), ai-service (pytest), Nakama (node --test).
+- **Docker end-to-end**: `make up` (postgres/nakama/ai-service/caddy healthy) + `node server/sim/simulate_match.mjs` qua cả 3 trận:
+  người–người (matchmaker → COUNTDOWN tick 0 → DRAWING tick 29 → RESULT tick 229, chấm ~70 ms, hạng +25/0, lịch sử),
+  người–bot (find_bot_match, bot phát nét), thoát giữa trận (`opponent_left`). Không có tick chậm.
+- Unity Editor đã mở project thật: sinh `.meta`, `StreamingAssets/AI/model.sentis`, `Assets/XR/*` (Configure AR) — đã commit.
