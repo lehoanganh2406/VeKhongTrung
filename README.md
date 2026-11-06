@@ -49,9 +49,9 @@ Kiểm thử logic cử chỉ: `python -m unittest test_gesture_logic.py`.
 
 ### 1.2. Desktop — Unity 6.3 (6000.3.22f1)
 
-1. Mở project bằng Unity Hub, mở scene (ví dụ `Assets/Scenes/SampleScene.unity`).
-2. Tạo **GameObject rỗng**, **Add Component → `GameBootstrap`** (component *duy nhất* cần gắn).
-3. Bấm **Play**. Camera, vùng chơi, input, giao diện đều được dựng bằng code.
+1. Mở project bằng Unity Hub, mở scene **`Assets/Scenes/Boot.unity`** (hoặc `Main.unity` để vừa chỉnh vừa chạy).
+2. Bấm **Play**. Boot khởi tạo dịch vụ (input, AI, âm thanh) rồi mở scene Main chứa toàn bộ giao diện.
+   Chưa có scene? Chạy menu **AirDraw → Generate Scenes & Prefabs** (xem mục 1.12).
 
 Chạy Python trước hay Unity trước đều được. Nhãn debug góc trên phải (F2) cho biết nguồn input, cử chỉ, FPS, độ trễ.
 Project dùng **Active Input Handling = Both**; nếu Unity hỏi khởi động lại Editor thì chọn Yes.
@@ -177,6 +177,66 @@ Có **Bảng xếp hạng** và **Lịch sử trận**. Mất mạng / không c�
 - Log đánh giá CSV: FPS, ms suy luận CNN, ping, kết quả trận (`persistentDataPath/Evaluation/`).
 - Tài liệu: `docs/architecture.md` (sơ đồ toàn hệ thống + pipeline train), `docs/grading-map.md` (tiêu chí → tính năng →
   file → cách demo), `docs/demo-script.md` (kịch bản 5 phút), `docs/deploy.md` (EC2 + build Android/iOS từng bước).
+
+## 1.12. Chỉnh giao diện trực tiếp trong Editor (scene & prefab)
+
+Toàn bộ giao diện có sẵn trong scene/prefab → **xem và chỉnh trong Editor không cần bấm Play**.
+
+**Sinh lần đầu / bổ sung:** menu **AirDraw → Generate Scenes & Prefabs**. Chạy lại bao nhiêu lần cũng được: file,
+prefab, scene, ảnh đã có **được giữ nguyên** (không mất chỉnh sửa tay), chỉ tạo cái còn thiếu (scene Main có sẵn được
+thêm màn hình còn thiếu). Muốn tạo lại từ đầu: **AirDraw → Regenerate Scenes & Prefabs (overwrite)…** (có hộp thoại
+xác nhận, ghi đè mọi thứ). Batchmode: `-executeMethod VeCuChiTay.EditorTools.SceneGenerator.GenerateBatch`.
+
+| Đường dẫn | Nội dung |
+|---|---|
+| `Assets/Scenes/Boot.unity` | Scene đầu tiên trong Build Profiles: chỉ có `GameBootstrap` (dịch vụ) + camera |
+| `Assets/Scenes/Main.unity` | Camera, EventSystem, `Game` (GameScene + manager), `UICanvas` và `CursorCanvas` (Screen Space – Overlay, CanvasScaler 1920×1080 match 0.5, SafeArea) |
+| `Assets/Prefabs/UI/Screens/` | Mỗi màn hình một prefab: MainMenu, Toolbar (Tự do), ThemeSelect, LevelSelect, Play (HUD), Settings, TimedDraw (AI đoán / Thách đấu), DuelLobby, StickerBook, Collection, Teach, RecognitionTest, Toast, ConfirmDialog, Debug, Fader, Cursor… |
+| `Assets/Prefabs/UI/Sections/` | Phần lồng trong màn hình: PalettePopup (popup màu), PlayResult / DuelResult (bảng kết quả), Timer / PlayTimer (đồng hồ), OpponentFrame (khung đối thủ), AiGuessBar, SearchingOverlay, ListPanel |
+| `Assets/Prefabs/UI/Templates/` | Prefab khuôn cho nội dung sinh lúc chạy: Button, IconButton, ThemeCard (thẻ chủ đề), LevelCard (thẻ màn), StickerCell, ListRow |
+| `Assets/Settings/UITheme.asset` | Màu, font, cỡ chữ, sprite — đổi trong Inspector là thấy ngay |
+| `Assets/Settings/UITemplates.asset` | Danh sách prefab khuôn |
+| `Assets/Art/UI/` | Sprites (nền nút bo góc 9-slice, tròn, vòng, sao…), Icons (32 biểu tượng), Generated (biểu tượng chủ đề, sticker, hình) — PNG thật |
+
+**Vì sao 1 scene Main với các panel con thay vì 7 scene riêng?** Các chế độ dùng chung trạng thái và đối tượng
+đang chạy: bảng vẽ (DrawingManager) dùng cho Tự do, Bé tập vẽ, AI đoán hình, Thách đấu; Thách đấu chuyển 2D ↔ sảnh 3D
+giữa trận bằng hiệu ứng mờ (0,25 s) và phải giữ kết nối Nakama; AR mượn camera và bức vẽ từ Bộ sưu tập; con trỏ bàn
+tay + dwell phải liên tục. Tách scene sẽ phải nạp lại scene giữa các bước này (giật, mất trạng thái, kết nối lại mạng).
+Vì vậy: **Boot** (dịch vụ sống xuyên scene) → **Main** (mọi màn hình là prefab instance trong Canvas, bật/tắt bằng
+GameFlow như cũ). Mỗi màn hình là prefab riêng nên vẫn mở chỉnh độc lập được. Triển lãm AR (XR Origin, AR Session,
+AR Camera) vẫn dựng lúc chạy vì package AR Foundation là tùy chọn (assembly riêng, chỉ biên dịch khi đã cài).
+
+**Mở từng màn hình để chỉnh**
+- Cách 1 — trong scene: mở `Main.unity` → menu **AirDraw → UI Preview → (tên màn hình)**: chỉ hiện màn đó (ẩn các màn
+  khác) rồi chỉnh trong Scene/Game view. Khi Play, code tự bật/tắt màn hình theo trạng thái game nên lựa chọn này
+  không ảnh hưởng gameplay.
+- Cách 2 — Prefab Mode: nhấp đúp `Assets/Prefabs/UI/Screens/<Màn hình>.prefab` (hoặc Sections/Templates).
+  Sửa prefab khuôn (ví dụ `LevelCard`) → mọi thẻ màn sinh lúc chạy đổi theo.
+- Đổi tỉ lệ khung hình ở tab **Game** hoặc chọn máy ở **Device Simulator**: SafeArea, lưới menu chính, thanh công cụ,
+  lưới thẻ chủ đề tự xếp lại ngay (`[ExecuteAlways]`). Muốn tự xếp tay: bỏ chọn **Auto Layout** trên `MainMenuUI` /
+  `ToolbarUI`, hoặc **Apply Safe Area** trên `SafeAreaPanel`.
+
+**Chỉnh sửa được giữ khi chạy.** `GameScene` (trên object `Game`) tham chiếu mọi màn hình / manager qua
+`[SerializeField]`. Lúc chạy nó gọi lại hàm `Build` của từng màn hình trong `UIFactory.BindScope()`: code tìm object có
+sẵn theo tên và **dùng lại** — vị trí, kích thước, màu, chữ, sprite bạn chỉnh được giữ nguyên, code chỉ nối sự kiện
+(bấm nút) và điền dữ liệu (tên màn, số sao, nét vẽ…). Object bị xóa/đổi tên → code tự tạo lại bản mặc định.
+Lưu ý: đừng đổi **tên** object mà code dùng (Label, Icon, Title…); thêm object trang trí mới thoải mái.
+Danh sách màn, thẻ sticker, dòng bảng xếp hạng, nét vẽ, sao vẫn sinh lúc chạy từ prefab khuôn.
+
+**Thay màu / font / cỡ chữ:** chọn `Assets/Settings/UITheme.asset` → Inspector:
+- *Màu giao diện*: panel, nút (thường/trỏ/chọn/khóa), chữ, chữ mờ, nhấn mạnh (vàng), vòng dwell, 7 màu tươi (thẻ menu…).
+  Chữ/ảnh có component `ThemedGraphic` (vai trò màu) và mọi `DwellButton` đổi theo ngay. Muốn một chữ giữ màu riêng:
+  đặt `Color = None` trên `ThemedGraphic` của nó; một nút màu riêng: đặt màu trong `DwellButton` (`_customNormal`).
+- *Chữ*: kéo font `.ttf` của bạn vào **Font** (font cần có glyph tiếng Việt); **Font Scale** nhân mọi cỡ chữ;
+  4 cỡ chuẩn Small/Normal/Large/Huge.
+
+**Thay icon / nền nút:** ghi đè file PNG cùng tên trong `Assets/Art/UI/Icons` (giữ file `.meta` → mọi nơi tự đổi),
+hoặc kéo sprite khác vào ô tương ứng trong `UITheme.asset` (danh sách *Icons* theo tên: `home`, `trash`, `camera`,
+`theme_animals`, `sticker_cat`…). Nền nút/panel: `Assets/Art/UI/Sprites/RoundedRect.png` (9-slice, Border 26 trong
+Sprite Editor). Biểu tượng nào không có trong theme thì game vẽ bằng code như cũ.
+
+**Kiểm thử khói bản build:** chạy bản build với `-airdrawSmoke` → tự mở lần lượt mọi màn hình/chế độ, ghi `[SMOKE] …`
+vào log, mã thoát 0 nếu không có lỗi (`-airdrawShots <thư mục>` để chụp ảnh từng màn khi chạy có cửa sổ).
 
 ## 2. Chế độ Tự do: nhận dạng hình và chữ viết tay
 

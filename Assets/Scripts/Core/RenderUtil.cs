@@ -50,15 +50,32 @@ namespace VeCuChiTay.Core
             return m;
         }
 
-        public static Sprite Circle => _circle != null ? _circle : (_circle = MakeSprite(CircleTexture(128, 0f), "Circle"));
-        public static Sprite Ring => _ring != null ? _ring : (_ring = MakeSprite(CircleTexture(128, 0.78f), "Ring"));
-        public static Sprite Triangle => _triangle != null ? _triangle : (_triangle = MakeSprite(TriangleTexture(64), "Triangle"));
-        public static Sprite Star => _star != null ? _star : (_star = MakeSprite(StarTexture(128), "Star"));
+        // Sprite: ưu tiên file PNG trong theme (Assets/Art/UI, thay được), không có thì vẽ bằng code.
+        static Sprite Themed(string name)
+        {
+            var th = VeCuChiTay.UI.UIThemeAsset.ActiveOrNull;
+            return th != null ? th.FindSprite(name) : null;
+        }
+
+        static Sprite Or(Sprite a, Sprite b) => a != null ? a : b;
+
+        public static Sprite Circle => Or(Themed("Circle"), ProceduralCircle);
+        public static Sprite ProceduralCircle => _circle != null ? _circle : (_circle = MakeSprite(CircleTexture(128, 0f), "Circle"));
+        public static Sprite Ring => Or(Themed("Ring"), ProceduralRing);
+        public static Sprite ProceduralRing => _ring != null ? _ring : (_ring = MakeSprite(CircleTexture(128, 0.78f), "Ring"));
+        public static Sprite Triangle => Or(Themed("Triangle"), ProceduralTriangle);
+        public static Sprite ProceduralTriangle => _triangle != null ? _triangle : (_triangle = MakeSprite(TriangleTexture(64), "Triangle"));
+        public static Sprite Star => Or(Themed("Star"), ProceduralStar);
+        public static Sprite ProceduralStar => _star != null ? _star : (_star = MakeSprite(StarTexture(128), "Star"));
         /// <summary>
         /// Hình chữ nhật bo góc dạng 9-slice (Image.Type.Sliced): 4 góc giữ nguyên bán kính,
         /// phần giữa co giãn → nút bo tròn ở mọi kích thước.
         /// </summary>
-        public static Sprite RoundedRect
+        public const int RoundedRectRadius = 26;
+
+        public static Sprite RoundedRect => Or(Themed("RoundedRect"), ProceduralRoundedRect);
+
+        public static Sprite ProceduralRoundedRect
         {
             get
             {
@@ -85,7 +102,8 @@ namespace VeCuChiTay.Core
             }
         }
 
-        public static Sprite White => _white != null ? _white : (_white = MakeSprite(SolidTexture(4), "White"));
+        public static Sprite White => Or(Themed("White"), ProceduralWhite);
+        public static Sprite ProceduralWhite => _white != null ? _white : (_white = MakeSprite(SolidTexture(4), "White"));
 
         static Sprite MakeSprite(Texture2D tex, string name)
         {

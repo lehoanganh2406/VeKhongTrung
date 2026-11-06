@@ -3,7 +3,8 @@
     "rootNamespace": "VeCuChiTay.EditorTools",
     "references": [
         "VeCuChiTay",
-        "Unity.InferenceEngine"
+        "Unity.InferenceEngine",
+        "UnityEngine.UI"
     ],
     "includePlatforms": [
         "Editor"

@@ -1,34 +1,160 @@
+using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using VeCuChiTay.Core;
+using Object = UnityEngine.Object;
 
 namespace VeCuChiTay.UI
 {
     /// <summary>
-    /// Hàm tiện ích dựng giao diện uGUI bằng code (Text legacy, Image).
-    /// Tọa độ tính theo độ phân giải tham chiếu 1920x1080 (CanvasScaler tự co giãn).
+    /// Hàm tiện ích dựng giao diện uGUI (Text legacy, Image). Tọa độ theo độ phân giải tham chiếu 1920x1080.
+    ///
+    /// HAI CHẾ ĐỘ:
+    /// 1) Dựng mới (mặc định): tạo GameObject như trước. Trình sinh scene (Editor) gọi đúng các hàm Build của
+    ///    màn hình ở chế độ này để tạo prefab → bố cục trong prefab = bố cục code.
+    /// 2) Gắn vào cái có sẵn (trong BindScope): khi chạy, các màn hình đã nằm sẵn trong scene. Mỗi lần code
+    ///    "tạo" một con tên N dưới cha P, UIFactory tìm con thứ k tên N có sẵn dưới P (k = số lần đã hỏi tên đó)
+    ///    và DÙNG LẠI nó: không ghi đè vị trí, màu, chữ, sprite mà bạn đã chỉnh trong Editor, chỉ nối lại sự kiện
+    ///    (onClick) và tham chiếu. Không tìm thấy (bạn đã xóa, hoặc màn hình mới thêm) → tạo mới như chế độ 1.
+    ///    Code gọi Place/Stretch/Anchors cho object được dùng lại → bỏ qua (giữ bố cục của bạn).
+    ///
+    /// Phần tử mới (nút, thẻ...) được Instantiate từ prefab khuôn (UITemplateLibrary) nếu có.
     /// </summary>
     public static class UIFactory
     {
-        static Font _font;
+        static Font _builtinFont;
 
-        /// <summary>Font built-in: LegacyRuntime.ttf (Unity 2022.2+), dự phòng Arial.ttf (bản cũ).</summary>
+        /// <summary>Thư viện prefab khuôn (UIThemeBinder đặt). Null → dựng bằng code.</summary>
+        public static UITemplateLibrary Templates;
+        /// <summary>Tắt khi trình sinh scene dựng chính các prefab khuôn.</summary>
+        public static bool UseTemplates = true;
+
+        /// <summary>Font của theme; không có thì font built-in LegacyRuntime.ttf, dự phòng Arial.ttf.</summary>
         public static Font DefaultFont
         {
             get
             {
-                if (_font != null) return _font;
-                try { _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"); }
-                catch (System.Exception) { _font = null; }
-                if (_font == null)
+                var th = UIThemeAsset.ActiveOrNull;
+                if (th != null && th.font != null) return th.font;
+                if (_builtinFont != null) return _builtinFont;
+                try { _builtinFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"); }
+                catch (Exception) { _builtinFont = null; }
+                if (_builtinFont == null)
                 {
-                    try { _font = Resources.GetBuiltinResource<Font>("Arial.ttf"); }
-                    catch (System.Exception) { _font = null; }
+                    try { _builtinFont = Resources.GetBuiltinResource<Font>("Arial.ttf"); }
+                    catch (Exception) { _builtinFont = null; }
                 }
-                if (_font == null) Debug.LogError("[UIFactory] Không tải được font built-in.");
-                return _font;
+                if (_builtinFont == null) Debug.LogError("[UIFactory] Không tải được font built-in.");
+                return _builtinFont;
             }
         }
+
+        // ------------------------------------------------------------------ chế độ gắn vào cái có sẵn
+
+        static int _bindDepth;
+        static readonly Dictionary<(int, string), int> Counters = new Dictionary<(int, string), int>();
+        static readonly HashSet<int> Reused = new HashSet<int>();
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            _bindDepth = 0;
+            Counters.Clear();
+            Reused.Clear();
+        }
+
+        /// <summary>Bắt đầu vùng "gắn vào cái có sẵn": using (UIFactory.BindScope()) { screen.Build(...); }</summary>
+        public static IDisposable BindScope()
+        {
+            if (_bindDepth++ == 0) { Counters.Clear(); Reused.Clear(); }
+            return new Scope();
+        }
+
+        sealed class Scope : IDisposable
+        {
+            bool _done;
+            public void Dispose()
+            {
+                if (_done) return;
+                _done = true;
+                if (--_bindDepth <= 0) { _bindDepth = 0; Counters.Clear(); Reused.Clear(); }
+            }
+        }
+
+        public static bool Binding => _bindDepth > 0;
+
+        /// <summary>Object này được tạo mới (không phải dùng lại từ scene/prefab) → code được phép đặt bố cục/kiểu.</summary>
+        public static bool IsNew(Component c) => c == null || !Reused.Contains(c.gameObject.GetInstanceID());
+        public static bool IsNew(GameObject g) => g == null || !Reused.Contains(g.GetInstanceID());
+
+        /// <summary>Tìm con thứ k tên `name` có sẵn dưới `parent` (chỉ trong BindScope).</summary>
+        public static bool TryReuse(Transform parent, string name, out Transform found)
+        {
+            found = null;
+            if (_bindDepth <= 0 || parent == null) return false;
+            var key = (parent.GetInstanceID(), name);
+            Counters.TryGetValue(key, out int k);
+            Counters[key] = k + 1;
+            int seen = 0;
+            for (int i = 0; i < parent.childCount; i++)
+            {
+                var c = parent.GetChild(i);
+                if (c.name != name) continue;
+                if (seen == k)
+                {
+                    found = c;
+                    MarkReused(c);
+                    return true;
+                }
+                seen++;
+            }
+            return false;
+        }
+
+        static void MarkReused(Transform t) => Reused.Add(t.gameObject.GetInstanceID());
+
+        public static T GetOrAdd<T>(GameObject go) where T : Component
+        {
+            var c = go.GetComponent<T>();
+            return c != null ? c : go.AddComponent<T>();
+        }
+
+        /// <summary>
+        /// Tạo phần tử từ prefab khuôn (hoặc dùng lại cái có sẵn, hoặc dựng bằng `build` nếu không có khuôn).
+        /// </summary>
+        public static GameObject FromTemplate(string templateId, Transform parent, string name, Func<Transform, GameObject> build)
+        {
+            if (TryReuse(parent, name, out var t)) return t.gameObject;
+            var tpl = UseTemplates && Templates != null ? Templates.Get(templateId) : null;
+            GameObject go = tpl != null ? InstantiateTemplate(tpl, parent) : build(parent);
+            go.name = name;
+            return go;
+        }
+
+        /// <summary>Instantiate prefab: trong Editor (khi sinh scene) giữ liên kết prefab lồng nhau.</summary>
+        public static GameObject InstantiateTemplate(GameObject prefab, Transform parent)
+        {
+#if UNITY_EDITOR
+            if (!Application.isPlaying)
+            {
+                var inst = (GameObject)UnityEditor.PrefabUtility.InstantiatePrefab(prefab, parent);
+                if (inst != null) return inst;
+            }
+#endif
+            var go = Object.Instantiate(prefab, parent, false);
+            ThemedGraphic.ApplyAll(go);   // prefab khuôn có thể còn màu theme cũ → áp theme hiện tại trước khi điền dữ liệu
+            return go;
+        }
+
+        /// <summary>Đánh dấu phần giao diện sẽ được lưu thành prefab riêng (xem UIPrefabSection).</summary>
+        public static void MarkSection(Component c, string id)
+        {
+            if (c == null || !IsNew(c)) return;
+            GetOrAdd<UIPrefabSection>(c.gameObject).id = id;
+        }
+
+        // ------------------------------------------------------------------ dựng
 
         public static Canvas CreateCanvas(string name, int sortingOrder)
         {
@@ -45,13 +171,31 @@ namespace VeCuChiTay.UI
 
         public static RectTransform CreateRect(Transform parent, string name)
         {
+            if (TryReuse(parent, name, out var found))
+            {
+                var rt = found as RectTransform;
+                if (rt != null) return rt;
+                // object cũ không có RectTransform → thêm (Unity tự đổi Transform thành RectTransform)
+                return found.gameObject.AddComponent<RectTransform>();
+            }
             var go = new GameObject(name, typeof(RectTransform));
             go.transform.SetParent(parent, false);
             return (RectTransform)go.transform;
         }
 
-        /// <summary>Đặt anchor + pivot cùng một điểm và vị trí/kích thước.</summary>
+        /// <summary>Đặt anchor + pivot cùng một điểm và vị trí/kích thước (bỏ qua nếu object được dùng lại).</summary>
         public static RectTransform Place(RectTransform rt, Vector2 anchor, Vector2 pos, Vector2 size)
+        {
+            if (!IsNew(rt)) return rt;
+            rt.anchorMin = rt.anchorMax = anchor;
+            rt.pivot = anchor;
+            rt.anchoredPosition = pos;
+            rt.sizeDelta = size;
+            return rt;
+        }
+
+        /// <summary>Như Place nhưng LUÔN áp dụng (bố cục tự động lúc chạy: thanh công cụ, thông báo...).</summary>
+        public static RectTransform PlaceNow(RectTransform rt, Vector2 anchor, Vector2 pos, Vector2 size)
         {
             rt.anchorMin = rt.anchorMax = anchor;
             rt.pivot = anchor;
@@ -60,38 +204,87 @@ namespace VeCuChiTay.UI
             return rt;
         }
 
-        /// <summary>Co giãn kín cha.</summary>
+        /// <summary>Co giãn kín cha (bỏ qua nếu object được dùng lại).</summary>
         public static RectTransform Stretch(RectTransform rt)
         {
+            if (!IsNew(rt)) return rt;
             rt.anchorMin = Vector2.zero;
             rt.anchorMax = Vector2.one;
             rt.offsetMin = rt.offsetMax = Vector2.zero;
             return rt;
         }
 
+        /// <summary>Co giãn kín cha với lề (bỏ qua nếu object được dùng lại).</summary>
+        public static RectTransform Stretch(RectTransform rt, Vector2 offsetMin, Vector2 offsetMax)
+        {
+            if (!IsNew(rt)) return rt;
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = offsetMin;
+            rt.offsetMax = offsetMax;
+            return rt;
+        }
+
+        /// <summary>Đặt anchor min/max + lề (bỏ qua nếu object được dùng lại).</summary>
+        public static RectTransform Anchors(RectTransform rt, Vector2 anchorMin, Vector2 anchorMax, Vector2 offsetMin, Vector2 offsetMax)
+        {
+            if (!IsNew(rt)) return rt;
+            rt.anchorMin = anchorMin;
+            rt.anchorMax = anchorMax;
+            rt.offsetMin = offsetMin;
+            rt.offsetMax = offsetMax;
+            return rt;
+        }
+
+        /// <summary>Đặt đầy đủ anchor, pivot, vị trí, kích thước (bỏ qua nếu object được dùng lại).</summary>
+        public static RectTransform Layout(RectTransform rt, Vector2 anchorMin, Vector2 anchorMax, Vector2 pivot, Vector2 pos, Vector2 size)
+        {
+            if (!IsNew(rt)) return rt;
+            rt.anchorMin = anchorMin;
+            rt.anchorMax = anchorMax;
+            rt.pivot = pivot;
+            rt.anchoredPosition = pos;
+            rt.sizeDelta = size;
+            return rt;
+        }
+
         public static Image CreateImage(Transform parent, string name, Color color, Sprite sprite = null)
+            => CreateImage(parent, name, color, sprite, true);
+
+        static Image CreateImage(Transform parent, string name, Color color, Sprite sprite, bool themed)
         {
             var rt = CreateRect(parent, name);
+            if (!IsNew(rt))
+            {
+                var existing = GetOrAdd<Image>(rt.gameObject);
+                // Sprite sinh lúc chạy không lưu được vào prefab → gán lại nếu đang trống
+                if (existing.sprite == null && sprite != null) existing.sprite = sprite;
+                return existing;
+            }
             var img = rt.gameObject.AddComponent<Image>();
             img.sprite = sprite != null ? sprite : RenderUtil.White;
             img.color = color;
             img.raycastTarget = false;
+            if (themed) Theme(img, color);
             return img;
         }
 
-        public static Image CreatePanel(Transform parent, string name, Color color)
-        {
-            return CreateImage(parent, name, color);
-        }
+        public static Image CreatePanel(Transform parent, string name, Color color) => CreateImage(parent, name, color);
 
         public static Text CreateText(Transform parent, string name, string text, int size, Color color,
             TextAnchor align = TextAnchor.MiddleCenter, FontStyle style = FontStyle.Normal)
         {
             var rt = CreateRect(parent, name);
+            if (!IsNew(rt))
+            {
+                var existing = GetOrAdd<Text>(rt.gameObject);
+                if (existing.font == null) existing.font = DefaultFont;
+                return existing;
+            }
             var t = rt.gameObject.AddComponent<Text>();
             t.font = DefaultFont;
             t.text = text;
-            t.fontSize = size;
+            t.fontSize = UITheme.ScaleFontSize(size);
             t.color = color;
             t.alignment = align;
             t.fontStyle = style;
@@ -99,50 +292,159 @@ namespace VeCuChiTay.UI
             t.horizontalOverflow = HorizontalWrapMode.Wrap;
             t.verticalOverflow = VerticalWrapMode.Overflow;
             t.supportRichText = true;
+            var tg = Theme(t, color);
+            tg.themeFont = true;
+            tg.fontSize = UITheme.RoleOf(size);
+            tg.baseSize = size;
             return t;
+        }
+
+        /// <summary>Gắn ThemedGraphic nếu màu trùng một màu của theme.</summary>
+        static ThemedGraphic Theme(Graphic g, Color color)
+        {
+            var tg = GetOrAdd<ThemedGraphic>(g.gameObject);
+            tg.color = UITheme.RoleOf(color);
+            return tg;
         }
 
         /// <summary>Thêm viền đổ bóng cho chữ dễ đọc trên nền tối/sáng.</summary>
         public static void AddShadow(Graphic g)
         {
+            if (!IsNew(g) || g.GetComponent<Outline>() != null) return;
             var o = g.gameObject.AddComponent<Outline>();
             o.effectColor = new Color(0, 0, 0, 0.8f);
             o.effectDistance = new Vector2(2, -2);
         }
 
         /// <summary>
-        /// Tạo nút DwellButton bo tròn: nền + chữ. Kích hoạt bằng giữ con trỏ (dwell), bấm chuột hoặc chạm.
+        /// Nút DwellButton bo tròn: nền + chữ. Kích hoạt bằng giữ con trỏ (dwell), bấm chuột hoặc chạm.
+        /// Dùng prefab khuôn "Button" nếu có; nút có sẵn trong scene thì chỉ nối lại onClick.
         /// </summary>
         public static DwellButton CreateButton(Transform parent, string name, string label, Vector2 size,
-            System.Action onClick, int fontSize = 0)
+            Action onClick, int fontSize = 0)
         {
-            var bg = CreateImage(parent, name, UITheme.ButtonNormal, RenderUtil.RoundedRect);
+            var go = FromTemplate(UITemplateLibrary.Button, parent, name, p => BuildButton(p, name).gameObject);
+            var btn = BindButton(go, onClick);
+            if (IsNew(go))
+            {
+                btn.Rect.sizeDelta = size;
+                if (btn.Label != null)
+                {
+                    btn.Label.text = label;
+                    int fs = fontSize > 0 ? fontSize : GameConfig.FontSizeNormal;
+                    btn.Label.fontSize = UITheme.ScaleFontSize(fs);
+                    btn.Label.resizeTextMaxSize = btn.Label.fontSize;
+                    var tg = btn.Label.GetComponent<ThemedGraphic>();
+                    if (tg != null) { tg.fontSize = UITheme.RoleOf(fs); tg.baseSize = fs; }
+                }
+            }
+            return btn;
+        }
+
+        /// <summary>Dựng nút bằng code (dùng khi không có prefab khuôn, và để tạo chính prefab khuôn).</summary>
+        public static DwellButton BuildButton(Transform parent, string name)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            go.transform.SetParent(parent, false);
+            var bg = go.AddComponent<Image>();
+            bg.sprite = RenderUtil.RoundedRect;
             bg.type = Image.Type.Sliced;
-            bg.rectTransform.sizeDelta = size;
-            var text = CreateText(bg.transform, "Label", label, fontSize > 0 ? fontSize : GameConfig.FontSizeNormal,
-                UITheme.TextColor, TextAnchor.MiddleCenter, FontStyle.Bold);
-            Stretch(text.rectTransform);
-            text.rectTransform.offsetMin = new Vector2(6, 4);
-            text.rectTransform.offsetMax = new Vector2(-6, -4);
+            bg.color = UITheme.ButtonNormal;
+            bg.raycastTarget = false;
+            var rt = (RectTransform)go.transform;
+            rt.sizeDelta = new Vector2(200, 100);
+            var text = new GameObject("Label", typeof(RectTransform)).AddComponent<Text>();
+            text.transform.SetParent(go.transform, false);
+            text.font = DefaultFont;
+            text.fontSize = GameConfig.FontSizeNormal;
+            text.color = UITheme.TextColor;
+            text.alignment = TextAnchor.MiddleCenter;
+            text.fontStyle = FontStyle.Bold;
+            text.raycastTarget = false;
+            text.supportRichText = true;
             text.resizeTextForBestFit = true;
             text.resizeTextMinSize = 12;
             text.resizeTextMaxSize = text.fontSize;
-            var btn = bg.gameObject.AddComponent<DwellButton>();
-            btn.Setup(bg, text, onClick);
+            var trt = text.rectTransform;
+            trt.anchorMin = Vector2.zero;
+            trt.anchorMax = Vector2.one;
+            trt.offsetMin = new Vector2(6, 4);
+            trt.offsetMax = new Vector2(-6, -4);
+            var tg = text.gameObject.AddComponent<ThemedGraphic>();
+            tg.color = ThemeColor.Text;
+            tg.fontSize = ThemeFontSize.Normal;
+            var btn = go.AddComponent<DwellButton>();
+            btn.Setup(bg, text, null);
+            return btn;
+        }
+
+        static DwellButton BindButton(GameObject go, Action onClick)
+        {
+            var btn = GetOrAdd<DwellButton>(go);
+            var bg = btn.Background != null ? btn.Background : go.GetComponent<Image>();
+            if (bg == null) bg = go.AddComponent<Image>();
+            var label = btn.Label;
+            if (label == null)
+            {
+                var lt = go.transform.Find("Label");
+                if (lt != null) label = lt.GetComponent<Text>();
+            }
+            if (label != null && label.font == null) label.font = DefaultFont;
+            btn.Setup(bg, label, onClick);
+            if (btn.Icon == null)
+            {
+                var it = go.transform.Find("Icon");
+                if (it != null) btn.Icon = it.GetComponent<Image>();
+            }
             return btn;
         }
 
         /// <summary>
-        /// Nút biểu tượng (vẽ bằng code) + chữ nhỏ phía dưới (có thể rỗng) — ưu tiên biểu tượng cho trẻ em.
+        /// Nút biểu tượng + chữ nhỏ phía dưới (có thể rỗng) — ưu tiên biểu tượng cho trẻ em.
+        /// Biểu tượng lấy từ theme (Assets/Art/UI/Icons) hoặc vẽ bằng code.
         /// </summary>
         public static DwellButton CreateIconButton(Transform parent, string name, string icon, string caption,
-            Vector2 size, System.Action onClick)
+            Vector2 size, Action onClick)
         {
-            var btn = CreateButton(parent, name, caption, size, onClick, GameConfig.FontSizeSmall - 4);
-            var img = CreateImage(btn.Rect, "Icon", Color.white, IconFactory.Get(icon));
+            var go = FromTemplate(UITemplateLibrary.IconButton, parent, name, p => BuildIconButton(p, name).gameObject);
+            var btn = BindButton(go, onClick);
+            if (btn.Icon != null && (IsNew(go) || btn.Icon.sprite == null)) btn.Icon.sprite = IconFactory.Get(icon);
+            if (!IsNew(go)) return btn;
+            btn.Rect.sizeDelta = size;
+            int fs = GameConfig.FontSizeSmall - 4;
+            if (btn.Label != null)
+            {
+                btn.Label.text = caption;
+                btn.Label.fontSize = UITheme.ScaleFontSize(fs);
+                btn.Label.resizeTextMaxSize = btn.Label.fontSize;
+                var tg = btn.Label.GetComponent<ThemedGraphic>();
+                if (tg != null) { tg.fontSize = ThemeFontSize.Custom; tg.baseSize = fs; }
+                var lrt = btn.Label.rectTransform;
+                lrt.anchorMin = Vector2.zero;
+                lrt.anchorMax = new Vector2(1f, 0.3f);
+                lrt.offsetMin = new Vector2(2, 2);
+                lrt.offsetMax = new Vector2(-2, 0);
+            }
+            if (btn.Icon != null)
+            {
+                var irt = btn.Icon.rectTransform;
+                irt.anchorMin = new Vector2(0.15f, string.IsNullOrEmpty(caption) ? 0.15f : 0.3f);
+                irt.anchorMax = new Vector2(0.85f, 0.88f);
+                irt.offsetMin = irt.offsetMax = Vector2.zero;
+            }
+            return btn;
+        }
+
+        public static DwellButton BuildIconButton(Transform parent, string name)
+        {
+            var btn = BuildButton(parent, name);
+            var img = new GameObject("Icon", typeof(RectTransform)).AddComponent<Image>();
+            img.transform.SetParent(btn.transform, false);
+            img.sprite = IconFactory.Get("star");
             img.preserveAspect = true;
+            img.raycastTarget = false;
             var irt = img.rectTransform;
-            irt.anchorMin = new Vector2(0.15f, string.IsNullOrEmpty(caption) ? 0.15f : 0.3f);
+            irt.anchorMin = new Vector2(0.15f, 0.3f);
             irt.anchorMax = new Vector2(0.85f, 0.88f);
             irt.offsetMin = irt.offsetMax = Vector2.zero;
             var lrt = btn.Label.rectTransform;
@@ -150,43 +452,126 @@ namespace VeCuChiTay.UI
             lrt.anchorMax = new Vector2(1f, 0.3f);
             lrt.offsetMin = new Vector2(2, 2);
             lrt.offsetMax = new Vector2(-2, 0);
+            btn.Label.text = "";
             btn.Icon = img;
             return btn;
         }
 
         public static void SetIcon(DwellButton b, string icon)
         {
-            if (b.Icon != null) b.Icon.sprite = IconFactory.Get(icon);
+            if (b != null && b.Icon != null) b.Icon.sprite = IconFactory.Get(icon);
         }
 
         /// <summary>Panel bo góc.</summary>
         public static Image CreateRoundedPanel(Transform parent, string name, Color color)
         {
             var img = CreateImage(parent, name, color, RenderUtil.RoundedRect);
-            img.type = Image.Type.Sliced;
+            if (IsNew(img)) img.type = Image.Type.Sliced;
+            return img;
+        }
+
+        /// <summary>Thêm Image nền phủ kín vào chính object (ví dụ nền tối của màn Cài đặt).</summary>
+        public static Image AddBackground(GameObject go, Color color)
+        {
+            var img = go.GetComponent<Image>();
+            if (img != null) return img;
+            img = go.AddComponent<Image>();
+            img.sprite = RenderUtil.White;
+            img.color = color;
+            img.raycastTarget = false;
+            Theme(img, color);
             return img;
         }
     }
 
-    /// <summary>Bảng màu giao diện.</summary>
+    /// <summary>
+    /// Bảng màu / cỡ chữ giao diện: đọc từ UIThemeAsset.Active (Assets/Settings/UITheme.asset),
+    /// không có thì dùng giá trị mặc định.
+    /// </summary>
     public static class UITheme
     {
-        public static readonly Color PanelColor = new Color(0.15f, 0.19f, 0.32f, 0.95f);
-        public static readonly Color OverlayColor = new Color(0f, 0f, 0f, 0.6f);
-        public static readonly Color ButtonNormal = new Color(0.24f, 0.52f, 0.96f, 1f);
-        public static readonly Color ButtonHover = new Color(0.42f, 0.68f, 1f, 1f);
-        public static readonly Color ButtonSelected = new Color(0.25f, 0.78f, 0.42f, 1f);
-        public static readonly Color ButtonDisabled = new Color(0.35f, 0.38f, 0.45f, 0.75f);
-        public static readonly Color TextColor = new Color(1f, 1f, 1f);
-        public static readonly Color TextDim = new Color(0.78f, 0.82f, 0.92f);
-        public static readonly Color Accent = new Color(1f, 0.82f, 0.22f);
-        public static readonly Color DwellRing = new Color(0.4f, 0.95f, 1f);
+        static UIThemeAsset A => UIThemeAsset.ActiveOrNull;
+
+        public static Color PanelColor => A != null ? A.panel : UIThemeDefaults.Panel;
+        public static Color OverlayColor => A != null ? A.overlay : UIThemeDefaults.Overlay;
+        public static Color ButtonNormal => A != null ? A.buttonNormal : UIThemeDefaults.ButtonNormal;
+        public static Color ButtonHover => A != null ? A.buttonHover : UIThemeDefaults.ButtonHover;
+        public static Color ButtonSelected => A != null ? A.buttonSelected : UIThemeDefaults.ButtonSelected;
+        public static Color ButtonDisabled => A != null ? A.buttonDisabled : UIThemeDefaults.ButtonDisabled;
+        public static Color TextColor => A != null ? A.text : UIThemeDefaults.Text;
+        public static Color TextDim => A != null ? A.textDim : UIThemeDefaults.TextDim;
+        public static Color Accent => A != null ? A.accent : UIThemeDefaults.Accent;
+        public static Color DwellRing => A != null ? A.dwellRing : UIThemeDefaults.DwellRing;
+
         /// <summary>Màu tươi cho thẻ chủ đề, pháo giấy, tô màu bức vẽ.</summary>
-        public static readonly Color[] Bright =
+        public static Color[] Bright => A != null && A.bright != null && A.bright.Length > 0 ? A.bright : UIThemeDefaults.Bright;
+
+        public static Color Get(ThemeColor role)
         {
-            new Color(1f, 0.36f, 0.42f), new Color(1f, 0.6f, 0.2f), new Color(1f, 0.83f, 0.2f),
-            new Color(0.36f, 0.85f, 0.42f), new Color(0.25f, 0.72f, 1f), new Color(0.62f, 0.45f, 1f),
-            new Color(1f, 0.45f, 0.8f),
-        };
+            if (A != null) return A.Get(role);
+            switch (role)
+            {
+                case ThemeColor.Panel: return UIThemeDefaults.Panel;
+                case ThemeColor.Overlay: return UIThemeDefaults.Overlay;
+                case ThemeColor.ButtonNormal: return UIThemeDefaults.ButtonNormal;
+                case ThemeColor.ButtonHover: return UIThemeDefaults.ButtonHover;
+                case ThemeColor.ButtonSelected: return UIThemeDefaults.ButtonSelected;
+                case ThemeColor.ButtonDisabled: return UIThemeDefaults.ButtonDisabled;
+                case ThemeColor.Text: return UIThemeDefaults.Text;
+                case ThemeColor.TextDim: return UIThemeDefaults.TextDim;
+                case ThemeColor.Accent: return UIThemeDefaults.Accent;
+                case ThemeColor.DwellRing: return UIThemeDefaults.DwellRing;
+            }
+            int b = role - ThemeColor.Bright0;
+            return b >= 0 && b < UIThemeDefaults.Bright.Length ? UIThemeDefaults.Bright[b] : Color.white;
+        }
+
+        /// <summary>Đoán vai trò của một màu (trùng màu nào của theme hiện tại).</summary>
+        public static ThemeColor RoleOf(Color c)
+        {
+            if (c == Accent) return ThemeColor.Accent;
+            if (c == TextColor) return ThemeColor.Text;
+            if (c == TextDim) return ThemeColor.TextDim;
+            if (c == PanelColor) return ThemeColor.Panel;
+            if (c == OverlayColor) return ThemeColor.Overlay;
+            if (c == ButtonNormal) return ThemeColor.ButtonNormal;
+            if (c == ButtonSelected) return ThemeColor.ButtonSelected;
+            if (c == ButtonHover) return ThemeColor.ButtonHover;
+            if (c == ButtonDisabled) return ThemeColor.ButtonDisabled;
+            if (c == DwellRing) return ThemeColor.DwellRing;
+            var br = Bright;
+            for (int i = 0; i < br.Length && i < 7; i++)
+                if (c == br[i]) return ThemeColor.Bright0 + i;
+            return ThemeColor.None;
+        }
+
+        public static ThemeFontSize RoleOf(int size)
+        {
+            if (size == GameConfig.FontSizeSmall) return ThemeFontSize.Small;
+            if (size == GameConfig.FontSizeNormal) return ThemeFontSize.Normal;
+            if (size == GameConfig.FontSizeLarge) return ThemeFontSize.Large;
+            if (size == GameConfig.FontSizeHuge) return ThemeFontSize.Huge;
+            return ThemeFontSize.Custom;
+        }
+
+        public static int FontSize(ThemeFontSize role, int baseSize)
+        {
+            switch (role)
+            {
+                case ThemeFontSize.Small: return A != null ? A.fontSmall : GameConfig.FontSizeSmall;
+                case ThemeFontSize.Normal: return A != null ? A.fontNormal : GameConfig.FontSizeNormal;
+                case ThemeFontSize.Large: return A != null ? A.fontLarge : GameConfig.FontSizeLarge;
+                case ThemeFontSize.Huge: return A != null ? A.fontHuge : GameConfig.FontSizeHuge;
+                case ThemeFontSize.Custom: return baseSize > 0 ? Mathf.Max(1, Mathf.RoundToInt(baseSize * (A != null ? A.fontScale : 1f))) : 0;
+                default: return 0;
+            }
+        }
+
+        /// <summary>Cỡ chữ thực tế cho một cỡ "thiết kế" (chuẩn → theo theme, còn lại × fontScale).</summary>
+        public static int ScaleFontSize(int size)
+        {
+            int s = FontSize(RoleOf(size), size);
+            return s > 0 ? s : size;
+        }
     }
 }

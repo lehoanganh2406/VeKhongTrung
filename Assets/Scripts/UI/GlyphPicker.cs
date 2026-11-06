@@ -20,7 +20,9 @@ namespace VeCuChiTay.UI
 
         public static GlyphPicker Create(RectTransform area, Func<Glyph, bool> filter = null)
         {
-            var picker = area.gameObject.AddComponent<GlyphPicker>();
+            var picker = UIFactory.GetOrAdd<GlyphPicker>(area.gameObject);
+            picker._buttons.Clear();
+            picker._ids.Clear();
             picker._scroll = ScrollArea.Create(area, "GlyphScroll");
             UIFactory.Stretch(picker._scroll.Viewport);
             foreach (var g in StrokeFont.All)
@@ -36,10 +38,8 @@ namespace VeCuChiTay.UI
                 {
                     b = UIFactory.CreateButton(picker._scroll.Content, id, "", Vector2.one * 90, null);
                     var img = UIFactory.CreateImage(b.Rect, "Icon", Color.white, IconFactory.FromStrokes("glyph_" + id, g.Strokes));
-                    img.preserveAspect = true;
-                    UIFactory.Stretch(img.rectTransform);
-                    img.rectTransform.offsetMin = new Vector2(8, 8);
-                    img.rectTransform.offsetMax = new Vector2(-8, -8);
+                    if (UIFactory.IsNew(img)) img.preserveAspect = true;
+                    UIFactory.Stretch(img.rectTransform, new Vector2(8, 8), new Vector2(-8, -8));
                 }
                 b.ClipRect = picker._scroll.Viewport;
                 b.SetOnClick(() => picker.Select(id));
@@ -58,6 +58,7 @@ namespace VeCuChiTay.UI
 
         void Update()
         {
+            if (_scroll == null) return;
             var size = _scroll.Viewport.rect.size;
             if (size == _lastSize || size.x < 10) return;
             _lastSize = size;

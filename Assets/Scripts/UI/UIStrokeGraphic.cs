@@ -20,7 +20,8 @@ namespace VeCuChiTay.UI
         public static UIStrokeGraphic Create(Transform parent, string name, Color color, float thickness)
         {
             var rt = UIFactory.CreateRect(parent, name);
-            var g = rt.gameObject.AddComponent<UIStrokeGraphic>();
+            var g = UIFactory.GetOrAdd<UIStrokeGraphic>(rt.gameObject);
+            if (!UIFactory.IsNew(rt)) return g;
             g.color = color;
             g.Thickness = thickness;
             g.raycastTarget = false;

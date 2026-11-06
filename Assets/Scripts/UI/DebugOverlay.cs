@@ -10,8 +10,8 @@ namespace VeCuChiTay.UI
     /// </summary>
     public class DebugOverlay : MonoBehaviour
     {
-        Text _text;
-        Image _bg;
+        [SerializeField] Text _text;
+        [SerializeField] Image _bg;
         float _timer;
         float _fpsAccum;
         int _fpsFrames;
@@ -23,15 +23,14 @@ namespace VeCuChiTay.UI
             UIFactory.Place(_bg.rectTransform, new Vector2(1, 1), new Vector2(-12, -12), new Vector2(380, 150));
             _text = UIFactory.CreateText(_bg.transform, "DebugText", "", GameConfig.FontSizeSmall,
                 Color.white, TextAnchor.UpperLeft);
-            UIFactory.Stretch(_text.rectTransform);
-            _text.rectTransform.offsetMin = new Vector2(12, 8);
-            _text.rectTransform.offsetMax = new Vector2(-12, -8);
+            UIFactory.Stretch(_text.rectTransform, new Vector2(12, 8), new Vector2(-12, -8));
             // Điện thoại không có phím F2 → mặc định ẩn
             if (Application.isMobilePlatform) _bg.gameObject.SetActive(false);
         }
 
         void Update()
         {
+            if (_bg == null) return;
             if (InputCompat.KeyDown(KeyCode.F2)) _bg.gameObject.SetActive(!_bg.gameObject.activeSelf);
 
             _fpsAccum += Time.unscaledDeltaTime;

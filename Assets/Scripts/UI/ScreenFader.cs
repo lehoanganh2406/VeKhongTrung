@@ -9,7 +9,7 @@ namespace VeCuChiTay.UI
     public class ScreenFader : MonoBehaviour
     {
         public static ScreenFader Instance { get; private set; }
-        Image _img;
+        [SerializeField] Image _img;
         Coroutine _running;
 
         public void Build(Transform canvas)
@@ -18,6 +18,8 @@ namespace VeCuChiTay.UI
             _img = UIFactory.CreateImage(canvas, "Fader", new Color(0.05f, 0.06f, 0.12f, 0f));
             UIFactory.Stretch(_img.rectTransform);
             _img.raycastTarget = false;
+            var tg = _img.GetComponent<ThemedGraphic>();
+            if (tg != null) tg.color = ThemeColor.None;
             _img.gameObject.SetActive(false);
         }
 
@@ -31,6 +33,7 @@ namespace VeCuChiTay.UI
         {
             _img.gameObject.SetActive(true);
             _img.transform.SetAsLastSibling();
+            transform.SetAsLastSibling();
             for (float t = 0; t < 1f; t += Time.unscaledDeltaTime / d) { SetA(t); yield return null; }
             SetA(1f);
             midpoint?.Invoke();

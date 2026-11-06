@@ -8,44 +8,34 @@ namespace VeCuChiTay.UI
     /// <summary>Bảng "AI đoán": 3 dòng (tên đề + thanh xác suất); đề đúng tô xanh.</summary>
     public class AiGuessBar : MonoBehaviour
     {
-        RectTransform _root;
+        [SerializeField] RectTransform _root;
         readonly Text[] _labels = new Text[3];
         readonly Image[] _fills = new Image[3];
-        Text _title;
+        [SerializeField] Text _title;
 
         public RectTransform Root => _root;
 
+        /// <summary>Tạo bảng (hoặc dùng lại bảng cùng tên có sẵn trong scene).</summary>
         public static AiGuessBar Create(Transform parent, Vector2 size)
         {
             var bg = UIFactory.CreateRoundedPanel(parent, "AiGuessBar", new Color(0.1f, 0.13f, 0.24f, 0.88f));
-            var bar = bg.gameObject.AddComponent<AiGuessBar>();
+            UIFactory.MarkSection(bg, "AiGuessBar");
+            var bar = UIFactory.GetOrAdd<AiGuessBar>(bg.gameObject);
             bar._root = bg.rectTransform;
-            bar._root.sizeDelta = size;
+            if (UIFactory.IsNew(bg)) bar._root.sizeDelta = size;
             bar._title = UIFactory.CreateText(bar._root, "Title", "AI đoán:", 28, UITheme.Accent, TextAnchor.MiddleLeft, FontStyle.Bold);
-            var trt = bar._title.rectTransform;
-            trt.anchorMin = new Vector2(0f, 0.75f);
-            trt.anchorMax = Vector2.one;
-            trt.offsetMin = new Vector2(16, 0);
-            trt.offsetMax = new Vector2(-16, -4);
+            UIFactory.Anchors(bar._title.rectTransform, new Vector2(0f, 0.75f), Vector2.one, new Vector2(16, 0), new Vector2(-16, -4));
             for (int i = 0; i < 3; i++)
             {
                 float y0 = 0.75f - (i + 1) * 0.245f, y1 = y0 + 0.21f;
-                var track = UIFactory.CreateImage(bar._root, "Track" + i, new Color(1, 1, 1, 0.08f), RenderUtil.RoundedRect);
-                track.type = Image.Type.Sliced;
-                var r = track.rectTransform;
-                r.anchorMin = new Vector2(0f, y0);
-                r.anchorMax = new Vector2(1f, y1);
-                r.offsetMin = new Vector2(14, 0);
-                r.offsetMax = new Vector2(-14, 0);
-                bar._fills[i] = UIFactory.CreateImage(track.transform, "Fill", UITheme.Bright[4], RenderUtil.RoundedRect);
-                bar._fills[i].type = Image.Type.Sliced;
-                var f = bar._fills[i].rectTransform;
-                f.anchorMin = Vector2.zero;
-                f.anchorMax = new Vector2(0f, 1f);
-                f.offsetMin = f.offsetMax = Vector2.zero;
+                var track = UIFactory.CreateRoundedPanel(bar._root, "Track" + i, new Color(1, 1, 1, 0.08f));
+                UIFactory.Anchors(track.rectTransform, new Vector2(0f, y0), new Vector2(1f, y1), new Vector2(14, 0), new Vector2(-14, 0));
+                bar._fills[i] = UIFactory.CreateRoundedPanel(track.transform, "Fill", UITheme.Bright[4]);
+                UIFactory.Anchors(bar._fills[i].rectTransform, Vector2.zero, new Vector2(0f, 1f), Vector2.zero, Vector2.zero);
+                var ftg = bar._fills[i].GetComponent<ThemedGraphic>();
+                if (ftg != null && UIFactory.IsNew(bar._fills[i])) ftg.color = ThemeColor.None;   // màu đổi theo kết quả
                 bar._labels[i] = UIFactory.CreateText(track.transform, "Label", "", 26, Color.white, TextAnchor.MiddleLeft);
-                UIFactory.Stretch(bar._labels[i].rectTransform);
-                bar._labels[i].rectTransform.offsetMin = new Vector2(12, 0);
+                UIFactory.Stretch(bar._labels[i].rectTransform, new Vector2(12, 0), Vector2.zero);
                 UIFactory.AddShadow(bar._labels[i]);
             }
             bar.Clear();

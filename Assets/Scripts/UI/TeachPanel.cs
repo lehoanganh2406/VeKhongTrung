@@ -15,10 +15,10 @@ namespace VeCuChiTay.UI
     /// </summary>
     public class TeachPanel : MonoBehaviour
     {
-        RectTransform _panel;
-        GlyphPicker _picker;
-        Text _info;
-        Image _preview;
+        [SerializeField] RectTransform _panel;
+        [SerializeField] GlyphPicker _picker;
+        [SerializeField] Text _info;
+        [SerializeField] Image _preview;
         FreeDrawMode _free;
         Action _openFree;
 
@@ -29,20 +29,20 @@ namespace VeCuChiTay.UI
             _free = free;
             _openFree = openFreeMode;
             Build(parent);
+            CustomTemplateStore.Changed -= Refresh;
             CustomTemplateStore.Changed += Refresh;
             _panel.gameObject.SetActive(false);
         }
 
-        void Build(Transform parent)
+        void OnDestroy() => CustomTemplateStore.Changed -= Refresh;
+
+        /// <summary>Dựng giao diện (trình sinh scene gọi trực tiếp để tạo prefab TeachScreen).</summary>
+        public void Build(Transform parent)
         {
             const float w = 560f, pad = 16f;
             var bg = UIFactory.CreateRoundedPanel(parent, "TeachPanel", UITheme.PanelColor);
             _panel = bg.rectTransform;
-            _panel.anchorMin = new Vector2(1f, 0f);
-            _panel.anchorMax = new Vector2(1f, 1f);
-            _panel.pivot = new Vector2(1f, 0.5f);
-            _panel.anchoredPosition = new Vector2(-8f, 0f);
-            _panel.sizeDelta = new Vector2(w, -16f);
+            UIFactory.Layout(_panel, new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(1f, 0.5f), new Vector2(-8f, 0f), new Vector2(w, -16f));
             UIHitTest.Register(_panel);
             PlayArea.Instance?.RegisterOccluder(_panel);
 
@@ -52,23 +52,16 @@ namespace VeCuChiTay.UI
             UIFactory.Place(close.Rect, new Vector2(1f, 1f), new Vector2(-8, -8), close.Rect.sizeDelta);
 
             var area = UIFactory.CreateRect(_panel, "PickerArea");
-            area.anchorMin = new Vector2(0f, 0.45f);
-            area.anchorMax = new Vector2(1f, 1f);
-            area.offsetMin = new Vector2(pad, 0f);
-            area.offsetMax = new Vector2(-pad, -80f);
+            UIFactory.Anchors(area, new Vector2(0f, 0.45f), Vector2.one, new Vector2(pad, 0f), new Vector2(-pad, -80f));
             _picker = GlyphPicker.Create(area);
             _picker.Picked += _ => Refresh();
 
             _preview = UIFactory.CreateImage(_panel, "Preview", Color.white);
-            _preview.preserveAspect = true;
-            UIFactory.Place(_preview.rectTransform, new Vector2(0f, 0.45f), new Vector2(pad, -16f), new Vector2(150, 150));
-            _preview.rectTransform.pivot = new Vector2(0f, 1f);
+            if (UIFactory.IsNew(_preview)) _preview.preserveAspect = true;
+            UIFactory.Layout(_preview.rectTransform, new Vector2(0f, 0.45f), new Vector2(0f, 0.45f), new Vector2(0f, 1f), new Vector2(pad, -16f), new Vector2(150, 150));
             _info = UIFactory.CreateText(_panel, "Info", "", 26, Color.white, TextAnchor.UpperLeft);
-            var irt = _info.rectTransform;
-            irt.anchorMin = irt.anchorMax = irt.pivot = new Vector2(0f, 0.45f);
-            irt.pivot = new Vector2(0f, 1f);
-            irt.anchoredPosition = new Vector2(pad + 170f, -16f);
-            irt.sizeDelta = new Vector2(w - 3 * pad - 170f, 170f);
+            UIFactory.Layout(_info.rectTransform, new Vector2(0f, 0.45f), new Vector2(0f, 0.45f), new Vector2(0f, 1f),
+                new Vector2(pad + 170f, -16f), new Vector2(w - 3 * pad - 170f, 170f));
 
             float bh = Mathf.Max(76f, UIMetrics.MinTouch), bw = (w - 3 * pad) / 2f;
             AddButton("Lưu mẫu", new Vector2(pad, pad + 2 * (bh + 10)), new Vector2(bw, bh), SaveSample, UITheme.Bright[3]);
@@ -81,8 +74,8 @@ namespace VeCuChiTay.UI
         void AddButton(string label, Vector2 pos, Vector2 size, Action onClick, Color color)
         {
             var b = UIFactory.CreateButton(_panel, label, label, size, onClick, 26);
+            if (!UIFactory.IsNew(b)) return;
             b.NormalColor = color;
-            b.HoverColor = Color.Lerp(color, Color.white, 0.3f);
             var rt = b.Rect;
             rt.anchorMin = rt.anchorMax = rt.pivot = Vector2.zero;
             rt.anchoredPosition = pos;
@@ -94,7 +87,7 @@ namespace VeCuChiTay.UI
             _openFree?.Invoke();
             _panel.gameObject.SetActive(true);
             _free.TeachMode = true;
-            _free.Toast.Show("Chọn ký tự, vẽ nó lên bảng rồi bấm \"Lưu mẫu\" (nên dạy 3 lần trở lên)", 3f);
+            _free?.Toast.Show("Chọn ký tự, vẽ nó lên bảng rồi bấm \"Lưu mẫu\" (nên dạy 3 lần trở lên)", 3f);
             Refresh();
         }
 
@@ -106,7 +99,7 @@ namespace VeCuChiTay.UI
 
         void Update()
         {
-            if (Visible && !_free.Active) Hide();
+            if (Visible && _free != null && !_free.Active) Hide();
         }
 
         void SaveSample()

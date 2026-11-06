@@ -81,6 +81,13 @@ namespace VeCuChiTay.Inputs
             ActiveSource = Pointer;
         }
 
+        /// <summary>Đổi camera (camera nằm trong scene Main, dịch vụ input sống xuyên scene).</summary>
+        public void SetCamera(Camera cam)
+        {
+            Cam = cam;
+            if (cam != null) _smoother.Reset(ViewportToWorld(ActiveSource != null ? ActiveSource.ViewportPos : new Vector2(0.5f, 0.5f)));
+        }
+
         void Awake()
         {
             if (Instance == null) Instance = this;

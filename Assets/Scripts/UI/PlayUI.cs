@@ -16,9 +16,9 @@ namespace VeCuChiTay.UI
         static readonly Color StarOn = new Color(1f, 0.82f, 0.2f);
         static readonly Color StarOff = new Color(1f, 1f, 1f, 0.18f);
 
-        RectTransform _hud, _result, _labelLayer;
-        Text _title, _hint, _timer, _prompt, _praise, _detail;
-        DwellButton _checkBtn, _soundBtn, _nextBtn, _demoBtn;
+        [SerializeField] RectTransform _hud, _result, _labelLayer;
+        [SerializeField] Text _title, _hint, _timer, _prompt, _praise, _detail;
+        [SerializeField] DwellButton _checkBtn, _soundBtn, _nextBtn, _demoBtn;
         readonly Image[] _stars = new Image[3];
         float _resultTime = -1f;
         int _starCount;
@@ -37,6 +37,7 @@ namespace VeCuChiTay.UI
             BuildPrompt(parent);
             BuildResult(parent);
             HideAll();
+            GameSettings.Changed -= RefreshSound;
             GameSettings.Changed += RefreshSound;
         }
 
@@ -48,38 +49,29 @@ namespace VeCuChiTay.UI
             float h = btn + 20f;
             var bg = UIFactory.CreatePanel(parent, "PlayHUD", new Color(0.12f, 0.16f, 0.28f, 0.9f));
             _hud = bg.rectTransform;
-            _hud.anchorMin = new Vector2(0f, 1f);
-            _hud.anchorMax = new Vector2(1f, 1f);
-            _hud.pivot = new Vector2(0.5f, 1f);
-            _hud.anchoredPosition = Vector2.zero;
-            _hud.sizeDelta = new Vector2(0f, h);
+            UIFactory.Layout(_hud, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(0f, h));
             UIHitTest.Register(_hud);
 
             var back = UIFactory.CreateIconButton(_hud, "Back", "back", "", Vector2.one * btn, () => BackClicked?.Invoke());
             UIFactory.Place(back.Rect, new Vector2(0f, 0.5f), new Vector2(10, 0), back.Rect.sizeDelta);
 
             _title = UIFactory.CreateText(_hud, "Title", "", 40, Color.white, TextAnchor.LowerLeft, FontStyle.Bold);
-            _title.rectTransform.anchorMin = new Vector2(0f, 0.45f);
-            _title.rectTransform.anchorMax = new Vector2(0.55f, 1f);
-            _title.rectTransform.offsetMin = new Vector2(btn + 30, 0);
-            _title.rectTransform.offsetMax = new Vector2(0, -6);
+            UIFactory.Anchors(_title.rectTransform, new Vector2(0f, 0.45f), new Vector2(0.55f, 1f), new Vector2(btn + 30, 0), new Vector2(0, -6));
             _hint = UIFactory.CreateText(_hud, "Hint", "", 30, UITheme.Accent, TextAnchor.UpperLeft);
-            _hint.rectTransform.anchorMin = new Vector2(0f, 0f);
-            _hint.rectTransform.anchorMax = new Vector2(0.55f, 0.45f);
-            _hint.rectTransform.offsetMin = new Vector2(btn + 30, 4);
-            _hint.rectTransform.offsetMax = new Vector2(0, 0);
-            _hint.horizontalOverflow = HorizontalWrapMode.Overflow;
+            UIFactory.Anchors(_hint.rectTransform, Vector2.zero, new Vector2(0.55f, 0.45f), new Vector2(btn + 30, 4), Vector2.zero);
+            if (UIFactory.IsNew(_hint)) _hint.horizontalOverflow = HorizontalWrapMode.Overflow;
 
             _timer = UIFactory.CreateText(_hud, "Timer", "", 48, UITheme.Accent, TextAnchor.MiddleCenter, FontStyle.Bold);
             UIFactory.Place(_timer.rectTransform, new Vector2(0.62f, 0.5f), Vector2.zero, new Vector2(200, h));
+            UIFactory.MarkSection(_timer, "PlayTimer");
 
             float x = -10f;
             _soundBtn = AddRight("Sound", "sound_on", ref x, btn, ToggleSound);
             AddRight("Retry", "retry", ref x, btn, () => RetryClicked?.Invoke());
             _checkBtn = AddRight("Check", "check", ref x, btn, () => CheckClicked?.Invoke());
-            _checkBtn.NormalColor = UITheme.Bright[3];
+            if (UIFactory.IsNew(_checkBtn)) _checkBtn.NormalColor = UITheme.Bright[3];
             _demoBtn = AddRight("Demo", "eye", ref x, btn, () => DemoClicked?.Invoke());
-            _demoBtn.NormalColor = UITheme.Bright[5];
+            if (UIFactory.IsNew(_demoBtn)) _demoBtn.NormalColor = UITheme.Bright[5];
             RefreshSound();
         }
 
@@ -94,11 +86,8 @@ namespace VeCuChiTay.UI
         void BuildPrompt(Transform parent)
         {
             _prompt = UIFactory.CreateText(parent, "Prompt", "", 64, UITheme.Accent, TextAnchor.MiddleCenter, FontStyle.Bold);
-            _prompt.rectTransform.anchorMin = new Vector2(0f, 1f);
-            _prompt.rectTransform.anchorMax = new Vector2(1f, 1f);
-            _prompt.rectTransform.pivot = new Vector2(0.5f, 1f);
-            _prompt.rectTransform.anchoredPosition = new Vector2(0f, -_hud.sizeDelta.y - 10f);
-            _prompt.rectTransform.sizeDelta = new Vector2(0f, 90f);
+            UIFactory.Layout(_prompt.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f),
+                new Vector2(0f, -_hud.sizeDelta.y - 10f), new Vector2(0f, 90f));
             UIFactory.AddShadow(_prompt);
         }
 
@@ -106,6 +95,7 @@ namespace VeCuChiTay.UI
         {
             var bg = UIFactory.CreateRoundedPanel(parent, "Result", new Color(0.15f, 0.19f, 0.32f, 0.96f));
             _result = bg.rectTransform;
+            UIFactory.MarkSection(bg, "PlayResult");
             float btn = Mathf.Max(120f, UIMetrics.MinTouch);
             UIFactory.Place(_result, new Vector2(0.5f, 0f), new Vector2(0f, 16f), new Vector2(1500f, btn + 230f));
             UIHitTest.Register(_result);
@@ -113,9 +103,8 @@ namespace VeCuChiTay.UI
             for (int i = 0; i < 3; i++)
             {
                 _stars[i] = UIFactory.CreateImage(_result, "Star" + i, StarOff, RenderUtil.Star);
-                UIFactory.Place(_stars[i].rectTransform, new Vector2(0f, 1f), new Vector2(40 + i * 140f, -20f), new Vector2(130, 130));
-                _stars[i].rectTransform.pivot = new Vector2(0.5f, 0.5f);
-                _stars[i].rectTransform.anchoredPosition = new Vector2(105 + i * 140f, -85f);
+                UIFactory.Layout(_stars[i].rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0.5f, 0.5f),
+                    new Vector2(105 + i * 140f, -85f), new Vector2(130, 130));
             }
             _praise = UIFactory.CreateText(_result, "Praise", "", 64, UITheme.Accent, TextAnchor.MiddleLeft, FontStyle.Bold);
             UIFactory.Place(_praise.rectTransform, new Vector2(0f, 1f), new Vector2(500, -10), new Vector2(980, 90));
@@ -129,7 +118,7 @@ namespace VeCuChiTay.UI
             var levels = UIFactory.CreateIconButton(_result, "Levels", "back", "Chọn màn", size, () => LevelsClicked?.Invoke());
             UIFactory.Place(levels.Rect, new Vector2(0.5f, 0f), new Vector2(0f, 20f), size);
             _nextBtn = UIFactory.CreateIconButton(_result, "Next", "next", "Màn tiếp", size, () => NextClicked?.Invoke());
-            _nextBtn.NormalColor = UITheme.Bright[3];
+            if (UIFactory.IsNew(_nextBtn)) _nextBtn.NormalColor = UITheme.Bright[3];
             UIFactory.Place(_nextBtn.Rect, new Vector2(0.5f, 0f), new Vector2(size.x + 30f, 20f), size);
         }
 

@@ -26,7 +26,7 @@ Mỗi frame một gói JSON:
 ```
 PythonTracker/  hand_tracker.py, gesture_logic.py, test_gesture_logic.py, requirements.txt
 Assets/Scripts/ (assembly VeCuChiTay.asmdef)
-  Core/       GameBootstrap (component DUY NHẤT gắn vào scene), GameConfig, GameFlow, RenderUtil...
+  Core/       GameBootstrap (dịch vụ, scene Boot), GameScene (nối scene Main), GameConfig, GameFlow, RenderUtil...
   Input/      UDPReceiver (thread nền), HandInput (tay/chuột dự phòng), CursorSmoother, InputCompat
   Drawing/    DrawingManager, Stroke (LineRenderer), FreeDrawMode, PngExporter
   Shapes/     StrokeMath, ShapeRecognizer, ShapeBeautifier, HoldDetector, ShapeResult
@@ -37,6 +37,7 @@ Assets/Tests/EditMode/  unit test NUnit (ShapeRecognizer...)
 ```
 
 ## Quy tắc bắt buộc
+- (v4: UI nằm sẵn trong scene/prefab — xem mục "Nâng cấp v4" cuối file; quy tắc "không prefab/không sửa scene" bên dưới đã bỏ.)
 - Camera orthographic. UI = `UnityEngine.UI.Text` legacy dựng bằng code. KHÔNG TextMeshPro, KHÔNG prefab,
   KHÔNG sửa file scene. Font: `Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf")`, dự phòng `"Arial.ttf"`.
 - Input Manager cũ cho chuột. `Application.runInBackground = true`. Không gọi Unity API từ thread nền.
@@ -94,7 +95,7 @@ Assets/Tests/EditMode/  unit test NUnit (ShapeRecognizer...)
 - `DwellButton`: chuột/chạm kích hoạt khi THẢ trên nút (cho phép kéo cuộn), bàn tay kích hoạt bằng dwell; có `ClipRect`, hiệu ứng nảy.
 
 ## Responsive (Phase A)
-- Canvas ScaleWithScreenSize 1920x1080 match 0.5; mọi UI nằm trong `SafeAreaPanel` (GameBootstrap.UIRoot / OverlayRoot).
+- Canvas ScaleWithScreenSize 1920x1080 match 0.5; mọi UI nằm trong `SafeAreaPanel` (GameScene.UIRoot / OverlayRoot).
 - `UIMetrics.MinTouch` = max(MinButtonUnits, 9 mm theo Screen.dpi, dự phòng 160 dpi) quy ra đơn vị canvas.
 - `PlayArea`: camera ortho chiều cao cố định; `ContentRect` = safe area trừ các panel đã `RegisterOccluder` đang hiện;
   `Fit(designRect)` → `Placement` (co đều + tịnh tiến). Sự kiện `Changed` khi màn hình/safe area/panel đổi.
@@ -255,7 +256,7 @@ CNN tự train chấm thắng thua (phía server).
 - `DrawingExtruder`: nét → ống 3D (resample, vòng 8 đỉnh, nắp, màu cầu vồng; dữ liệu thuần TubeData có test winding).
 - `CollectionStore` (persistentDataPath/collection.json, ≤100) + `CollectionViewer` (vuốt xoay quán tính, lăn/chụm phóng to,
   Trước/Sau/Xóa/"Xem trong AR"). Tự lưu: bức vẽ Thách đấu, AI đoán đúng, nút Lưu ảnh (Tự do).
-- GameBootstrap.WireDuel3D: sảnh/tìm → 3D, vào trận → 2D, kết quả → ăn mừng 3D ~4s (chạm bỏ qua) → bảng kết quả 2D.
+- GameScene.WireDuel3D: sảnh/tìm → 3D, vào trận → 2D, kết quả → ăn mừng 3D ~4s (chạm bỏ qua) → bảng kết quả 2D.
 
 ## Phase 6 — AR (Assets/Scripts/AR/, Assets/Editor/AR/)
 - Package: `com.unity.xr.arfoundation` / `arcore` / `arkit` **6.7.1** (yêu cầu Unity ≥ 6000.0; XR Simulation tích hợp sẵn).
@@ -289,3 +290,48 @@ CNN tự train chấm thắng thua (phía server).
   người–người (matchmaker → COUNTDOWN tick 0 → DRAWING tick 29 → RESULT tick 229, chấm ~70 ms, hạng +25/0, lịch sử),
   người–bot (find_bot_match, bot phát nét), thoát giữa trận (`opponent_left`). Không có tick chậm.
 - Unity Editor đã mở project thật: sinh `.meta`, `StreamingAssets/AI/model.sentis`, `Assets/XR/*` (Configure AR) — đã commit.
+
+
+---
+
+# Nâng cấp v4: Giao diện có sẵn trong scene & prefab (chỉnh trong Editor không cần Play)
+
+## Cấu trúc
+- `AirDraw/Generate Scenes & Prefabs` (`Assets/Editor/SceneGenerator.cs`): chỉ tạo cái còn thiếu (giữ chỉnh tay);
+  `Regenerate (overwrite)…` có hộp thoại xác nhận; batch: `-executeMethod VeCuChiTay.EditorTools.SceneGenerator.GenerateBatch`.
+  Trình sinh gọi CHÍNH hàm Build của màn hình trong preview scene (canvas WorldSpace 1920x1080) rồi lưu prefab.
+- Scene: `Boot` (GameBootstrap = dịch vụ: input UDP/MediaPipe/HandInput, DrawingClassifier, SoundFX, EvalLogger;
+  DontDestroyOnLoad; Start → LoadScene("Main")) → `Main` (Camera, EventSystem, `Game` [GameScene, GameFlow, PlayArea] +
+  con Drawing/Play/AI/ThreeD chứa manager, `UICanvas` [UIThemeBinder] / `CursorCanvas`, mỗi cái có SafeArea).
+  Lý do 1 scene Main + panel: bảng vẽ dùng chung, Thách đấu 2D↔3D giữa trận, giữ kết nối Nakama, AR mượn bức vẽ (README 1.12).
+- Prefab: `Assets/Prefabs/UI/Screens/*Screen.prefab` (host phủ kín + component controller + nội dung Build tạo),
+  `Sections/` (phần đánh dấu `UIFactory.MarkSection` → `UIPrefabSection`: PalettePopup, PlayResult, PlayTimer, Timer,
+  OpponentFrame, DuelResult, AiGuessBar, SearchingOverlay, ListPanel), `Templates/` (Button, IconButton, ThemeCard,
+  LevelCard, StickerCell, ListRow — `UITemplateLibrary`, UIFactory.FromTemplate Instantiate lúc chạy).
+- `GameScene` (Main): [SerializeField] tới mọi màn hình/manager; Start() (không phải Awake → Awake manager chạy trước Init
+  như AddComponent cũ) gọi Build/Init trong `UIFactory.BindScope()`, thứ tự y hệt GameBootstrap cũ. Ô trống → tự tạo
+  bằng code (scene cũ / chưa sinh vẫn chạy; Boot không thấy Main trong Build Profiles → dựng GameScene bằng code).
+- `UIFactory` chế độ BindScope: "tạo" con tên N dưới P = tìm con thứ k tên N có sẵn (k = số lần hỏi) → dùng lại, KHÔNG ghi
+  đè bố cục/màu/chữ/sprite (Place/Stretch/Anchors/Layout bỏ qua object dùng lại; `IsNew()` để bọc code kiểu dáng), chỉ
+  nối onClick + tham chiếu. Bố cục tự động lúc chạy dùng `PlaceNow`. Data (tên màn, màu chủ đề, sprite sinh từ nét) luôn đặt.
+  Đừng đổi TÊN object mà code tìm (Label, Icon, Title...). Nội dung động tạo NGOÀI scope (không dùng lại object đang bị Destroy).
+- Theme: `UIThemeAsset` (Assets/Settings/UITheme.asset; màu, font, fontScale, 4 cỡ chuẩn, sprite + icons theo tên),
+  `UITheme` = facade tĩnh (Active hoặc `UIThemeDefaults`). `ThemedGraphic` [ExecuteAlways] lưu vai trò màu/cỡ chữ
+  (UIFactory tự gắn khi màu trùng màu theme); trong Editor áp dụng khi bật/khi theme đổi, lúc chơi chỉ khi theme đổi.
+  `DwellButton` [ExecuteAlways]: màu mặc định theo theme, màu riêng (`_customNormal` + `_normalRole` nếu trùng màu theme),
+  tham chiếu `_background/_label/_icon` serialize. `UIEditorTools` [InitializeOnLoad] nạp theme/templates trong Editor.
+- Sprite: `RenderUtil.X` / `IconFactory.Get/FromStrokes` ưu tiên sprite theme, không có thì vẽ bằng code (`Procedural*`).
+  PNG trong `Assets/Art/UI/{Sprites,Icons,Generated}` (RoundedRect 9-slice border 26, PPU 100; icon PPU 128).
+- [ExecuteAlways] layout: SafeAreaPanel (applySafeArea), MainMenuUI (autoLayout, thẻ chuẩn `Entries` + `SetAction(id)`),
+  ToolbarUI (autoLayout, mọi nút dựng sẵn trong Build; FreeDrawMode.AddButton cùng id → gắn hành động), ThemeSelectUI.
+- Cài đặt: mọi dòng dựng trong `SettingsUI.Build` (sự kiện `OpenTeachClicked`); menu chính thẻ chuẩn trong `MainMenuUI.Entries`.
+- Menu `AirDraw/UI Preview/…`: chỉ hiện một màn hình trong scene Main để chỉnh.
+- `Evaluation/SmokeTest`: bản build chạy với `-airdrawSmoke` tự mở mọi màn hình, đếm lỗi, báo object trùng tên
+  (trùng = gắn vào scene thất bại), thoát mã 0/1.
+
+## Kiểm chứng (máy dev)
+- Roslyn 5 cấu hình không lỗi; 158 test C# qua.
+- Unity 6.3 batchmode trên project thật: sinh 72 PNG, theme, 6 khuôn, 20 màn hình, 9 phần, Boot + Main, Build Profiles.
+  Chạy lại: chỉ tạo file bị xóa, chỉnh tay trong prefab giữ nguyên (so md5).
+- Build macOS (Boot+Main) + `-airdrawSmoke`: 13 bước OK, 0 lỗi, 0 object trùng tên, theme = UITheme.
+  Build chỉ SampleScene (đường dự phòng dựng bằng code): 13 bước OK, 0 lỗi.

@@ -10,27 +10,35 @@ namespace VeCuChiTay.UI
     /// </summary>
     public class ToastUI : MonoBehaviour
     {
-        Text _text;
-        Image _bg;
+        [SerializeField] Text _text;
+        [SerializeField] Image _bg;
         float _remaining, _duration;
         Vector2 _defaultAnchor, _defaultPos;
 
+        /// <summary>
+        /// Tạo (hoặc dùng lại object cùng tên có sẵn trong scene). Vị trí mặc định = vị trí của object
+        /// (chỉnh trong Editor được).
+        /// </summary>
         public static ToastUI Create(Transform parent, string name, Vector2 anchor, Vector2 pos, int fontSize, bool background)
         {
             var rt = UIFactory.CreateRect(parent, name);
             UIFactory.Place(rt, anchor, pos, new Vector2(1500, fontSize * 3.6f));
-            var toast = rt.gameObject.AddComponent<ToastUI>();
-            toast._defaultAnchor = anchor;
-            toast._defaultPos = pos;
-            if (background)
+            var toast = UIFactory.GetOrAdd<ToastUI>(rt.gameObject);
+            toast._defaultAnchor = rt.anchorMin;
+            toast._defaultPos = rt.anchoredPosition;
+            if (background && UIFactory.IsNew(rt))
             {
                 toast._bg = rt.gameObject.AddComponent<Image>();
                 toast._bg.sprite = RenderUtil.White;
                 toast._bg.raycastTarget = false;
             }
+            if (toast._bg == null) toast._bg = rt.GetComponent<Image>();
             toast._text = UIFactory.CreateText(rt, "Text", "", fontSize, Color.white);
             UIFactory.Stretch(toast._text.rectTransform);
             UIFactory.AddShadow(toast._text);
+            // Màu chữ do code đặt mỗi lần hiện → không theo theme
+            var tg = toast._text.GetComponent<ThemedGraphic>();
+            if (tg != null) tg.color = ThemeColor.None;
             toast.SetAlpha(0f);
             return toast;
         }
@@ -39,7 +47,7 @@ namespace VeCuChiTay.UI
         public void Show(string message, float duration, Color? color = null)
         {
             var rt = (RectTransform)transform;
-            UIFactory.Place(rt, _defaultAnchor, _defaultPos, rt.sizeDelta);
+            UIFactory.PlaceNow(rt, _defaultAnchor, _defaultPos, rt.sizeDelta);
             ShowInternal(message, duration, color);
         }
 

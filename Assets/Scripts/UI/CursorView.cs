@@ -15,8 +15,8 @@ namespace VeCuChiTay.UI
         static float _progress;
         static Color _progressColor = Color.white;
 
-        Image _dot, _ring, _ringBg;
-        RectTransform _root;
+        [SerializeField] Image _dot, _ring, _ringBg;
+        [SerializeField] RectTransform _root;
 
         public static void ReportProgress(float value, Color color)
         {
@@ -40,20 +40,28 @@ namespace VeCuChiTay.UI
             }
         }
 
-        public void Build(Canvas canvas)
+        public void Build(Canvas canvas) => Build(canvas.transform);
+
+        public void Build(Transform parent)
         {
-            _root = UIFactory.CreateRect(canvas.transform, "Cursor");
-            _root.sizeDelta = new Vector2(80, 80);
+            _root = UIFactory.CreateRect(parent, "Cursor");
+            if (UIFactory.IsNew(_root)) _root.sizeDelta = new Vector2(80, 80);
             _ringBg = UIFactory.CreateImage(_root, "RingBg", new Color(1, 1, 1, 0.15f), RenderUtil.Ring);
-            _ringBg.rectTransform.sizeDelta = new Vector2(72, 72);
+            if (UIFactory.IsNew(_ringBg)) _ringBg.rectTransform.sizeDelta = new Vector2(72, 72);
             _ring = UIFactory.CreateImage(_root, "Ring", Color.white, RenderUtil.Ring);
-            _ring.rectTransform.sizeDelta = new Vector2(72, 72);
+            if (UIFactory.IsNew(_ring)) _ring.rectTransform.sizeDelta = new Vector2(72, 72);
             _ring.type = Image.Type.Filled;
             _ring.fillMethod = Image.FillMethod.Radial360;
             _ring.fillOrigin = (int)Image.Origin360.Top;
             _ring.fillClockwise = true;
             _dot = UIFactory.CreateImage(_root, "Dot", Color.white, RenderUtil.Circle);
-            _dot.rectTransform.sizeDelta = new Vector2(26, 26);
+            if (UIFactory.IsNew(_dot)) _dot.rectTransform.sizeDelta = new Vector2(26, 26);
+            // Màu con trỏ đổi theo cử chỉ (logic) → không theo theme
+            foreach (var g in new Graphic[] { _ringBg, _ring, _dot })
+            {
+                var tg = g.GetComponent<ThemedGraphic>();
+                if (tg != null) tg.color = ThemeColor.None;
+            }
         }
 
         void LateUpdate()

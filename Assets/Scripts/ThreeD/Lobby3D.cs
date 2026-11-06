@@ -42,18 +42,24 @@ namespace VeCuChiTay.ThreeD
             _question = Mesh3D.Create("Question", DrawingExtruder.BuildMesh(QuestionMark(), true, 1.1f, 0.07f), _root);
             _question.transform.localPosition = RightSpot + new Vector3(0f, 1f, 0f);
 
+            BuildLabels(uiParent);
+            _root.gameObject.SetActive(false);
+        }
+
+        /// <summary>Tên hai người chơi bám vị trí 3D (trình sinh scene gọi để tạo prefab Lobby3DScreen).</summary>
+        public void BuildLabels(Transform uiParent)
+        {
             _labels = UIFactory.CreateRect(uiParent, "Lobby3DLabels");
             UIFactory.Stretch(_labels);
             _meLabel = Label("MeName");
             _oppLabel = Label("OppName");
             _labels.gameObject.SetActive(false);
-            _root.gameObject.SetActive(false);
         }
 
         Text Label(string n)
         {
             var t = UIFactory.CreateText(_labels, n, "", 40, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
-            t.rectTransform.sizeDelta = new Vector2(500, 60);
+            if (UIFactory.IsNew(t)) t.rectTransform.sizeDelta = new Vector2(500, 60);
             UIFactory.AddShadow(t);
             return t;
         }

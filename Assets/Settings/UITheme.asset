@@ -1,0 +1,177 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e93d9a54e541349388f71e4d365e1974, type: 3}
+  m_Name: UITheme
+  m_EditorClassIdentifier: VeCuChiTay::VeCuChiTay.UI.UIThemeAsset
+  panel: {r: 0.15, g: 0.19, b: 0.32, a: 0.95}
+  overlay: {r: 0, g: 0, b: 0, a: 0.6}
+  buttonNormal: {r: 0.24, g: 0.52, b: 0.96, a: 1}
+  buttonHover: {r: 0.42, g: 0.68, b: 1, a: 1}
+  buttonSelected: {r: 0.25, g: 0.78, b: 0.42, a: 1}
+  buttonDisabled: {r: 0.35, g: 0.38, b: 0.45, a: 0.75}
+  text: {r: 1, g: 1, b: 1, a: 1}
+  textDim: {r: 0.78, g: 0.82, b: 0.92, a: 1}
+  accent: {r: 1, g: 0.82, b: 0.22, a: 1}
+  dwellRing: {r: 0.4, g: 0.95, b: 1, a: 1}
+  bright:
+  - {r: 1, g: 0.36, b: 0.42, a: 1}
+  - {r: 1, g: 0.6, b: 0.2, a: 1}
+  - {r: 1, g: 0.83, b: 0.2, a: 1}
+  - {r: 0.36, g: 0.85, b: 0.42, a: 1}
+  - {r: 0.25, g: 0.72, b: 1, a: 1}
+  - {r: 0.62, g: 0.45, b: 1, a: 1}
+  - {r: 1, g: 0.45, b: 0.8, a: 1}
+  font: {fileID: 10102, guid: 0000000000000000e000000000000000, type: 0}
+  fontScale: 1
+  fontSmall: 22
+  fontNormal: 30
+  fontLarge: 48
+  fontHuge: 160
+  white: {fileID: 21300000, guid: f14c46f302ec84e859b542c5108702e0, type: 3}
+  roundedRect: {fileID: 21300000, guid: b2d8e3b6295784e2e809b73e9c9bced9, type: 3}
+  circle: {fileID: 21300000, guid: 6948f45095b4d451888e57dca595c450, type: 3}
+  ring: {fileID: 21300000, guid: 7d2d0eeede7da4fd4ae449e358bbea27, type: 3}
+  star: {fileID: 21300000, guid: cb008d9cfb6aa4635a242f9ec2f876a0, type: 3}
+  triangle: {fileID: 21300000, guid: 37f1be3669f76476daca4e8833652fdc, type: 3}
+  icons:
+  - name: undo
+    sprite: {fileID: 21300000, guid: 984f10b88b9f54be88579a049ebc29c8, type: 3}
+  - name: trash
+    sprite: {fileID: 21300000, guid: cee6707a8f3e94a5b862ee8ad8ef55a7, type: 3}
+  - name: camera
+    sprite: {fileID: 21300000, guid: c05c1f2a397764b14a3664dd85ae7761, type: 3}
+  - name: home
+    sprite: {fileID: 21300000, guid: ac10a53f321c9438b93ef11917236db3, type: 3}
+  - name: back
+    sprite: {fileID: 21300000, guid: e1448eeab9bb94488a012cb51d2b15b8, type: 3}
+  - name: next
+    sprite: {fileID: 21300000, guid: 044528fb6180342d88aab09e9b680090, type: 3}
+  - name: play
+    sprite: {fileID: 21300000, guid: ecdbd8d58685940d0a422ef736234583, type: 3}
+  - name: retry
+    sprite: {fileID: 21300000, guid: 659eee5e70ae046d8b4550c416cf98f3, type: 3}
+  - name: check
+    sprite: {fileID: 21300000, guid: 6148691e6d1b543e7a8c288e95b4ca98, type: 3}
+  - name: close
+    sprite: {fileID: 21300000, guid: ca59e26496c6446179fd56bcaa5daa9b, type: 3}
+  - name: lock
+    sprite: {fileID: 21300000, guid: 881f518ed77e94305b25ed9227da19c4, type: 3}
+  - name: star
+    sprite: {fileID: 21300000, guid: 383a7a25dcdc54294bd33874ba90183a, type: 3}
+  - name: eye
+    sprite: {fileID: 21300000, guid: cad76b8d355b146598dbc134c1693351, type: 3}
+  - name: gear
+    sprite: {fileID: 21300000, guid: 71fa2a62f0a8d49b7ab41645043ff7ac, type: 3}
+  - name: sound_on
+    sprite: {fileID: 21300000, guid: 44ab912f40a35451b9aee0cc4ce1bb5e, type: 3}
+  - name: sound_off
+    sprite: {fileID: 21300000, guid: 50e7504617a9141d2b107bfab4cad898, type: 3}
+  - name: palette
+    sprite: {fileID: 21300000, guid: 658d92f4107464f068936925d8c4d5fd, type: 3}
+  - name: width
+    sprite: {fileID: 21300000, guid: 26c4bc840cb3b48e99c1a6fd83f5913a, type: 3}
+  - name: clock
+    sprite: {fileID: 21300000, guid: 25e6b1405a3974cd597c49eddad042ff, type: 3}
+  - name: magic
+    sprite: {fileID: 21300000, guid: 616d04ae1e48049be8c72d8cae98b1e2, type: 3}
+  - name: shape
+    sprite: {fileID: 21300000, guid: b599b753e75e54f82aaa73185aa6eccf, type: 3}
+  - name: letter
+    sprite: {fileID: 21300000, guid: 9943f045d39d444f2aeb62a9d740cfa9, type: 3}
+  - name: both
+    sprite: {fileID: 21300000, guid: 12f0578b7fca4491590bb1a54f3a4956, type: 3}
+  - name: teach
+    sprite: {fileID: 21300000, guid: 50ddd1c91d08d4291b22b53e29015ba1, type: 3}
+  - name: hand
+    sprite: {fileID: 21300000, guid: 0fc6006e1fc454554b957d8dc24f7aa5, type: 3}
+  - name: trophy
+    sprite: {fileID: 21300000, guid: a3b318560366941a9a9d18ca9147746a, type: 3}
+  - name: ai
+    sprite: {fileID: 21300000, guid: 9e3ba88cfa8c44768b30e978fd2f4e03, type: 3}
+  - name: duel
+    sprite: {fileID: 21300000, guid: f147411a425d44e14997a6d275c0b17a, type: 3}
+  - name: cube
+    sprite: {fileID: 21300000, guid: 1a30f8e7768954f05b4e8f75dc42c91b, type: 3}
+  - name: ar
+    sprite: {fileID: 21300000, guid: 905c091ca84194697a42e86e8f274444, type: 3}
+  - name: list
+    sprite: {fileID: 21300000, guid: 0124dc980618b4659b22c8cc07b3b930, type: 3}
+  - name: user
+    sprite: {fileID: 21300000, guid: 72ffd11a9914d4483b85902c561b4847, type: 3}
+  - name: theme_upper
+    sprite: {fileID: 21300000, guid: 92b46b5fba9394c2ab70de134ee791d8, type: 3}
+  - name: theme_vietnamese
+    sprite: {fileID: 21300000, guid: 1f318cbcff7184cfea094011e3751fc9, type: 3}
+  - name: theme_digits
+    sprite: {fileID: 21300000, guid: aa38ae00cff0146d28ac5c471579528a, type: 3}
+  - name: theme_shapes
+    sprite: {fileID: 21300000, guid: d3a3a133a9c3449a09e87c296172334d, type: 3}
+  - name: theme_animals
+    sprite: {fileID: 21300000, guid: e2e17961e73ce4097b1e54eea393e846, type: 3}
+  - name: theme_objects
+    sprite: {fileID: 21300000, guid: 1e97d7ca525fd496fb92713890e0a43e, type: 3}
+  - name: sticker_animal_fish
+    sprite: {fileID: 21300000, guid: 6a1e908b6d1e14d2aa7053bdb05a9e4a, type: 3}
+  - name: sticker_animal_cat
+    sprite: {fileID: 21300000, guid: 5f1d344e220dc405f83571448260b0a0, type: 3}
+  - name: sticker_animal_chick
+    sprite: {fileID: 21300000, guid: b496f07704c8f42ef8eab5f596ef0a6e, type: 3}
+  - name: sticker_animal_rabbit
+    sprite: {fileID: 21300000, guid: fb7fe8dad0fe74a54873fdd438ab1530, type: 3}
+  - name: sticker_animal_turtle
+    sprite: {fileID: 21300000, guid: 3e0fb684631b64805997058945fdcd7c, type: 3}
+  - name: sticker_animal_snail
+    sprite: {fileID: 21300000, guid: 9033073ef014d4f86969bb677fc3f236, type: 3}
+  - name: sticker_animal_butterfly
+    sprite: {fileID: 21300000, guid: a85993d083c614b7bbbd6368f7f0a9c7, type: 3}
+  - name: sticker_animal_bird
+    sprite: {fileID: 21300000, guid: ca715ff705b9847dcabd9b1db9951d4b, type: 3}
+  - name: sticker_animal_crab
+    sprite: {fileID: 21300000, guid: 0736f0bf587dd4bf7a0f8418fb9aeab4, type: 3}
+  - name: sticker_animal_caterpillar
+    sprite: {fileID: 21300000, guid: c43e8a44e9b6a49b681aa7212fbcaac3, type: 3}
+  - name: glyph_S:line
+    sprite: {fileID: 21300000, guid: c00d0c047d3bd4f90a0f57eb4898d306, type: 3}
+  - name: glyph_S:circle
+    sprite: {fileID: 21300000, guid: ca7fb1dda77f946968bbb063de0acac4, type: 3}
+  - name: glyph_S:ellipse
+    sprite: {fileID: 21300000, guid: 4346500ab93ab406b9aa511cee1c290c, type: 3}
+  - name: glyph_S:triangle
+    sprite: {fileID: 21300000, guid: 616334b6bc7f147f8bdd253a41abd781, type: 3}
+  - name: glyph_S:square
+    sprite: {fileID: 21300000, guid: 936eb51026de549f8a608485063ebf25, type: 3}
+  - name: glyph_S:rectangle
+    sprite: {fileID: 21300000, guid: 40d491aef6ad14527be1d174915cbe18, type: 3}
+  - name: glyph_S:quad
+    sprite: {fileID: 21300000, guid: d42d9b67e507147a690e710ae33a6f40, type: 3}
+  - name: glyph_S:star
+    sprite: {fileID: 21300000, guid: 815d78e3b6e9642a086852b5faa18535, type: 3}
+  - name: glyph_S:heart
+    sprite: {fileID: 21300000, guid: 75090cc23503b47609cfcdf147ecd84e, type: 3}
+  - name: glyph_S:arrow
+    sprite: {fileID: 21300000, guid: 5b89d2e7d6e2e4221860972d0fa32eeb, type: 3}
+  - name: glyph_S:diamond
+    sprite: {fileID: 21300000, guid: 8a2ef6153b2a549ad93e9ff1dd41d8b7, type: 3}
+  - name: glyph_S:pentagon
+    sprite: {fileID: 21300000, guid: 48373abcc675040c091d1289e0200415, type: 3}
+  - name: glyph_S:hexagon
+    sprite: {fileID: 21300000, guid: f6a7f76ad19f04051989c30a54c68469, type: 3}
+  - name: glyph_S:crescent
+    sprite: {fileID: 21300000, guid: 528b4898edc574cfb9576dedcc1d8c66, type: 3}
+  - name: glyph_S:check
+    sprite: {fileID: 21300000, guid: d519a1b59099043c88177af21b1c4363, type: 3}
+  - name: glyph_S:plus
+    sprite: {fileID: 21300000, guid: b213f8c0b0ee84019b3d7e058d918d57, type: 3}
+  - name: glyph_S:cloud
+    sprite: {fileID: 21300000, guid: 2fa4a1a2bfe7f44d58ff3d7fc9af6e4d, type: 3}
+  - name: glyph_S:drop
+    sprite: {fileID: 21300000, guid: 61500ae49e1b94a6ba37657c6d43f080, type: 3}

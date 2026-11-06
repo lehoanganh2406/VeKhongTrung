@@ -14,8 +14,9 @@ namespace VeCuChiTay.UI
     /// </summary>
     public class ScrollArea : MonoBehaviour
     {
-        public RectTransform Viewport { get; private set; }
-        public RectTransform Content { get; private set; }
+        [SerializeField] RectTransform _viewport, _content;
+        public RectTransform Viewport { get => _viewport; private set => _viewport = value; }
+        public RectTransform Content { get => _content; private set => _content = value; }
 
         float _offset;
         bool _pressInside, _dragging;
@@ -23,17 +24,15 @@ namespace VeCuChiTay.UI
         float _pressOffset;
         readonly Vector3[] _corners = new Vector3[4];
 
+        /// <summary>Tạo vùng cuộn (hoặc dùng lại vùng cùng tên có sẵn trong scene).</summary>
         public static ScrollArea Create(Transform parent, string name)
         {
             var vp = UIFactory.CreateRect(parent, name);
-            vp.gameObject.AddComponent<RectMask2D>();
-            var area = vp.gameObject.AddComponent<ScrollArea>();
+            UIFactory.GetOrAdd<RectMask2D>(vp.gameObject);
+            var area = UIFactory.GetOrAdd<ScrollArea>(vp.gameObject);
             area.Viewport = vp;
             area.Content = UIFactory.CreateRect(vp, "Content");
-            area.Content.anchorMin = new Vector2(0f, 1f);
-            area.Content.anchorMax = new Vector2(1f, 1f);
-            area.Content.pivot = new Vector2(0.5f, 1f);
-            area.Content.sizeDelta = Vector2.zero;
+            UIFactory.Layout(area.Content, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, Vector2.zero);
             return area;
         }
 

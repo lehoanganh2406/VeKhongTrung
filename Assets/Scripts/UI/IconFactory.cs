@@ -18,6 +18,24 @@ namespace VeCuChiTay.UI
         /// <summary>Lấy biểu tượng có sẵn theo tên (undo, trash, camera, home, gear, sound_on, ...).</summary>
         public static Sprite Get(string name)
         {
+            // Ưu tiên PNG trong theme (Assets/Art/UI/Icons — thay bằng hình của bạn được)
+            var th = UIThemeAsset.ActiveOrNull;
+            var themed = th != null ? th.FindSprite(name) : null;
+            if (themed != null) return themed;
+            return Procedural(name);
+        }
+
+        /// <summary>Tên mọi biểu tượng vẽ được bằng code (trình sinh scene xuất ra PNG).</summary>
+        public static readonly string[] Names =
+        {
+            "undo", "trash", "camera", "home", "back", "next", "play", "retry", "check", "close", "lock", "star", "eye",
+            "gear", "sound_on", "sound_off", "palette", "width", "clock", "magic", "shape", "letter", "both", "teach",
+            "hand", "trophy", "ai", "duel", "cube", "ar", "list", "user",
+        };
+
+        /// <summary>Biểu tượng vẽ bằng code (bỏ qua theme).</summary>
+        public static Sprite Procedural(string name)
+        {
             if (Cache.TryGetValue(name, out var s)) return s;
             var c = new IconCanvas(128);
             Draw(name, c);
@@ -28,6 +46,14 @@ namespace VeCuChiTay.UI
 
         /// <summary>Biểu tượng từ danh sách nét (ví dụ chữ cái, con vật), tự co vừa khung với lề 12%.</summary>
         public static Sprite FromStrokes(string key, IList<List<Vector2>> strokes, float thickness = 0.07f, int size = 128)
+        {
+            var th = UIThemeAsset.ActiveOrNull;
+            var themed = th != null ? th.FindSprite(key) : null;
+            if (themed != null) return themed;
+            return ProceduralFromStrokes(key, strokes, thickness, size);
+        }
+
+        public static Sprite ProceduralFromStrokes(string key, IList<List<Vector2>> strokes, float thickness = 0.07f, int size = 128)
         {
             if (Cache.TryGetValue(key, out var s)) return s;
             var c = new IconCanvas(size);

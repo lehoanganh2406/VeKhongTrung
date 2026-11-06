@@ -17,6 +17,7 @@ namespace VeCuChiTay.UI
     /// Chống kích hoạt lặp: sau khi kích hoạt (hoặc khi nút vừa xuất hiện dưới con trỏ),
     /// con trỏ phải rời khỏi nút rồi quay lại mới được dwell tiếp.
     /// </summary>
+    [ExecuteAlways]
     public class DwellButton : MonoBehaviour
     {
         static readonly List<DwellButton> All = new List<DwellButton>();
@@ -39,18 +40,51 @@ namespace VeCuChiTay.UI
 
         public bool Interactable = true;
         public bool Selected;
-        public Color NormalColor = UITheme.ButtonNormal;
-        public Color HoverColor = UITheme.ButtonHover;
-        public Color SelectedColor = UITheme.ButtonSelected;
         /// <summary>Nếu đặt: nút chỉ nhận con trỏ khi con trỏ nằm trong vùng này (danh sách cuộn).</summary>
         public RectTransform ClipRect;
         /// <summary>Có đổi màu nền theo trạng thái không (tắt cho nút dạng ô màu).</summary>
         public bool TintBackground = true;
 
-        public RectTransform Rect { get; private set; }
-        public Text Label { get; private set; }
-        public Image Background { get; private set; }
-        public Image Icon { get; set; }
+        // Màu: mặc định lấy từ theme (đổi UITheme.asset là mọi nút đổi theo); đặt màu riêng → dùng màu riêng.
+        [SerializeField] bool _customNormal, _customHover, _customSelected;
+        [Tooltip("Màu riêng nhưng là một màu của theme (ví dụ Bright3) → đổi theme là đổi theo")]
+        [SerializeField] ThemeColor _normalRole;
+        [SerializeField] Color _normalColor = Color.white, _hoverColor = Color.white, _selectedColor = Color.white;
+        [SerializeField] Image _background;
+        [SerializeField] Text _label;
+        [SerializeField] Image _icon;
+
+        public Color NormalColor
+        {
+            get => !_customNormal ? UITheme.ButtonNormal : _normalRole != ThemeColor.None ? UITheme.Get(_normalRole) : _normalColor;
+            set { _normalColor = value; _normalRole = UITheme.RoleOf(value); _customNormal = true; RefreshEditorColor(); }
+        }
+
+        /// <summary>Màu khi trỏ vào: riêng nếu đã đặt; nút màu riêng → sáng hơn 30%; còn lại theo theme.</summary>
+        public Color HoverColor
+        {
+            get => _customHover ? _hoverColor : _customNormal ? Color.Lerp(NormalColor, Color.white, 0.3f) : UITheme.ButtonHover;
+            set { _hoverColor = value; _customHover = true; }
+        }
+
+        public Color SelectedColor
+        {
+            get => _customSelected ? _selectedColor : UITheme.ButtonSelected;
+            set { _selectedColor = value; _customSelected = true; }
+        }
+
+        /// <summary>Bỏ màu riêng, quay về màu theme.</summary>
+        public void UseThemeColors()
+        {
+            _customNormal = _customHover = _customSelected = false;
+            _normalRole = ThemeColor.None;
+            RefreshEditorColor();
+        }
+
+        public RectTransform Rect => (RectTransform)transform;
+        public Text Label => _label;
+        public Image Background => _background;
+        public Image Icon { get => _icon; set => _icon = value; }
 
         Action _onClick;
         float _timer;
@@ -60,10 +94,16 @@ namespace VeCuChiTay.UI
 
         public void Setup(Image bg, Text label, Action onClick)
         {
-            Background = bg;
-            Label = label;
-            Rect = (RectTransform)transform;
+            _background = bg;
+            _label = label;
             _onClick = onClick;
+            RefreshEditorColor();
+        }
+
+        /// <summary>Trong Editor (chưa Play): tô màu nền ngay để xem trước.</summary>
+        void RefreshEditorColor()
+        {
+            if (!Application.isPlaying && _background != null) ApplyColor(false);
         }
 
         public void SetOnClick(Action onClick) => _onClick = onClick;
@@ -75,6 +115,12 @@ namespace VeCuChiTay.UI
 
         void OnEnable()
         {
+            if (!Application.isPlaying)
+            {
+                UIThemeAsset.Changed += RefreshEditorColor;
+                RefreshEditorColor();
+                return;
+            }
             if (!All.Contains(this)) All.Add(this);
             _timer = 0f;
             _requireExit = true;
@@ -84,6 +130,7 @@ namespace VeCuChiTay.UI
 
         void OnDisable()
         {
+            UIThemeAsset.Changed -= RefreshEditorColor;
             All.Remove(this);
             _timer = 0f;
             _pressed = false;
@@ -105,6 +152,7 @@ namespace VeCuChiTay.UI
 
         void Update()
         {
+            if (!Application.isPlaying) return;
             UpdateBounce();
             var input = HandInput.Instance;
             if (input == null || Rect == null) return;
@@ -173,7 +221,7 @@ namespace VeCuChiTay.UI
 
         void ApplyColor(bool hover)
         {
-            if (Background == null || !TintBackground && Interactable) return;
+            if (this == null || Background == null || !TintBackground && Interactable) return;
             Color c = !Interactable ? UITheme.ButtonDisabled
                 : Selected ? SelectedColor
                 : hover ? HoverColor

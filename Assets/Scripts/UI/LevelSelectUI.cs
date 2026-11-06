@@ -7,15 +7,18 @@ using VeCuChiTay.Levels;
 
 namespace VeCuChiTay.UI
 {
-    /// <summary>Màn "Chọn màn": lưới ô cuộn được; mỗi ô có hình xem trước, tên, 3 sao; màn chưa mở có ổ khóa.</summary>
+    /// <summary>
+    /// Màn "Chọn màn": lưới ô cuộn được; mỗi ô có hình xem trước, tên, 3 sao; màn chưa mở có ổ khóa.
+    /// Ô màn sinh lúc chạy từ prefab khuôn LevelCard (sửa bố cục ô ở Assets/Prefabs/UI/Templates/LevelCard.prefab).
+    /// </summary>
     public class LevelSelectUI : MonoBehaviour
     {
         static readonly Color StarOn = new Color(1f, 0.82f, 0.2f);
         static readonly Color StarOff = new Color(1f, 1f, 1f, 0.18f);
 
-        RectTransform _root;
-        ScrollArea _scroll;
-        Text _title;
+        [SerializeField] RectTransform _root;
+        [SerializeField] ScrollArea _scroll;
+        [SerializeField] Text _title;
         ThemeDefinition _theme;
         readonly List<GameObject> _cells = new List<GameObject>();
         readonly List<RectTransform> _cellRects = new List<RectTransform>();
@@ -36,9 +39,7 @@ namespace VeCuChiTay.UI
             UIFactory.AddShadow(_title);
 
             _scroll = ScrollArea.Create(_root, "Levels");
-            UIFactory.Stretch(_scroll.Viewport);
-            _scroll.Viewport.offsetMin = new Vector2(20, 10);
-            _scroll.Viewport.offsetMax = new Vector2(-20, -140);
+            UIFactory.Stretch(_scroll.Viewport, new Vector2(20, 10), new Vector2(-20, -140));
             _root.gameObject.SetActive(false);
         }
 
@@ -64,40 +65,60 @@ namespace VeCuChiTay.UI
             foreach (var l in theme.Levels)
             {
                 var level = l;
-                var b = UIFactory.CreateButton(_scroll.Content, "Level_" + l.Id, "", new Vector2(220, 250), () => LevelPicked?.Invoke(level), 26);
+                var go = UIFactory.FromTemplate(UITemplateLibrary.LevelCard, _scroll.Content, "Level_" + l.Id, BuildCardTemplate);
+                var b = go.GetComponent<DwellButton>();
+                b.SetOnClick(() => LevelPicked?.Invoke(level));
                 b.ClipRect = _scroll.Viewport;
                 b.NormalColor = Color.Lerp(theme.Color, Color.black, 0.15f);
                 b.HoverColor = theme.Color;
-
                 var preview = level.Type == LevelType.FreeCheck ? IconFactory.Get("teach")
                     : IconFactory.FromStrokes("level_" + l.Id, l.Strokes, 0.08f);
-                var img = UIFactory.CreateImage(b.Rect, "Preview", Color.white, preview);
-                img.preserveAspect = true;
-                img.rectTransform.anchorMin = new Vector2(0.12f, 0.38f);
-                img.rectTransform.anchorMax = new Vector2(0.88f, 0.95f);
-                img.rectTransform.offsetMin = img.rectTransform.offsetMax = Vector2.zero;
-
-                var lrt = b.Label.rectTransform;
-                b.Label.text = $"{l.Index + 1}. {l.Name}";
-                lrt.anchorMin = new Vector2(0f, 0.17f);
-                lrt.anchorMax = new Vector2(1f, 0.38f);
-                lrt.offsetMin = new Vector2(6, 0);
-                lrt.offsetMax = new Vector2(-6, 0);
-
-                for (int s = 0; s < 3; s++)
-                {
-                    var star = UIFactory.CreateImage(b.Rect, "Star" + s, StarOff, RenderUtil.Star);
-                    star.rectTransform.anchorMin = star.rectTransform.anchorMax = new Vector2(0.5f + (s - 1) * 0.24f, 0.09f);
-                    star.rectTransform.sizeDelta = new Vector2(40, 40);
-                }
-                var lockImg = UIFactory.CreateImage(b.Rect, "Lock", new Color(1, 1, 1, 0.95f), IconFactory.Get("lock"));
-                lockImg.preserveAspect = true;
-                lockImg.rectTransform.anchorMin = new Vector2(0.3f, 0.45f);
-                lockImg.rectTransform.anchorMax = new Vector2(0.7f, 0.9f);
-                lockImg.rectTransform.offsetMin = lockImg.rectTransform.offsetMax = Vector2.zero;
-                _cells.Add(b.gameObject);
+                var img = go.transform.Find("Preview")?.GetComponent<Image>();
+                if (img != null) img.sprite = preview;
+                if (b.Label != null) b.Label.text = $"{l.Index + 1}. {l.Name}";
+                _cells.Add(go);
                 _cellRects.Add(b.Rect);
             }
+        }
+
+        /// <summary>Bố cục ô màn (dùng để tạo prefab khuôn LevelCard và khi không có khuôn).</summary>
+        public static GameObject BuildCardTemplate(Transform parent)
+        {
+            var b = UIFactory.BuildButton(parent, "LevelCard");
+            b.Rect.sizeDelta = new Vector2(220, 250);
+            b.Label.fontSize = 26;
+            b.Label.resizeTextMaxSize = 26;
+            var ltg = b.Label.GetComponent<ThemedGraphic>();
+            if (ltg != null) { ltg.fontSize = ThemeFontSize.Custom; ltg.baseSize = 26; }
+            var img = UIFactory.CreateImage(b.Rect, "Preview", Color.white, IconFactory.Get("letter"));
+            img.preserveAspect = true;
+            var ptg = img.GetComponent<ThemedGraphic>();
+            if (ptg != null) ptg.color = ThemeColor.None;   // mờ đi khi màn bị khóa (code đặt)
+            var irt = img.rectTransform;
+            irt.anchorMin = new Vector2(0.12f, 0.38f);
+            irt.anchorMax = new Vector2(0.88f, 0.95f);
+            irt.offsetMin = irt.offsetMax = Vector2.zero;
+
+            var lrt = b.Label.rectTransform;
+            b.Label.text = "1. Màn";
+            lrt.anchorMin = new Vector2(0f, 0.17f);
+            lrt.anchorMax = new Vector2(1f, 0.38f);
+            lrt.offsetMin = new Vector2(6, 0);
+            lrt.offsetMax = new Vector2(-6, 0);
+
+            for (int s = 0; s < 3; s++)
+            {
+                var star = UIFactory.CreateImage(b.Rect, "Star" + s, StarOff, RenderUtil.Star);
+                star.rectTransform.anchorMin = star.rectTransform.anchorMax = new Vector2(0.5f + (s - 1) * 0.24f, 0.09f);
+                star.rectTransform.sizeDelta = new Vector2(40, 40);
+            }
+            var lockImg = UIFactory.CreateImage(b.Rect, "Lock", new Color(1, 1, 1, 0.95f), IconFactory.Get("lock"));
+            lockImg.preserveAspect = true;
+            var krt = lockImg.rectTransform;
+            krt.anchorMin = new Vector2(0.3f, 0.45f);
+            krt.anchorMax = new Vector2(0.7f, 0.9f);
+            krt.offsetMin = krt.offsetMax = Vector2.zero;
+            return b.gameObject;
         }
 
         void Refresh()
@@ -109,15 +130,21 @@ namespace VeCuChiTay.UI
                 bool unlocked = ProgressData.IsUnlocked(l);
                 int stars = ProgressData.GetStars(l.Id);
                 b.Interactable = unlocked;
-                _cells[i].transform.Find("Lock").gameObject.SetActive(!unlocked);
-                _cells[i].transform.Find("Preview").GetComponent<Image>().color = unlocked ? Color.white : new Color(1, 1, 1, 0.25f);
+                var tr = _cells[i].transform;
+                tr.Find("Lock")?.gameObject.SetActive(!unlocked);
+                var pv = tr.Find("Preview")?.GetComponent<Image>();
+                if (pv != null) pv.color = unlocked ? Color.white : new Color(1, 1, 1, 0.25f);
                 for (int s = 0; s < 3; s++)
-                    _cells[i].transform.Find("Star" + s).GetComponent<Image>().color = s < stars ? StarOn : StarOff;
+                {
+                    var st = tr.Find("Star" + s)?.GetComponent<Image>();
+                    if (st != null) st.color = s < stars ? StarOn : StarOff;
+                }
             }
         }
 
         void Update()
         {
+            if (_scroll == null) return;
             var size = _scroll.Viewport.rect.size;
             if (size == _lastSize || size.x < 10) return;
             _lastSize = size;

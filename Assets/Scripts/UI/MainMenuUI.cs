@@ -8,17 +8,38 @@ namespace VeCuChiTay.UI
 {
     /// <summary>
     /// Menu chính: lưới thẻ chế độ chơi (biểu tượng + tên, nhiều màu), nút Cài đặt và bật/tắt âm thanh.
-    /// Các chế độ được thêm bằng AddEntry() (GameBootstrap); lưới tự chọn 2–4 cột theo bề ngang màn hình.
+    /// Các thẻ chuẩn (Entries) được dựng sẵn trong Build → có trong prefab MainMenuScreen để chỉnh trong Editor;
+    /// lúc chạy GameScene chỉ gắn hành động (SetAction) và ẩn thẻ không dùng (SetEntryVisible).
+    /// Lưới tự chọn 2–4 cột theo bề ngang ([ExecuteAlways]: đổi tỉ lệ khung hình trong Editor là thấy ngay;
+    /// tắt "Auto Layout" để tự xếp thẻ bằng tay).
     /// </summary>
+    [ExecuteAlways]
     public class MainMenuUI : MonoBehaviour
     {
-        RectTransform _root, _grid;
-        DwellButton _soundBtn;
-        readonly List<DwellButton> _entries = new List<DwellButton>();
+        /// <summary>Thẻ chuẩn: id, tên, biểu tượng, chỉ số màu tươi trong theme.</summary>
+        public static readonly (string id, string label, string icon, int color)[] Entries =
+        {
+            ("free", "Tự do", "palette", 4),
+            ("kid", "Bé tập vẽ", "letter", 3),
+            ("ai_guess", "AI đoán hình", "ai", 5),
+            ("duel", "Thách đấu", "duel", 1),
+            ("collection", "Bộ sưu tập 3D", "cube", 6),
+            ("ar", "Triển lãm AR", "ar", 2),
+            ("quit", "Thoát", "close", 0),
+        };
+
+        [SerializeField] RectTransform _root, _grid;
+        [SerializeField] DwellButton _soundBtn, _settingsBtn;
+        [SerializeField] Text _subtitle;
+        [SerializeField] bool autoLayout = true;
+        [SerializeField] List<DwellButton> _entries = new List<DwellButton>();
+        readonly Dictionary<string, DwellButton> _byId = new Dictionary<string, DwellButton>();
         Vector2 _lastSize;
 
         public void Build(Transform parent, Action onSettings)
         {
+            _entries.Clear();
+            _byId.Clear();
             _root = UIFactory.CreateRect(parent, "MainMenu");
             UIFactory.Stretch(_root);
 
@@ -26,41 +47,55 @@ namespace VeCuChiTay.UI
                 TextAnchor.MiddleCenter, FontStyle.Bold);
             UIFactory.Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -40), new Vector2(1500, 120));
             UIFactory.AddShadow(title);
-            var sub = UIFactory.CreateText(_root, "Subtitle",
-                Application.isMobilePlatform ? "Chạm và vẽ bằng ngón tay — AI sẽ đoán bé vẽ gì!"
-                                             : "Vẽ bằng ngón tay trên không trung hoặc bằng chuột — AI sẽ đoán bé vẽ gì!",
-                30, UITheme.TextDim);
-            UIFactory.Place(sub.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -150), new Vector2(1600, 50));
+            _subtitle = UIFactory.CreateText(_root, "Subtitle", "", 30, UITheme.TextDim);
+            UIFactory.Place(_subtitle.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -150), new Vector2(1600, 50));
+            // Phụ đề theo nền tảng (logic) → luôn đặt lại
+            _subtitle.text = Application.isMobilePlatform ? "Chạm và vẽ bằng ngón tay — AI sẽ đoán bé vẽ gì!"
+                                                         : "Vẽ bằng ngón tay trên không trung hoặc bằng chuột — AI sẽ đoán bé vẽ gì!";
 
             var icon = UIMetrics.AtLeast(new Vector2(110, 110));
-            var gear = UIFactory.CreateIconButton(_root, "Settings", "gear", "", icon, onSettings);
-            UIFactory.Place(gear.Rect, new Vector2(1f, 1f), new Vector2(-24, -24), icon);
+            _settingsBtn = UIFactory.CreateIconButton(_root, "Settings", "gear", "", icon, onSettings);
+            UIFactory.Place(_settingsBtn.Rect, new Vector2(1f, 1f), new Vector2(-24, -24), icon);
             _soundBtn = UIFactory.CreateIconButton(_root, "Sound", "sound_on", "", icon, ToggleSound);
             UIFactory.Place(_soundBtn.Rect, new Vector2(1f, 1f), new Vector2(-48 - icon.x, -24), icon);
             RefreshSound();
+            GameSettings.Changed -= RefreshSound;
             GameSettings.Changed += RefreshSound;
 
             _grid = UIFactory.CreateRect(_root, "Grid");
-            _grid.anchorMin = new Vector2(0f, 0f);
-            _grid.anchorMax = new Vector2(1f, 1f);
-            _grid.offsetMin = new Vector2(40, 30);
-            _grid.offsetMax = new Vector2(-40, -210);
+            UIFactory.Anchors(_grid, Vector2.zero, Vector2.one, new Vector2(40, 30), new Vector2(-40, -210));
+
+            foreach (var e in Entries) _byId[e.id] = AddEntry(e.label, e.icon, UITheme.Bright[e.color % UITheme.Bright.Length], null);
         }
 
         void OnDestroy() => GameSettings.Changed -= RefreshSound;
 
-        /// <summary>Thêm một thẻ chế độ chơi.</summary>
+        /// <summary>Thêm một thẻ chế độ chơi (hoặc dùng lại thẻ cùng tên đã có trong scene).</summary>
         public DwellButton AddEntry(string label, string icon, Color color, Action onClick)
         {
             var b = UIFactory.CreateIconButton(_grid, "Mode_" + label, icon, label, new Vector2(300, 220), onClick);
-            b.NormalColor = color;
-            b.HoverColor = Color.Lerp(color, Color.white, 0.3f);
-            b.Label.fontSize = 34;
-            b.Label.resizeTextMaxSize = 34;
-            _entries.Add(b);
+            if (UIFactory.IsNew(b))
+            {
+                b.NormalColor = color;
+                b.Label.fontSize = UITheme.ScaleFontSize(34);
+                b.Label.resizeTextMaxSize = b.Label.fontSize;
+                var tg = b.Label.GetComponent<ThemedGraphic>();
+                if (tg != null) { tg.fontSize = ThemeFontSize.Custom; tg.baseSize = 34; }
+            }
+            if (!_entries.Contains(b)) _entries.Add(b);
             _lastSize = Vector2.zero;
             return b;
         }
+
+        /// <summary>Gắn hành động cho thẻ chuẩn (id trong Entries).</summary>
+        public void SetAction(string id, Action onClick)
+        {
+            if (_byId.TryGetValue(id, out var b)) b.SetOnClick(onClick);
+        }
+
+        public DwellButton Entry(string id) => _byId.TryGetValue(id, out var b) ? b : null;
+
+        public void SetEntryVisible(string id, bool v) => SetEntryVisible(Entry(id), v);
 
         /// <summary>Ẩn/hiện một thẻ (ví dụ "Triển lãm AR" khi thiết bị không hỗ trợ AR).</summary>
         public void SetEntryVisible(DwellButton b, bool v)
@@ -74,11 +109,14 @@ namespace VeCuChiTay.UI
 
         void Update()
         {
-            if (_grid == null) return;
+            if (_grid == null || !autoLayout) return;
             var size = _grid.rect.size;
-            if (size == _lastSize || size.x < 10 || _entries.Count == 0) return;
+            if (size == _lastSize || size.x < 10) return;
+            _entries.RemoveAll(e => e == null);
+            var shown = _entries.FindAll(e => e.gameObject.activeSelf);
+            if (shown.Count == 0) return;
             _lastSize = size;
-            int n = _entries.Count;
+            int n = shown.Count;
             int cols = Mathf.Clamp(Mathf.FloorToInt(size.x / 380f), 2, 4);
             if (n <= cols) cols = n;
             int rows = Mathf.CeilToInt(n / (float)cols);
@@ -92,11 +130,19 @@ namespace VeCuChiTay.UI
                 int r = i / cols, c = i % cols;
                 int inRow = Mathf.Min(cols, n - r * cols);
                 float rowW = inRow * w + (inRow - 1) * gap;
-                var rt = _entries[i].Rect;
-                rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0f, 1f);
-                rt.anchoredPosition = new Vector2((size.x - rowW) / 2f + c * (w + gap), -(size.y - totalH) / 2f - r * (h + gap));
-                rt.sizeDelta = new Vector2(w, h);
+                var rt = shown[i].Rect;
+                var pos = new Vector2((size.x - rowW) / 2f + c * (w + gap), -(size.y - totalH) / 2f - r * (h + gap));
+                if (rt.anchorMin != new Vector2(0f, 1f)) rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0f, 1f);
+                if (rt.anchoredPosition != pos) rt.anchoredPosition = pos;
+                if (rt.sizeDelta != new Vector2(w, h)) rt.sizeDelta = new Vector2(w, h);
             }
+        }
+
+        /// <summary>Xếp lại ngay (trình sinh scene gọi trước khi lưu prefab).</summary>
+        public void ForceLayout()
+        {
+            _lastSize = Vector2.zero;
+            Update();
         }
 
         void ToggleSound()

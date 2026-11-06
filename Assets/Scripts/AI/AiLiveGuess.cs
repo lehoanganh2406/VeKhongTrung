@@ -13,13 +13,19 @@ namespace VeCuChiTay.AI
     public class AiLiveGuess : MonoBehaviour
     {
         FreeDrawMode _free;
-        RectTransform _root;
-        Text _text;
+        [SerializeField] RectTransform _root;
+        [SerializeField] Text _text;
         int _seenVersion = -1;
 
         public void Init(Transform parent, FreeDrawMode free)
         {
             _free = free;
+            BuildUI(parent);
+        }
+
+        /// <summary>Dựng nhãn (trình sinh scene gọi để tạo prefab AiLiveGuessScreen).</summary>
+        public void BuildUI(Transform parent)
+        {
             var bg = UIFactory.CreateRoundedPanel(parent, "AiLiveGuess", new Color(0.1f, 0.13f, 0.24f, 0.85f));
             _root = bg.rectTransform;
             UIFactory.Place(_root, new Vector2(0.5f, 1f), new Vector2(0, -12), new Vector2(620, 70));
@@ -30,6 +36,7 @@ namespace VeCuChiTay.AI
 
         void Update()
         {
+            if (_root == null) return;
             var clf = DrawingClassifier.Instance;
             bool show = _free != null && _free.Active && GameSettings.Current.aiGuess && clf != null && clf.IsReady
                         && !_free.TeachMode && _free.Drawing.Strokes.Count > 0;

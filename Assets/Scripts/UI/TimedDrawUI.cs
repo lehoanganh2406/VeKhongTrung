@@ -14,10 +14,10 @@ namespace VeCuChiTay.UI
     /// </summary>
     public class TimedDrawUI : MonoBehaviour
     {
-        RectTransform _root, _top, _side, _result, _opponentBox;
-        Text _prompt, _timer, _center, _status, _resultTitle, _resultDetail, _myCaption, _oppCaption, _oppName;
-        UIStrokeGraphic _oppLive, _resMine, _resOpp;
-        DwellButton _primary, _secondary;
+        [SerializeField] RectTransform _root, _top, _side, _result, _opponentBox;
+        [SerializeField] Text _prompt, _timer, _center, _status, _resultTitle, _resultDetail, _myCaption, _oppCaption, _oppName;
+        [SerializeField] UIStrokeGraphic _oppLive, _resMine, _resOpp;
+        [SerializeField] DwellButton _primary, _secondary;
         float _centerHideAt;
 
         public AiGuessBar Guess { get; private set; }
@@ -36,45 +36,39 @@ namespace VeCuChiTay.UI
             // --- Thanh trên ---
             var top = UIFactory.CreatePanel(_root, "Top", new Color(0.12f, 0.16f, 0.28f, 0.9f));
             _top = top.rectTransform;
-            _top.anchorMin = new Vector2(0f, 1f);
-            _top.anchorMax = new Vector2(1f, 1f);
-            _top.pivot = new Vector2(0.5f, 1f);
-            _top.sizeDelta = new Vector2(0f, btn + 20f);
+            UIFactory.Layout(_top, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(0f, btn + 20f));
             UIHitTest.Register(_top);
             var back = UIFactory.CreateIconButton(_top, "Back", "back", "", Vector2.one * btn, () => BackClicked?.Invoke());
             UIFactory.Place(back.Rect, new Vector2(0f, 0.5f), new Vector2(10, 0), back.Rect.sizeDelta);
             _prompt = UIFactory.CreateText(_top, "Prompt", "", 52, UITheme.Accent, TextAnchor.MiddleCenter, FontStyle.Bold);
-            UIFactory.Stretch(_prompt.rectTransform);
-            _prompt.rectTransform.offsetMin = new Vector2(btn + 30, 0);
-            _prompt.rectTransform.offsetMax = new Vector2(-(btn * 2 + 260), 0);
+            UIFactory.Stretch(_prompt.rectTransform, new Vector2(btn + 30, 0), new Vector2(-(btn * 2 + 260), 0));
             UIFactory.AddShadow(_prompt);
             var clear = UIFactory.CreateIconButton(_top, "Clear", "trash", "", Vector2.one * btn, () => ClearClicked?.Invoke());
             UIFactory.Place(clear.Rect, new Vector2(1f, 0.5f), new Vector2(-10, 0), clear.Rect.sizeDelta);
             _timer = UIFactory.CreateText(_top, "Timer", "", 64, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
             UIFactory.Place(_timer.rectTransform, new Vector2(1f, 0.5f), new Vector2(-btn - 30, 0), new Vector2(220, btn));
+            UIFactory.MarkSection(_timer, "Timer");
+            var timerTheme = _timer.GetComponent<ThemedGraphic>();
+            if (timerTheme != null && UIFactory.IsNew(_timer)) timerTheme.color = ThemeColor.None;   // màu đổi theo thời gian
 
             // --- Cột phải: AI đoán + nét đối thủ ---
             var side = UIFactory.CreateRect(_root, "Side");
             _side = side;
-            _side.anchorMin = new Vector2(1f, 0f);
-            _side.anchorMax = new Vector2(1f, 1f);
-            _side.pivot = new Vector2(1f, 1f);
-            _side.anchoredPosition = new Vector2(-10f, -(btn + 30f));
-            _side.sizeDelta = new Vector2(400f, -(btn + 40f));
+            UIFactory.Layout(_side, new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(1f, 1f),
+                new Vector2(-10f, -(btn + 30f)), new Vector2(400f, -(btn + 40f)));
             Guess = AiGuessBar.Create(_side, new Vector2(400, 230));
             UIFactory.Place(Guess.Root, new Vector2(0.5f, 1f), Vector2.zero, new Vector2(400, 230));
             UIHitTest.Register(Guess.Root);
 
             var box = UIFactory.CreateRoundedPanel(_side, "Opponent", new Color(1f, 1f, 1f, 0.92f));
             _opponentBox = box.rectTransform;
+            UIFactory.MarkSection(box, "OpponentFrame");
             UIFactory.Place(_opponentBox, new Vector2(0.5f, 1f), new Vector2(0, -245), new Vector2(400, 400));
             UIHitTest.Register(_opponentBox);
             _oppName = UIFactory.CreateText(_opponentBox, "Name", "", 28, new Color(0.15f, 0.2f, 0.35f), TextAnchor.UpperCenter, FontStyle.Bold);
-            UIFactory.Stretch(_oppName.rectTransform);
-            _oppName.rectTransform.offsetMax = new Vector2(0, -8);
+            UIFactory.Stretch(_oppName.rectTransform, Vector2.zero, new Vector2(0, -8));
             _oppLive = UIStrokeGraphic.Create(_opponentBox, "Live", new Color(0.2f, 0.25f, 0.45f), 5f);
-            UIFactory.Stretch(_oppLive.rectTransform);
-            _oppLive.rectTransform.offsetMax = new Vector2(0, -44);
+            UIFactory.Stretch(_oppLive.rectTransform, Vector2.zero, new Vector2(0, -44));
             _oppLive.FixedSpace = new Rect(0, 0, 1000, 1000);
 
             // --- Chữ giữa màn hình ---
@@ -93,6 +87,7 @@ namespace VeCuChiTay.UI
         {
             var bg = UIFactory.CreateRoundedPanel(_root, "Result", new Color(0.13f, 0.17f, 0.3f, 0.97f));
             _result = bg.rectTransform;
+            UIFactory.MarkSection(bg, "DuelResult");
             UIFactory.Place(_result, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1400, 860));
             UIHitTest.Register(_result);
             _resultTitle = UIFactory.CreateText(_result, "Title", "", 80, UITheme.Accent, TextAnchor.MiddleCenter, FontStyle.Bold);
@@ -106,17 +101,15 @@ namespace VeCuChiTay.UI
                 var frame = UIFactory.CreateRoundedPanel(_result, "Frame" + i, new Color(1f, 1f, 1f, 0.95f));
                 UIFactory.Place(frame.rectTransform, new Vector2(0.5f, 1f), new Vector2(i == 0 ? -330 : 330, -280), new Vector2(560, 330));
                 var g = UIStrokeGraphic.Create(frame.transform, "Drawing", i == 0 ? new Color(0.15f, 0.35f, 0.85f) : new Color(0.85f, 0.25f, 0.3f), 6f);
-                UIFactory.Stretch(g.rectTransform);
-                g.rectTransform.offsetMax = new Vector2(0, -46);
+                UIFactory.Stretch(g.rectTransform, Vector2.zero, new Vector2(0, -46));
                 var cap = UIFactory.CreateText(frame.transform, "Caption", "", 28, new Color(0.15f, 0.2f, 0.35f), TextAnchor.UpperCenter, FontStyle.Bold);
-                UIFactory.Stretch(cap.rectTransform);
-                cap.rectTransform.offsetMax = new Vector2(0, -8);
+                UIFactory.Stretch(cap.rectTransform, Vector2.zero, new Vector2(0, -8));
                 if (i == 0) { _resMine = g; _myCaption = cap; } else { _resOpp = g; _oppCaption = cap; }
             }
 
             var size = new Vector2(Mathf.Max(380f, btn * 3f), btn);
             _primary = UIFactory.CreateButton(_result, "Primary", "Chơi tiếp", size, () => PrimaryClicked?.Invoke(), 40);
-            _primary.NormalColor = UITheme.Bright[3];
+            if (UIFactory.IsNew(_primary)) _primary.NormalColor = UITheme.Bright[3];
             UIFactory.Place(_primary.Rect, new Vector2(0.5f, 0f), new Vector2(-size.x / 2 - 20, 30), size);
             _secondary = UIFactory.CreateButton(_result, "Secondary", "Menu", size, () => SecondaryClicked?.Invoke(), 40);
             UIFactory.Place(_secondary.Rect, new Vector2(0.5f, 0f), new Vector2(size.x / 2 + 20, 30), size);

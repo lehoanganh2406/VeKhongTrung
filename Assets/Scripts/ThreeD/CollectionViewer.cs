@@ -17,9 +17,9 @@ namespace VeCuChiTay.ThreeD
         Stage3D _stage;
         Transform _root, _pivot;
         GameObject _drawing;
-        RectTransform _ui;
-        Text _title, _note, _empty;
-        DwellButton _arBtn;
+        [SerializeField] RectTransform _ui;
+        [SerializeField] Text _title, _note, _empty;
+        [SerializeField] DwellButton _arBtn;
         int _index;
         float _yaw, _pitch, _velYaw, _velPitch, _idle, _zoom = 1f;
         Vector2 _lastPointer;
@@ -46,7 +46,8 @@ namespace VeCuChiTay.ThreeD
             BuildUI(uiParent);
         }
 
-        void BuildUI(Transform parent)
+        /// <summary>Dựng giao diện 2D (trình sinh scene gọi để tạo prefab CollectionScreen).</summary>
+        public void BuildUI(Transform parent)
         {
             _ui = UIFactory.CreateRect(parent, "CollectionUI");
             UIFactory.Stretch(_ui);
@@ -74,13 +75,13 @@ namespace VeCuChiTay.ThreeD
                 var cur = Current;
                 if (cur != null) ConfirmDialog.Show($"Xóa bức vẽ \"{cur.title}\"?", () => { CollectionStore.Remove(cur.id); Show(_index); });
             });
-            del.NormalColor = UITheme.Bright[0];
+            if (UIFactory.IsNew(del)) del.NormalColor = UITheme.Bright[0];
             UIFactory.Place(del.Rect, new Vector2(0.5f, 0f), new Vector2(-btn * 1.0f, 30), del.Rect.sizeDelta);
             _arBtn = UIFactory.CreateIconButton(_ui, "AR", "ar", "Xem trong AR", new Vector2(btn * 2.4f, btn), () =>
             {
                 if (Current != null) ViewInArRequested?.Invoke(Current);
             });
-            _arBtn.NormalColor = UITheme.Bright[5];
+            if (UIFactory.IsNew(_arBtn)) _arBtn.NormalColor = UITheme.Bright[5];
             UIFactory.Place(_arBtn.Rect, new Vector2(0.5f, 0f), new Vector2(btn * 1.1f, 30), _arBtn.Rect.sizeDelta);
             UIHitTest.Register(_ui);   // không vẽ khi ở màn này
             _ui.gameObject.SetActive(false);

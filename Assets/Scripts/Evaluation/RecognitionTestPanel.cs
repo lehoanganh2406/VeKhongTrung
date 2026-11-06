@@ -18,9 +18,9 @@ namespace VeCuChiTay.Evaluation
     /// </summary>
     public class RecognitionTestPanel : MonoBehaviour
     {
-        RectTransform _panel;
-        Text _stats;
-        GlyphPicker _picker;
+        [SerializeField] RectTransform _panel;
+        [SerializeField] Text _stats;
+        [SerializeField] GlyphPicker _picker;
 
         FreeDrawMode _free;
         GameFlow _flow;
@@ -44,16 +44,13 @@ namespace VeCuChiTay.Evaluation
             _panel.gameObject.SetActive(false);
         }
 
-        void Build(Transform parent)
+        /// <summary>Dựng giao diện (trình sinh scene gọi để tạo prefab RecognitionTestScreen).</summary>
+        public void Build(Transform parent)
         {
             const float w = 560f, pad = 16f;
             var bg = UIFactory.CreateRoundedPanel(parent, "RecognitionTest", UITheme.PanelColor);
             _panel = bg.rectTransform;
-            _panel.anchorMin = new Vector2(1f, 0f);
-            _panel.anchorMax = new Vector2(1f, 1f);
-            _panel.pivot = new Vector2(1f, 0.5f);
-            _panel.anchoredPosition = new Vector2(-8f, 0f);
-            _panel.sizeDelta = new Vector2(w, -16f);
+            UIFactory.Layout(_panel, new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(1f, 0.5f), new Vector2(-8f, 0f), new Vector2(w, -16f));
             UIHitTest.Register(_panel);
             PlayArea.Instance?.RegisterOccluder(_panel);
 
@@ -63,20 +60,13 @@ namespace VeCuChiTay.Evaluation
 
             // Lưới chọn ký tự (nửa trên)
             var area = UIFactory.CreateRect(_panel, "PickerArea");
-            area.anchorMin = new Vector2(0f, 0.5f);
-            area.anchorMax = new Vector2(1f, 1f);
-            area.offsetMin = new Vector2(pad, 0f);
-            area.offsetMax = new Vector2(-pad, -70f);
+            UIFactory.Anchors(area, new Vector2(0f, 0.5f), Vector2.one, new Vector2(pad, 0f), new Vector2(-pad, -70f));
             _picker = GlyphPicker.Create(area);
             _picker.Picked += Select;
 
             _stats = UIFactory.CreateText(_panel, "Stats", "", 24, Color.white, TextAnchor.UpperLeft);
-            var srt = _stats.rectTransform;
-            srt.anchorMin = new Vector2(0f, 0f);
-            srt.anchorMax = new Vector2(1f, 0.5f);
-            srt.offsetMin = new Vector2(pad, 100f);
-            srt.offsetMax = new Vector2(-pad, -10f);
-            _stats.verticalOverflow = VerticalWrapMode.Truncate;
+            UIFactory.Anchors(_stats.rectTransform, Vector2.zero, new Vector2(1f, 0.5f), new Vector2(pad, 100f), new Vector2(-pad, -10f));
+            if (UIFactory.IsNew(_stats)) _stats.verticalOverflow = VerticalWrapMode.Truncate;
 
             var size = new Vector2(w - 2 * pad, Mathf.Max(70f, UIMetrics.MinTouch));
             var reset = UIFactory.CreateButton(_panel, "Reset", "Đặt lại", size, ResetStats, 28);
@@ -88,6 +78,7 @@ namespace VeCuChiTay.Evaluation
 
         void Update()
         {
+            if (_free == null) return;
             if (Visible && (_aiRefresh += Time.unscaledDeltaTime) > 0.5f) { _aiRefresh = 0f; Refresh(); }
             if (InputCompat.KeyDown(KeyCode.F1)) Toggle();
             if (Visible && !_free.Active) _panel.gameObject.SetActive(false);
