@@ -3,8 +3,8 @@ using NUnit.Framework;
 using UnityEngine;
 using VeCuChiTay.Core;
 using VeCuChiTay.Play;
+using VeCuChiTay.Shapes;
 using VeCuChiTay.Recognition;
-using VeCuChiTay.Challenge;
 
 namespace VeCuChiTay.Tests
 {
@@ -89,7 +89,7 @@ namespace VeCuChiTay.Tests
                     {
                         var t = new List<Vector2>();
                         foreach (var p in st) t.Add(p * 6f);
-                        targets.Add(TemplateLibrary.Densify(t));
+                        targets.Add(StrokeMath.Densify(t));
                     }
                     float size = Mathf.Max(1f, RecognitionPipeline.BoundsOf(targets).size.magnitude);
                     float tol = GameConfig.TraceTolerance[diff] * size;

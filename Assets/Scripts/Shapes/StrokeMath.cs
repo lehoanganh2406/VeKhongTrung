@@ -340,5 +340,29 @@ namespace VeCuChiTay.Shapes
             else result[result.Count - 1] = q;
             return result;
         }
-    }
+    
+        /// <summary>Resample theo khoảng cách cố định (số điểm = độ dài / spacing + 1, tối thiểu 2).</summary>
+        public static List<Vector2> ResampleBySpacing(IList<Vector2> pts, float spacing)
+        {
+            if (pts.Count == 1) return new List<Vector2> { pts[0] };
+            float len = PathLength(pts);
+            int n = Mathf.Max(2, Mathf.CeilToInt(len / spacing) + 1);
+            return Resample(pts, n);
+        }
+
+        /// <summary>Chèn thêm điểm trên từng đoạn để khoảng cách ≤ spacing, GIỮ NGUYÊN các đỉnh (góc sắc).</summary>
+        public static List<Vector2> Densify(List<Vector2> poly, float spacing = 0.05f)
+        {
+            var result = new List<Vector2>();
+            if (poly.Count == 0) return result;
+            result.Add(poly[0]);
+            for (int i = 1; i < poly.Count; i++)
+            {
+                Vector2 a = poly[i - 1], b = poly[i];
+                int n = Mathf.Max(1, Mathf.CeilToInt(Vector2.Distance(a, b) / spacing));
+                for (int k = 1; k <= n; k++) result.Add(Vector2.Lerp(a, b, k / (float)n));
+            }
+            return result;
+        }
+}
 }

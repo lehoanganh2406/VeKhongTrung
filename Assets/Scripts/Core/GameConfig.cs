@@ -95,20 +95,8 @@ namespace VeCuChiTay.Core
         public static float MorphDuration = 0.3f;
         public static float ShapeLabelDuration = 1.5f;
 
-        // ---------------- Vẽ theo mẫu ----------------
+        // ---------------- Đồng hồ màn chơi (mặc định tắt, xem ChallengeTimerEnabled) ----------------
         public static float ChallengeTime = 30f;
-        public static int CountdownSeconds = 3;
-        public static float TemplateSize = 6f;
-        public static float AccuracyWeight = 0.7f;
-        public static float CoverageWeight = 0.3f;
-        /// <summary>Khoảng cách trung bình bằng tỉ lệ này * kích thước mẫu thì accuracy = 0.</summary>
-        public static float AccuracyTolerance = 0.12f;
-        /// <summary>Điểm mẫu coi là "được tô" nếu cách nét người chơi không quá tỉ lệ này * kích thước mẫu.</summary>
-        public static float CoverageRadiusRatio = 0.05f;
-        public static float HeatGreenRatio = 0.03f;
-        public static float HeatYellowRatio = 0.07f;
-        public static float Star3 = 85f, Star2 = 65f, Star1 = 40f;
-        public static float DashLength = 0.22f, DashGap = 0.16f;
 
         // ---------------- Bé tập vẽ (tô từng nét) — chỉ số mảng theo độ khó Dễ / Vừa / Khó ----------------
         /// <summary>Khoảng cách trung bình tối đa (tỉ lệ kích thước màn) để một nét được tính là đúng.</summary>

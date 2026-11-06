@@ -16,7 +16,7 @@ namespace VeCuChiTay.Core
     ///   CollectionStore...) là lớp tĩnh tự nạp khi dùng lần đầu.
     ///
     /// Đặt trong scene Boot (scene đầu tiên); Start() mở scene Main. Mở thẳng scene Main để chỉnh/Play cũng được:
-    /// GameScene gọi GameBootstrap.Ensure() để tự tạo dịch vụ. Scene cũ chỉ có GameBootstrap (SampleScene)
+    /// GameScene gọi GameBootstrap.Ensure() để tự tạo dịch vụ. Scene nào chỉ có GameBootstrap
     /// → nếu chưa sinh scene Main, tự dựng toàn bộ game bằng code như phiên bản trước.
     /// </summary>
     [DefaultExecutionOrder(-1000)]

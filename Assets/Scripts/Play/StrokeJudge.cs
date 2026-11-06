@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using UnityEngine;
-using VeCuChiTay.Challenge;
 using VeCuChiTay.Shapes;
 
 namespace VeCuChiTay.Play
@@ -34,12 +33,12 @@ namespace VeCuChiTay.Play
             bool targetIsDot = targetLen < tolerance * 1.5f;
             if (!targetIsDot && playerLen < Mathf.Min(0.15f * targetLen, tolerance)) { v.TooShort = true; return v; }
 
-            var pp = ScoreCalculator.ResampleBySpacing(player, 0.04f);
+            var pp = StrokeMath.ResampleBySpacing(player, 0.04f);
             float sum = 0f;
             foreach (var p in pp) sum += StrokeMath.DistanceToPolyline(p, target, false);
             v.MeanDistance = sum / pp.Count;
 
-            var tp = ScoreCalculator.ResampleBySpacing(target, 0.08f);
+            var tp = StrokeMath.ResampleBySpacing(target, 0.08f);
             float radius = tolerance;
             int covered = 0;
             foreach (var p in tp) if (StrokeMath.DistanceToPolyline(p, pp, false) <= radius) covered++;

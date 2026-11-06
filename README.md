@@ -350,6 +350,7 @@ Cài đặt (bánh răng): Điều khiển (Tự động / Camera / Chuột-Ch�
   CameraCoords, Placement. Kết quả hiện tại của bộ nhận dạng: chữ in hoa 96.8%, chữ thường + tiếng Việt 98.2%,
   chữ số 100%, hình 90.7%.
 - Python: `python -m unittest test_gesture_logic.py`.
+- Đã dọn file không dùng (scene SampleScene, code "Vẽ theo mẫu" Phase 4 cũ, cache) — danh sách và lý do trong AGENTS.md mục "Dọn dẹp".
 
 `persistentDataPath`: macOS `~/Library/Application Support/DefaultCompany/VeCuChiTay/`,
 Windows `%USERPROFILE%\AppData\LocalLow\DefaultCompany\VeCuChiTay\`, Android `/storage/emulated/0/Android/data/<id>/files/`.

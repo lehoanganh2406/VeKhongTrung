@@ -3,7 +3,6 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using VeCuChiTay.Audio;
-using VeCuChiTay.Challenge;
 using VeCuChiTay.Core;
 using VeCuChiTay.Drawing;
 using VeCuChiTay.Effects;
@@ -145,7 +144,7 @@ namespace VeCuChiTay.Play
                 GameConfig.LevelMaxHeight * 1.8f / Mathf.Max(0.01f, b.width));
             _placement = PlayArea.Instance != null ? PlayArea.Instance.Fit(b, maxScale) : new Placement(b.center, maxScale, Vector2.zero);
             _targets.Clear();
-            foreach (var s in Level.Strokes) _targets.Add(TemplateLibrary.Densify(_placement.Apply(s)));
+            foreach (var s in Level.Strokes) _targets.Add(StrokeMath.Densify(_placement.Apply(s)));
             Rect placed = RecognitionPipeline.BoundsOf(_targets);
             float size = Mathf.Max(1f, placed.size.magnitude);
             int d = (int)GameSettings.Current.difficulty;

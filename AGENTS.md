@@ -30,7 +30,7 @@ Assets/Scripts/ (assembly VeCuChiTay.asmdef)
   Input/      UDPReceiver (thread nền), HandInput (tay/chuột dự phòng), CursorSmoother, InputCompat
   Drawing/    DrawingManager, Stroke (LineRenderer), FreeDrawMode, PngExporter
   Shapes/     StrokeMath, ShapeRecognizer, ShapeBeautifier, HoldDetector, ShapeResult
-  Challenge/  TemplateLibrary, TemplateRenderer, ScoreCalculator, ChallengeManager, ProgressStore
+  (Challenge/ của Phase 4 đã xóa — thay bằng Play/KidPlayController; xem mục "Dọn dẹp")
   UI/         UIFactory, DwellButton, CursorView, Toolbar, MainMenu, ...
   Audio/ Effects/ Evaluation/  (Phase 5)
 Assets/Tests/EditMode/  unit test NUnit (ShapeRecognizer...)
@@ -149,7 +149,7 @@ Assets/Tests/EditMode/  unit test NUnit (ShapeRecognizer...)
 - Phần thưởng: `Confetti` (pháo giấy), `StarBurst` (3 sao), `Stickers` (con vật, mở theo tổng sao `StickerThresholds`),
   `StickerBookUI` (nút cúp ở màn chủ đề), tô màu tươi bức vẽ, câu khen ngẫu nhiên `GameConfig.Praises`.
 - Nút bật/tắt âm thanh ở menu và HUD (GameSettings.soundOn). Nút bo tròn + nảy khi bấm (DwellButton).
-- Legacy giữ lại làm tiện ích: `Challenge/ScoreCalculator`, `TemplateShape`, `TemplateLibrary` (Densify, test).
+- Legacy Challenge/ (ScoreCalculator, TemplateShape, TemplateLibrary) đã xóa; `StrokeMath.ResampleBySpacing` / `StrokeMath.Densify` thay thế.
 
 ## Tự do (Phase E)
 - Thanh công cụ: Màu (popup) · Độ dày · Hoàn tác · Xóa hết · Lưu ảnh · Thời gian giữ · **Tự nhận** (bật/tắt nắn) ·
@@ -334,4 +334,16 @@ CNN tự train chấm thắng thua (phía server).
 - Unity 6.3 batchmode trên project thật: sinh 72 PNG, theme, 6 khuôn, 20 màn hình, 9 phần, Boot + Main, Build Profiles.
   Chạy lại: chỉ tạo file bị xóa, chỉnh tay trong prefab giữ nguyên (so md5).
 - Build macOS (Boot+Main) + `-airdrawSmoke`: 13 bước OK, 0 lỗi, 0 object trùng tên, theme = UITheme.
-  Build chỉ SampleScene (đường dự phòng dựng bằng code): 13 bước OK, 0 lỗi.
+  Build chỉ scene có GameBootstrap (đường dự phòng dựng bằng code): 13 bước OK, 0 lỗi.
+
+
+## Dọn dẹp (chore: remove unused files)
+- Đã xóa: `Assets/Scenes/SampleScene.unity` (Boot/Main thay thế; gỡ khỏi Build Profiles), `Assets/Scripts/Challenge/`
+  (chế độ "Vẽ theo mẫu" Phase 4: ScoreCalculator, TemplateLibrary, TemplateShape — 2 hàm còn dùng chuyển sang StrokeMath),
+  `Tests/EditMode/ScoreCalculatorTests.cs`, 12 trường GameConfig khối "Vẽ theo mẫu" (giữ ChallengeTime), cache Python
+  (`__pycache__`, `.pytest_cache`), `.DS_Store`.
+- Giữ có chủ đích: script điểm vào không ai gọi trực tiếp (menu Editor, factory tự đăng ký RuntimeInitializeOnLoad,
+  SmokeTest), Settings URP/XR (kể cả Lit2DSceneTemplate + Settings/Scenes/URP2DSceneTemplate.unity), InputSystem_Actions
+  (EditorBuildSettings tham chiếu), model AI, StreamingAssets, ml/, server/, docs/, PythonTracker/venv, wheels.
+- Cách rà: script → tìm tên kiểu trong mọi .cs khác (bỏ qua chính nó và test); asset → GUID trong .prefab/.unity/.asset.
+- Test sau dọn: C# 144/144 (bớt 14 test của ScoreCalculator), ml 6, ai-service 10, Nakama 5, tracker OK.
