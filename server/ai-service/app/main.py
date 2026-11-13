@@ -7,6 +7,9 @@ Dùng CHUNG rasterizer/scoring với pipeline train (ml/quickdraw_ml) → kết 
   GET  /categories       danh sách đề
   GET  /health
   POST /archive          (tùy chọn) lưu PNG bức vẽ thắng lên S3 khi ARCHIVE_S3_BUCKET được đặt
+  --- nội bộ (chỉ Nakama gọi, header X-Internal-Token = INTERNAL_TOKEN) ---
+  POST   /internal/mail                  gửi email (mã quên mật khẩu) qua SMTP
+  DELETE /internal/user/{user_id}/files  xóa mọi ảnh S3 của người dùng (xóa tài khoản)
 """
 import json
 import os
@@ -14,7 +17,7 @@ import random
 from contextlib import asynccontextmanager
 from typing import List, Optional
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, Header, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from quickdraw_ml.scoring import OnnxScorer
@@ -43,6 +46,14 @@ class ArchiveIn(BaseModel):
     match_id: str
     category: str
     strokes: List[StrokeIn]
+    user_id: Optional[str] = None
+
+
+class MailIn(BaseModel):
+    to: str
+    subject: str = Field(max_length=200)
+    text: str = Field(max_length=5000)
+    html: Optional[str] = Field(default=None, max_length=20000)
 
 
 class _State:
@@ -178,6 +189,44 @@ def archive(body: ArchiveIn):
     _validate(body.strokes)
     from .archive import render_png, upload
     png = render_png([(s.x, s.y) for s in body.strokes])
-    key = f"winners/{body.category}/{body.match_id}.png"
+    # Ảnh theo người dùng → xóa được khi người dùng xóa tài khoản
+    owner = body.user_id or "anonymous"
+    key = f"users/{owner}/winners/{body.category}/{body.match_id}.png"
     url = upload(bucket, key, png)
     return {"stored": True, "key": key, "url": url}
+
+
+# ---------------------------------------------------------------------------------- nội bộ (Nakama → ai-service)
+
+def _check_internal(token: Optional[str]):
+    expected = os.environ.get("INTERNAL_TOKEN", "")
+    if not expected or token != expected:
+        raise HTTPException(401, "Sai hoặc thiếu X-Internal-Token")
+
+
+@app.post("/internal/mail")
+def internal_mail(body: MailIn, x_internal_token: Optional[str] = Header(default=None)):
+    """Gửi email qua SMTP. Không ghi nội dung thư vào log (chứa mã đặt lại mật khẩu)."""
+    _check_internal(x_internal_token)
+    if "@" not in body.to or len(body.to) > 254:
+        raise HTTPException(422, "Email không hợp lệ")
+    from . import mailer
+    try:
+        mailer.send(body.to, body.subject, body.text, body.html)
+    except Exception as e:  # lỗi SMTP → 502, không lộ chi tiết thư
+        print(f"[ai-service] Lỗi gửi email: {type(e).__name__}")
+        raise HTTPException(502, "Không gửi được email")
+    return {"sent": True}
+
+
+@app.delete("/internal/user/{user_id}/files")
+def internal_delete_user_files(user_id: str, x_internal_token: Optional[str] = Header(default=None)):
+    """Xóa mọi ảnh của người dùng trên S3 (prefix users/{id}/). Không có S3 → không có gì để xóa."""
+    _check_internal(x_internal_token)
+    if not user_id or "/" in user_id or ".." in user_id:
+        raise HTTPException(422, "user_id không hợp lệ")
+    bucket = os.environ.get("ARCHIVE_S3_BUCKET")
+    if not bucket:
+        return {"deleted": 0, "reason": "ARCHIVE_S3_BUCKET chưa được đặt"}
+    from .archive import delete_prefix
+    return {"deleted": delete_prefix(bucket, f"users/{user_id}/")}

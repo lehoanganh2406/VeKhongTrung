@@ -377,3 +377,30 @@ CNN tự train chấm thắng thua (phía server).
   mọi thẻ menu mở + quay lại bằng nút Back của từng màn; hộp thoại xác nhận — click giả lập qua EventSystem RaycastAll
   (object trên cùng phải là nút). Kết quả: PlayMode 3/3, EditMode 147/147 (Unity Test Runner).
 - Chạy test bằng Unity: `-runTests -testPlatform EditMode|PlayMode` (runner Roslyn ngoài Unity chỉ chạy được EditMode).
+
+
+---
+
+# Nâng cấp v5: APP THỰC THỤ có hệ thống TÀI KHOẢN (Phase 1–5)
+
+## Trạng thái
+- [x] Phase 1: tài khoản phía server (Nakama + Docker)
+- [ ] Phase 2: tài khoản phía app (Unity)
+- [ ] Phase 3: cảm giác app thật (onboarding, kiểm tra phiên bản, icon/splash/version)
+- [ ] Phase 4: rà soát + dọn dẹp (docs/cleanup-report.md)
+- [ ] Phase 5: kiểm chứng (ảnh, mô phỏng đầy đủ, docs)
+
+## Phase 1 — server (chi tiết: docs/accounts.md)
+- `server/nakama/src/account.ts`: hàm thuần (normalizeEmail, isValidEmail, validatePassword, foldVietnamese, isProfane,
+  validateDisplayName, levelFromXp, makeResetCode, compareVersion) + rateLimit (nk.localcache, `RATE_LIMITS` × env
+  `RATE_LIMIT_SCALE`) + hook (before/after AuthenticateDevice/Email, LinkEmail, beforeUpdateAccount) + RPC get_profile,
+  update_profile, change_password (xác minh bằng nk.authenticateEmail), password_reset_request/confirm (bcrypt mã,
+  storage `password_reset`, 15 phút, 5 lần), delete_account (confirm "XOA"), app_config. Lỗi: `throw {message:"KEY: …", code}`.
+- `progress.ts`: sanitizeProgress + mergeProgress (sao max, sticker hợp, bộ sưu tập theo updatedAt + bia mộ, ≤100, version+1),
+  RPC progress_sync (nét lưu `drawings/{id}`, trả nét client chưa có), progress_get.
+- `match.ts → recordMatchResult` cập nhật hồ sơ (XP 30/15/10, thống kê); `aiArchive` lưu ảnh S3 theo `users/{id}/`.
+- ai-service: `/internal/mail` (SMTP, `app/mailer.py`), `DELETE /internal/user/{id}/files` — header `X-Internal-Token`.
+- docker-compose: Mailpit (profile `dev`, UI 127.0.0.1:8025), env khóa phiên/console/INTERNAL_TOKEN/SMTP/APP_MIN_VERSION.
+- nakama-js `rpcHttpKey` gửi GET sai định dạng payload → mô phỏng gọi POST `/v2/rpc/{id}?http_key=…&unwrap` (SDK Unity dùng POST).
+- Tên hiển thị không được trùng → mô phỏng trận thêm số ngẫu nhiên vào tên.
+- Test: Nakama 17, ai-service 15, `simulate_accounts.mjs` 30 bước, `simulate_match.mjs` 3 trận — đều qua.

@@ -1,9 +1,13 @@
 {
   "compilerOptions": {
     "target": "es5",
-    "lib": ["es2015"],
+    "lib": [
+      "es2015"
+    ],
     "outFile": "./build/index.js",
-    "typeRoots": ["./node_modules"],
+    "typeRoots": [
+      "./node_modules"
+    ],
     "strict": true,
     "noImplicitAny": true,
     "removeComments": false
@@ -14,6 +18,8 @@
     "./src/validation.ts",
     "./src/ai.ts",
     "./src/rank.ts",
+    "./src/account.ts",
+    "./src/progress.ts",
     "./src/match.ts",
     "./src/main.ts"
   ]

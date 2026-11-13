@@ -29,3 +29,18 @@ def upload(bucket, key, data):
     s3 = boto3.client("s3", region_name=os.environ.get("AWS_REGION"))
     s3.put_object(Bucket=bucket, Key=key, Body=data, ContentType="image/png")
     return f"s3://{bucket}/{key}"
+
+
+def delete_prefix(bucket, prefix):
+    """Xóa mọi object có tiền tố (ảnh của một người dùng). Trả về số object đã xóa."""
+    import os
+
+    import boto3
+    s3 = boto3.client("s3", region_name=os.environ.get("AWS_REGION"))
+    deleted = 0
+    for page in s3.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=prefix):
+        keys = [{"Key": o["Key"]} for o in page.get("Contents", [])]
+        if keys:
+            s3.delete_objects(Bucket=bucket, Delete={"Objects": keys})
+            deleted += len(keys)
+    return deleted

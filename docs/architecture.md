@@ -71,6 +71,18 @@ Luật thắng (server và bot offline dùng chung): AI nhận đúng đề sớ
 được nhận ra thì so xác suất đúng đề lúc hết giờ; chênh < 0.03 → hòa. Thoát giữa trận → bên còn lại thắng.
 Điểm hạng: thắng +25, thua −10, không âm (bot không có điểm hạng).
 
+## 3b. Tài khoản
+
+Chi tiết: [accounts.md](accounts.md). Khách (device) / email / Google / Apple → Nakama; hook kiểm tra + giới hạn tần suất;
+hồ sơ + tiến độ trong storage (chỉ server ghi); quên mật khẩu: Nakama → ai-service `/internal/mail` → SMTP (Mailpit khi dev);
+xóa tài khoản xóa storage + điểm hạng + ảnh S3.
+
+```
+ App ──AuthenticateEmail/Device, LinkEmail──▶ Nakama ──before/after hooks (account.ts)──▶ Postgres (users, storage)
+     ──RPC get_profile / progress_sync / delete_account──▶ Nakama
+     ──RPC (HTTP key) password_reset_* / app_config──▶ Nakama ──/internal/mail──▶ ai-service ──SMTP──▶ Mailpit / SES
+```
+
 ## 4. Assembly Unity
 
 | Assembly | Nội dung | Điều kiện |

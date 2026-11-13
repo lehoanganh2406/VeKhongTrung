@@ -140,6 +140,12 @@ Kết quả `make test-sim` trên máy dev: trận người–người, người
 (đếm ngược 3 s, vẽ 20 s, chấm điểm ~70 ms). Server ghi log mỗi lần đổi pha kèm số tick và cảnh báo nếu một tick > 100 ms
 (`make logs`). Mọi lời gọi ai-service có timeout 2,5 s; ai-service lỗi thì trận kết thúc hòa (`ai_unavailable`), không treo.
 
+### Tài khoản (server)
+
+Khách (chơi ngay) → nâng cấp email không mất tiến độ; đăng ký email có cổng phụ huynh; quên mật khẩu bằng mã 6 số qua
+email (dev: xem ở Mailpit http://localhost:8025); hồ sơ (cấp độ, thống kê); đồng bộ tiến độ; xóa tài khoản.
+Chi tiết API và bảo mật: [docs/accounts.md](docs/accounts.md). Test: `make test-nakama test-accounts`.
+
 ## 1.8. Chế độ Thách đấu
 
 Menu → **Thách đấu** → (đổi tên) → **Tìm trận**: ghép ngẫu nhiên 2 người vẽ cùng một đề trong 20 giây; 10 giây không có ai

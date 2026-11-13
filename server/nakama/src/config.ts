@@ -67,6 +67,47 @@ const PROMPTS: { id: string; vi: string; emoji: string }[] = [
 const BOT_NAMES = ['Bông', 'Mít', 'Bi', 'Su Su', 'Cún', 'Bắp', 'Na', 'Kem', 'Tôm', 'Mèo Ú', 'Cà Rốt', 'Bơ'];
 const BOT_AVATARS = ['cat', 'dog', 'rabbit', 'duck', 'pig', 'lion'];
 
+// ---------------------------------------------------------------------------------- tài khoản
+
+const PROFILE_COLLECTION = 'profile';
+const PROGRESS_COLLECTION = 'progress';
+const DRAWINGS_COLLECTION = 'drawings';
+const RESET_COLLECTION = 'password_reset';
+const DOC_KEY = 'main';
+const SYSTEM_USER_ID = '00000000-0000-0000-0000-000000000000';
+
+const PASSWORD_MIN = 8, PASSWORD_MAX = 128;
+const NAME_MIN = 3, NAME_MAX = 20;
+const RESET_CODE_TTL_SEC = 15 * 60;       // mã quên mật khẩu hết hạn sau 15 phút
+const RESET_MAX_ATTEMPTS = 5;             // nhập sai quá 5 lần → phải xin mã mới
+const MAX_DRAWINGS = 100;                 // bộ sưu tập tối đa 100 bức
+const MAX_DRAWING_POINTS = 6000;
+
+// Giới hạn tần suất: tối đa `max` lần trong `win` giây (theo IP và/hoặc email)
+const RATE_LIMITS: { [k: string]: { max: number; win: number } } = {
+    login: { max: 20, win: 300 },
+    loginEmail: { max: 8, win: 300 },
+    register: { max: 5, win: 3600 },
+    link: { max: 10, win: 3600 },
+    resetRequest: { max: 3, win: 900 },
+    resetConfirm: { max: 10, win: 900 },
+    changePassword: { max: 5, win: 900 },
+    profile: { max: 30, win: 300 },
+};
+
+// Bộ avatar có sẵn trong app (Assets/Art/UI/Avatars)
+const AVATARS = ['cat', 'dog', 'rabbit', 'duck', 'pig', 'lion', 'fish', 'bird', 'turtle', 'owl', 'bear', 'fox'];
+const GUEST_ANIMALS = ['Mèo', 'Thỏ', 'Cún', 'Vịt', 'Gấu', 'Cáo', 'Cú', 'Cá', 'Rùa', 'Sóc'];
+
+const XP_WIN = 30, XP_DRAW = 15, XP_LOSS = 10;
+
+// Mã lỗi gRPC (nkruntime.Codes) — client đổi sang câu tiếng Việt theo `key` trong message "KEY: mô tả"
+const ERR = { INVALID: 3, NOT_FOUND: 5, EXISTS: 6, DENIED: 7, RATE: 8, PRECONDITION: 9, UNAUTH: 16 };
+
+function env(ctx: nkruntime.Context, key: string, def: string): string {
+    return (ctx.env && ctx.env[key]) || def;
+}
+
 function aiServiceUrl(ctx: nkruntime.Context): string {
     return (ctx.env && ctx.env['AI_SERVICE_URL']) || 'http://ai-service:8000';
 }

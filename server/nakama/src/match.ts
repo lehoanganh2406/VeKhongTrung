@@ -384,6 +384,8 @@ function finishMatch(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkrun
     for (var k = 0; k < players.length; k++) {
         if (players[k].isBot) continue;
         var opp = players[1 - k] || null;
+        recordMatchResult(nk, logger, players[k].userId,
+            winnerId === null ? 'draw' : (winnerId === players[k].userId ? 'win' : 'lose'), withBot, players[k].rankAfter);
         saveHistory(nk, logger, players[k].userId, ctx.matchId || "", {
             time: Date.now(), prompt: s.prompt.id, promptVi: s.prompt.vi,
             result: winnerId === null ? 'draw' : (winnerId === players[k].userId ? 'win' : 'lose'),
@@ -394,7 +396,7 @@ function finishMatch(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkrun
     }
     if (winnerId) {
         var w = s.players[winnerId];
-        if (w) aiArchive(ctx, logger, nk, ctx.matchId || "", s.prompt.id, w.strokes);
+        if (w) aiArchive(ctx, logger, nk, ctx.matchId || "", s.prompt.id, w.strokes, w.isBot ? undefined : w.userId);
     }
     logger.info('Kết thúc trận %s: thắng=%s, lý do=%s', ctx.matchId, '' + winnerId, reason);
 }

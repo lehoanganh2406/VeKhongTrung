@@ -44,6 +44,7 @@ function rpcPing(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime
 }
 
 function InitModule(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, initializer: nkruntime.Initializer) {
+    rateScale = Math.max(1, parseFloat(env(ctx, 'RATE_LIMIT_SCALE', '1')) || 1);
     try {
         nk.leaderboardCreate(RANK_LEADERBOARD, true, nkruntime.SortOrder.DESCENDING, nkruntime.Operator.SET, null, { name: 'Điểm hạng' });
     } catch (e) {
@@ -59,6 +60,23 @@ function InitModule(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkrunt
         matchSignal: matchSignal,
     });
     initializer.registerMatchmakerMatched(matchmakerMatched);
+    // --- Tài khoản ---
+    initializer.registerBeforeAuthenticateDevice(beforeAuthenticateDevice);
+    initializer.registerAfterAuthenticateDevice(afterAuthenticateDevice);
+    initializer.registerBeforeAuthenticateEmail(beforeAuthenticateEmail);
+    initializer.registerAfterAuthenticateEmail(afterAuthenticateEmail);
+    initializer.registerBeforeLinkEmail(beforeLinkEmail);
+    initializer.registerAfterLinkEmail(afterLinkEmail);
+    initializer.registerBeforeUpdateAccount(beforeUpdateAccount);
+    initializer.registerRpc('get_profile', rpcGetProfile);
+    initializer.registerRpc('update_profile', rpcUpdateProfile);
+    initializer.registerRpc('change_password', rpcChangePassword);
+    initializer.registerRpc('password_reset_request', rpcPasswordResetRequest);
+    initializer.registerRpc('password_reset_confirm', rpcPasswordResetConfirm);
+    initializer.registerRpc('delete_account', rpcDeleteAccount);
+    initializer.registerRpc('app_config', rpcAppConfig);
+    initializer.registerRpc('progress_sync', rpcProgressSync);
+    initializer.registerRpc('progress_get', rpcProgressGet);
     initializer.registerRpc('find_bot_match', rpcFindBotMatch);
     initializer.registerRpc('match_history', rpcMatchHistory);
     initializer.registerRpc('ping', rpcPing);

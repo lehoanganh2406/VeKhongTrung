@@ -42,12 +42,40 @@ function aiBotStrokes(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkru
 
 // Lưu ảnh bức vẽ thắng (tùy chọn, ai-service chỉ upload khi bật S3).
 function aiArchive(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama,
-                   matchId: string, category: string, strokes: Stroke[]): void {
+                   matchId: string, category: string, strokes: Stroke[], userId?: string): void {
     if (!ctx.env || ctx.env['ARCHIVE_WINNERS'] !== 'true') return;
     try {
         nk.httpRequest(aiServiceUrl(ctx) + '/archive', 'post', { 'Content-Type': 'application/json' },
-            JSON.stringify({ match_id: matchId, category: category, strokes: strokes }), AI_TIMEOUT_MS);
+            JSON.stringify({ match_id: matchId, category: category, strokes: strokes, user_id: userId || null }), AI_TIMEOUT_MS);
     } catch (e) {
         logger.warn('Không lưu được ảnh thắng: %s', '' + e);
+    }
+}
+
+// ---------------------------------------------------------------------------------- nội bộ: email + xóa file
+
+function internalHeaders(ctx: nkruntime.Context): { [k: string]: string } {
+    return { 'Content-Type': 'application/json', 'X-Internal-Token': env(ctx, 'INTERNAL_TOKEN', '') };
+}
+
+// Gửi email qua ai-service → SMTP (Mailpit khi dev). Không log nội dung (có mã bí mật).
+function sendMail(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama,
+                  to: string, subject: string, text: string): boolean {
+    try {
+        var res = nk.httpRequest(aiServiceUrl(ctx) + '/internal/mail', 'post', internalHeaders(ctx),
+            JSON.stringify({ to: to, subject: subject, text: text }), 8000);
+        return res.code === 200;
+    } catch (e) {
+        logger.warn('Lỗi gọi dịch vụ email');
+        return false;
+    }
+}
+
+function deleteUserFiles(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, userId: string): void {
+    try {
+        nk.httpRequest(aiServiceUrl(ctx) + '/internal/user/' + encodeURIComponent(userId) + '/files', 'delete',
+            internalHeaders(ctx), '', AI_TIMEOUT_MS);
+    } catch (e) {
+        logger.warn('Không xóa được file S3 của %s', userId);
     }
 }

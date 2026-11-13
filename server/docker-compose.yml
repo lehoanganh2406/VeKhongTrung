@@ -3,6 +3,8 @@
 #   postgres    : CSDL của Nakama (volume pgdata)
 #   ai-service  : FastAPI + onnxruntime chấm bức vẽ, cấp nét cho BOT           :8000 (chỉ mạng nội bộ)
 #   caddy       : reverse proxy HTTPS (DOMAIN) → nakama                        :80/:443
+#   mailpit     : (chỉ profile "dev") hộp thư giả nhận email quên mật khẩu       http://localhost:8025
+# Bí mật (server key, http key, khóa phiên, mật khẩu DB, SMTP, INTERNAL_TOKEN) đọc từ .env — KHÔNG commit .env.
 services:
   postgres:
     image: postgres:16-alpine
@@ -29,6 +31,13 @@ services:
       RECOGNIZE_THRESHOLD: ${RECOGNIZE_THRESHOLD:-0.5}
       ARCHIVE_S3_BUCKET: ${ARCHIVE_S3_BUCKET:-}
       AWS_REGION: ${AWS_REGION:-ap-southeast-1}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:-dev-internal-token}
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-AirDraw <no-reply@airdraw.local>}
+      SMTP_TLS: ${SMTP_TLS:-none}
     expose:
       - "8000"
     ports:
@@ -56,9 +65,18 @@ services:
         --socket.server_key ${NAKAMA_SERVER_KEY:-defaultkey}
         --console.username ${NAKAMA_CONSOLE_USER:-admin}
         --console.password ${NAKAMA_CONSOLE_PASSWORD:-password}
+        --console.signing_key ${NAKAMA_CONSOLE_SIGNING_KEY:-dev-console-signing}
+        --session.encryption_key ${NAKAMA_SESSION_KEY:-dev-session-key}
+        --session.refresh_encryption_key ${NAKAMA_REFRESH_KEY:-dev-refresh-key}
         --runtime.http_key ${NAKAMA_HTTP_KEY:-defaulthttpkey}
         --runtime.env AI_SERVICE_URL=http://ai-service:8000
         --runtime.env ARCHIVE_WINNERS=${ARCHIVE_WINNERS:-false}
+        --runtime.env INTERNAL_TOKEN=${INTERNAL_TOKEN:-dev-internal-token}
+        --runtime.env RATE_LIMIT_SCALE=${RATE_LIMIT_SCALE:-1}
+        --runtime.env APP_MIN_VERSION=${APP_MIN_VERSION:-1.0.0}
+        --runtime.env APP_LATEST_VERSION=${APP_LATEST_VERSION:-1.0.0}
+        --runtime.env STORE_URL_ANDROID=${STORE_URL_ANDROID:-}
+        --runtime.env STORE_URL_IOS=${STORE_URL_IOS:-}
     ports:
       - "7350:7350"
       - "${CONSOLE_BIND:-127.0.0.1}:7351:7351"
@@ -82,6 +100,19 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
+
+  # Hộp thư giả cho môi trường dev (bật bằng COMPOSE_PROFILES=dev trong .env). Production: đặt SMTP_* thật.
+  mailpit:
+    image: axllent/mailpit:v1.21
+    profiles: ["dev"]
+    restart: unless-stopped
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "1"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+    expose:
+      - "1025"
+    ports:
+      - "127.0.0.1:8025:8025"     # giao diện web + API xem thư
 
 volumes:
   pgdata:

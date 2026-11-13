@@ -12,7 +12,10 @@ const OP = { STATE: 1, STROKE_BATCH: 2, RESULT: 3 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const dec = (d) => JSON.parse(typeof d === "string" ? d : new TextDecoder().decode(d));
 
-async function makePlayer(name) {
+const RUN = Math.floor(Math.random() * 900 + 100);   // tên hiển thị không được trùng → thêm số lần chạy
+
+async function makePlayer(baseName) {
+  const name = `${baseName} ${RUN}`;
   const client = new Client(KEY, HOST, PORT, false);
   const session = await client.authenticateDevice(randomUUID(), true, name + "_" + Math.floor(Math.random() * 1e6));
   await client.updateAccount(session, { display_name: name });
@@ -121,13 +124,13 @@ async function leaveMidMatch() {
   const d = await makePlayer("Dung"), e = await makePlayer("Em");
   for (const p of [d, e]) {
     wire(p, async () => {
-      if (p === e) { await sleep(2000); console.log("  [Em] thoát!"); p.socket.disconnect(false); }
+      if (p === e) { await sleep(2000); console.log(`  [${e.name}] thoát!`); p.socket.disconnect(false); }
     });
     p.socket.onmatchmakermatched = async (mm) => { p.matchId = (await p.socket.joinMatch(mm.match_id)).match_id; };
     await p.socket.addMatchmaker("*", 2, 2);
   }
   await waitResult([d]);
-  console.log(`  Dung: ${d.result.winner === d.result.players.find((x) => x.name === "Dung").userId ? "THẮNG" : "?"} (lý do: ${d.result.reason})`);
+  console.log(`  Dung: ${d.result.winner === d.result.players.find((x) => x.name === d.name).userId ? "THẮNG" : "?"} (lý do: ${d.result.reason})`);
   d.socket.disconnect(false);
 }
 

@@ -17,8 +17,11 @@ docker compose ps             # postgres healthy, nakama healthy, ai-service, ca
 curl http://127.0.0.1:8000/health
 make test-ai                  # pytest ai-service (Python + requirements trên máy host)
 make test-sim                 # 2 client Node mô phỏng: người vs người, người vs bot, thoát giữa trận
+make test-nakama              # unit test module Nakama (trận + tài khoản)
+make test-accounts            # đăng ký → đăng nhập → đồng bộ → quên mật khẩu → xóa tài khoản
 ```
-Nakama console: http://127.0.0.1:7351 (admin / mật khẩu trong .env).
+Nakama console: http://127.0.0.1:7351 (admin / mật khẩu trong .env). Hộp thư dev (Mailpit): http://localhost:8025 —
+email mã quên mật khẩu hiện ở đây (`COMPOSE_PROFILES=dev`).
 
 ## C. AWS EC2
 1. Tạo EC2 **Ubuntu 24.04**, `t3.small` (2 GB RAM) trở lên, ổ 20 GB.
@@ -31,10 +34,18 @@ Nakama console: http://127.0.0.1:7351 (admin / mật khẩu trong .env).
    | 7350/tcp | 0.0.0.0/0 | Nakama API + WebSocket (khi chưa dùng tên miền/HTTPS) |
    Không mở 7351 (console) và 8000 (ai-service): dùng `ssh -L 7351:localhost:7351 ubuntu@IP`.
 3. Cài Docker: `scp server/deploy/ec2_setup.sh ubuntu@IP:~ && ssh ubuntu@IP bash ec2_setup.sh` (đăng nhập lại sau đó).
-4. Trên máy dev: `cp server/.env.example server/.env`, đổi mật khẩu; nếu có tên miền trỏ về EC2 thì `SITE_ADDRESS=game.example.com`.
+4. Trên máy dev: `cp server/.env.example server/.env`, đổi **mọi** khóa/mật khẩu (`openssl rand -hex 24`): `POSTGRES_PASSWORD`,
+   `NAKAMA_SERVER_KEY` (đồng thời sửa `Assets/Resources/ServerConfig.json` trong app), `NAKAMA_HTTP_KEY`, `NAKAMA_SESSION_KEY`,
+   `NAKAMA_REFRESH_KEY`, `NAKAMA_CONSOLE_*`, `INTERNAL_TOKEN`. Có tên miền trỏ về EC2 thì `SITE_ADDRESS=game.example.com`
+   (chỉ HTTPS; đóng cổng 7350 với Internet).
+   **Email thật** (quên mật khẩu): bỏ `dev` khỏi `COMPOSE_PROFILES` (không chạy Mailpit) và điền SMTP, ví dụ Amazon SES:
+   `SMTP_HOST=email-smtp.ap-southeast-1.amazonaws.com`, `SMTP_PORT=587`, `SMTP_TLS=starttls`, `SMTP_USER/SMTP_PASSWORD` =
+   SMTP credentials của SES, `SMTP_FROM="AirDraw <no-reply@ten-mien-da-xac-minh>"` (Gmail: `smtp.gmail.com:587` + App Password).
+   `APP_MIN_VERSION` = phiên bản app thấp nhất còn cho chơi (app cũ hơn hiện màn "Cần cập nhật").
 5. Triển khai: `bash server/deploy/deploy.sh ubuntu@IP ~/.ssh/key.pem` (rsync + `docker compose up -d --build`).
 6. Kiểm tra: `curl http://IP:7350/healthcheck` (hoặc `https://game.example.com/healthcheck`).
-7. (Tùy chọn) Lưu ảnh bức vẽ thắng lên S3: tạo bucket, gán IAM role cho EC2 (quyền `s3:PutObject`),
+7. (Tùy chọn) Lưu ảnh bức vẽ thắng lên S3: tạo bucket, gán IAM role cho EC2 (quyền `s3:PutObject`, `s3:ListBucket`,
+   `s3:DeleteObject` — xóa ảnh khi người dùng xóa tài khoản),
    đặt `ARCHIVE_WINNERS=true`, `ARCHIVE_S3_BUCKET=<tên bucket>` trong `.env` rồi `docker compose up -d`.
 
 ## D. Build Android
