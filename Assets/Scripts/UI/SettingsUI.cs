@@ -27,19 +27,28 @@ namespace VeCuChiTay.UI
         public void Build(Transform parent)
         {
             _refreshers.Clear();
+            // Lớp phủ: nền tối phủ kín (bấm ra ngoài bảng → đóng) + bảng co giãn theo màn hình
             _root = UIFactory.CreateRect(parent, "Settings");
             UIFactory.Stretch(_root);
-            UIFactory.AddBackground(_root.gameObject, new Color(0.06f, 0.08f, 0.15f, 0.94f));
+            UIFactory.AddBackdrop(_root, new Color(0f, 0f, 0f, 0.72f), Hide);
 
-            var title = UIFactory.CreateText(_root, "TitleText", "CÀI ĐẶT", 64, UITheme.Accent, TextAnchor.MiddleCenter, FontStyle.Bold);
-            UIFactory.Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -30), new Vector2(900, 90));
+            var panel = UIFactory.CreateRoundedPanel(_root, "Panel", new Color(0.06f, 0.08f, 0.15f, 1f));
+            UIFactory.Fraction(panel.rectTransform, new Vector2(0.05f, 0.04f), new Vector2(0.95f, 0.96f));
+            UIHitTest.Register(panel.rectTransform);   // nền bảng nhận raycast → bấm trong bảng không đóng
+            var pt = panel.rectTransform;
 
-            var close = UIFactory.CreateIconButton(_root, "CloseButton", "close", "", UIMetrics.AtLeast(new Vector2(100, 100)), Hide);
-            UIFactory.Place(close.Rect, new Vector2(1f, 1f), new Vector2(-24, -24), close.Rect.sizeDelta);
+            float closeSize = Mathf.Max(100f, UIMetrics.MinTouch);
+            var title = UIFactory.CreateText(pt, "TitleText", "CÀI ĐẶT", 64, UITheme.Accent, TextAnchor.MiddleCenter, FontStyle.Bold);
+            UIFactory.TopStretch(title.rectTransform, -24, 90, closeSize + 40f);
 
-            _content = UIFactory.CreateRect(_root, "Rows");
-            UIFactory.Layout(_content, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0, -140), new Vector2(1500, 900));
+            var close = UIFactory.CreateIconButton(pt, "CloseButton", "close", "", Vector2.one * closeSize, Hide);
+            UIFactory.Place(close.Rect, new Vector2(1f, 1f), new Vector2(-20, -20), close.Rect.sizeDelta);
+
+            // Các dòng trong vùng cuộn (VerticalLayoutGroup) → màn thấp (điện thoại) vẫn xem hết
+            var scroll = ScrollArea.Create(pt, "RowScroll");
+            UIFactory.Stretch(scroll.Viewport, new Vector2(40, 30), new Vector2(-40, -140));
+            scroll.ConfigureList(26f, new RectOffset(0, 0, 10, 10));
+            _content = scroll.Content;
             _y = 0f;
 
             AddChoiceRow("InputMode", "Điều khiển",
@@ -139,23 +148,21 @@ namespace VeCuChiTay.UI
             _y -= h + 26f;
         }
 
-        /// <summary>Nhóm dòng: phủ ngang Content, cao h, đặt ở _y; chứa nhãn bên trái.</summary>
+        /// <summary>Nhóm dòng (HorizontalLayoutGroup, cao h): nhãn bên trái rồi các nút.</summary>
         RectTransform AddRow(string id, string label, float h)
         {
             var row = UIFactory.CreateRect(_content, "Row_" + id);
-            UIFactory.Layout(row, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, _y), new Vector2(0f, h));
+            UIFactory.Row(row, 16f, TextAnchor.MiddleLeft);
+            UIFactory.Element(row, -1, h);
             var t = UIFactory.CreateText(row, "LabelText", label, 36, Color.white, TextAnchor.MiddleLeft, FontStyle.Bold);
             PlaceInRow(t.rectTransform, 0f, h, 400f);
             return row;
         }
 
-        /// <summary>Đặt phần tử trong dòng: x từ mép trái dòng.</summary>
+        /// <summary>Kích thước mong muốn của phần tử trong dòng (LayoutElement; x giữ để tương thích).</summary>
         void PlaceInRow(RectTransform rt, float x, float h, float w)
         {
-            if (!UIFactory.IsNew(rt)) return;   // dòng có sẵn trong scene → giữ vị trí đã chỉnh
-            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0f, 1f);
-            rt.anchoredPosition = new Vector2(x, 0f);
-            rt.sizeDelta = new Vector2(w, h);
+            UIFactory.Element(rt, w, h);
         }
 
         void RefreshAll()
@@ -172,6 +179,8 @@ namespace VeCuChiTay.UI
 
         public void Hide()
         {
+            if (!Visible) return;
+            GameSettings.Current.Save();   // lưu lại khi đóng (mỗi lựa chọn cũng đã lưu ngay)
             _root.gameObject.SetActive(false);
             Closed?.Invoke();
         }

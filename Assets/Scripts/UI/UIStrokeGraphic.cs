@@ -9,8 +9,16 @@ namespace VeCuChiTay.UI
     /// Nét đầu vào ở tọa độ bất kỳ (ví dụ 0..1000, y xuống) — tự co đều cho vừa khung, căn giữa.
     /// Dùng cho khung xem nét đối thủ (realtime) và hai bức vẽ cạnh nhau ở màn kết quả.
     /// </summary>
+    [RequireComponent(typeof(CanvasRenderer))]
     public class UIStrokeGraphic : MaskableGraphic
     {
+        protected override void Awake()
+        {
+            // Prefab cũ có thể thiếu CanvasRenderer → không bao giờ được vẽ
+            if (GetComponent<CanvasRenderer>() == null) gameObject.AddComponent<CanvasRenderer>();
+            base.Awake();
+        }
+
         public float Thickness = 6f;
         public bool YDown = true;
         /// <summary>Nếu đặt: dùng khung tọa độ cố định (ví dụ 0..1000) thay vì tự co theo khung bao nét.</summary>
@@ -20,6 +28,7 @@ namespace VeCuChiTay.UI
         public static UIStrokeGraphic Create(Transform parent, string name, Color color, float thickness)
         {
             var rt = UIFactory.CreateRect(parent, name);
+            UIFactory.GetOrAdd<CanvasRenderer>(rt.gameObject);
             var g = UIFactory.GetOrAdd<UIStrokeGraphic>(rt.gameObject);
             if (!UIFactory.IsNew(rt)) return g;
             g.color = color;

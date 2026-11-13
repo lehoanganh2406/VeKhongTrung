@@ -1,9 +1,10 @@
 using UnityEngine;
+using VeCuChiTay.Core;
 
 namespace VeCuChiTay.UI
 {
     /// <summary>
-    /// Panel co theo Screen.safeArea (tránh tai thỏ/notch, thanh điều hướng, góc bo của điện thoại).
+    /// Panel co theo ScreenInfo.SafeArea (tránh tai thỏ/notch, thanh điều hướng, góc bo của điện thoại).
     /// Đặt anchorMin/anchorMax = safeArea / kích thước màn hình; tự cập nhật khi xoay hoặc đổi kích thước.
     /// [ExecuteAlways]: trong Editor, đổi tỉ lệ khung hình ở tab Game hoặc chọn máy trong Device Simulator
     /// là thấy bố cục co lại theo vùng an toàn ngay (không cần Play).
@@ -36,19 +37,19 @@ namespace VeCuChiTay.UI
 
         void Update()
         {
-            if (Screen.safeArea != _lastSafe || _lastScreen.x != Screen.width || _lastScreen.y != Screen.height) Apply();
+            if (ScreenInfo.SafeArea != _lastSafe || _lastScreen.x != ScreenInfo.Width || _lastScreen.y != ScreenInfo.Height) Apply();
         }
 
         public void Apply()
         {
             if (!applySafeArea) return;
             if (_rt == null) _rt = (RectTransform)transform;
-            _lastSafe = Screen.safeArea;
-            _lastScreen = new Vector2Int(Screen.width, Screen.height);
-            if (Screen.width <= 0 || Screen.height <= 0 || _lastSafe.width <= 0 || _lastSafe.height <= 0) return;
+            _lastSafe = ScreenInfo.SafeArea;
+            _lastScreen = new Vector2Int(ScreenInfo.Width, ScreenInfo.Height);
+            if (ScreenInfo.Width <= 0 || ScreenInfo.Height <= 0 || _lastSafe.width <= 0 || _lastSafe.height <= 0) return;
             Vector2 min = _lastSafe.position, max = _lastSafe.position + _lastSafe.size;
-            min.x /= Screen.width; max.x /= Screen.width;
-            min.y /= Screen.height; max.y /= Screen.height;
+            min.x /= ScreenInfo.Width; max.x /= ScreenInfo.Width;
+            min.y /= ScreenInfo.Height; max.y /= ScreenInfo.Height;
             // Tránh làm "bẩn" scene trong Editor khi giá trị không đổi
             if (_rt.anchorMin != min) _rt.anchorMin = min;
             if (_rt.anchorMax != max) _rt.anchorMax = max;

@@ -13,7 +13,8 @@ namespace VeCuChiTay.UI
         [SerializeField] Text _text;
         [SerializeField] Image _bg;
         float _remaining, _duration;
-        Vector2 _defaultAnchor, _defaultPos;
+        // Bố cục mặc định (lấy từ object — chỉnh trong Editor được) để khôi phục sau ShowAtScreen
+        Vector2 _defMin, _defMax, _defPivot, _defPos, _defSize;
 
         /// <summary>
         /// Tạo (hoặc dùng lại object cùng tên có sẵn trong scene). Vị trí mặc định = vị trí của object
@@ -22,10 +23,17 @@ namespace VeCuChiTay.UI
         public static ToastUI Create(Transform parent, string name, Vector2 anchor, Vector2 pos, int fontSize, bool background)
         {
             var rt = UIFactory.CreateRect(parent, name);
-            UIFactory.Place(rt, anchor, pos, new Vector2(1500, fontSize * 3.6f));
+            if (background)
+                // Thông báo chuẩn: bám theo anchor, rộng 60% màn hình (không cố định pixel, tránh thanh công cụ dọc)
+                UIFactory.Layout(rt, new Vector2(0.2f, anchor.y), new Vector2(0.8f, anchor.y), anchor, pos, new Vector2(0f, fontSize * 3.6f));
+            else
+                UIFactory.Place(rt, anchor, pos, new Vector2(1500, fontSize * 3.6f));
             var toast = UIFactory.GetOrAdd<ToastUI>(rt.gameObject);
-            toast._defaultAnchor = rt.anchorMin;
-            toast._defaultPos = rt.anchoredPosition;
+            toast._defMin = rt.anchorMin;
+            toast._defMax = rt.anchorMax;
+            toast._defPivot = rt.pivot;
+            toast._defPos = rt.anchoredPosition;
+            toast._defSize = rt.sizeDelta;
             if (background && UIFactory.IsNew(rt))
             {
                 toast._bg = rt.gameObject.AddComponent<Image>();
@@ -47,7 +55,11 @@ namespace VeCuChiTay.UI
         public void Show(string message, float duration, Color? color = null)
         {
             var rt = (RectTransform)transform;
-            UIFactory.PlaceNow(rt, _defaultAnchor, _defaultPos, rt.sizeDelta);
+            rt.anchorMin = _defMin;
+            rt.anchorMax = _defMax;
+            rt.pivot = _defPivot;
+            rt.anchoredPosition = _defPos;
+            rt.sizeDelta = _defSize;
             ShowInternal(message, duration, color);
         }
 
@@ -55,8 +67,10 @@ namespace VeCuChiTay.UI
         public void ShowAtScreen(string message, Vector2 screenPos, float duration, Color? color = null)
         {
             var rt = (RectTransform)transform;
+            var size = rt.rect.size;
             rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
-            rt.position = screenPos;
+            rt.sizeDelta = size;
+            UIFactory.SetScreenPosition(rt, screenPos);
             ShowInternal(message, duration, color);
         }
 

@@ -355,3 +355,25 @@ CNN tự train chấm thắng thua (phía server).
   (EditorBuildSettings tham chiếu), model AI, StreamingAssets, ml/, server/, docs/, PythonTracker/venv, wheels.
 - Cách rà: script → tìm tên kiểu trong mọi .cs khác (bỏ qua chính nó và test); asset → GUID trong .prefab/.unity/.asset.
 - Test sau dọn: C# 144/144 (bớt 14 test của ScoreCalculator), ml 6, ai-service 10, Nakama 5, tracker OK.
+
+
+## Responsive + cú bấm (fix: responsive layout + settings close)
+- Bố cục: `AdaptiveCanvasScaler` (CanvasScaler Scale With Screen Size 1920x1080, match = 1 nếu màn dài hơn 16:9, = 0 nếu
+  vuông hơn → canvas luôn ≥ 1920x1080 đơn vị). `ScreenInfo` (Width/Height/SafeArea/Dpi, giả lập thiết bị khi chụp ảnh) dùng cho
+  SafeAreaPanel, UIMetrics, PlayArea. Không đặt kích thước pixel ở anchor giữa: `UIFactory.TopStretch/BottomStretch/Fraction/
+  Element/Row`; lưới thẻ = `AdaptiveGrid` (GridLayoutGroup tự tính số cột + cellSize) trong `ScrollArea` (ScrollRect + RectMask2D
+  + ContentSizeFitter); Cài đặt/Sảnh/Kết quả dùng Vertical/HorizontalLayoutGroup; chữ Best Fit mặc định (UIFactory.CreateText).
+  Nền tối lớp phủ `UIFactory.AddBackdrop` + `FullScreenRect` (phủ cả vùng tai thỏ). Toạ độ màn hình không phụ thuộc chế độ
+  canvas: `UIFactory.ScreenRect/SetScreenPosition/CanvasCamera`. Sảnh 3D: `Lobby3D.SceneOffset`, Stage3D lùi camera khi màn
+  hẹp hơn 16:9, nhãn tên không lên dải tiêu đề.
+- Cú bấm: chuột/chạm qua EventSystem (StandaloneInputModule) + GraphicRaycaster trên cả 2 canvas → chỉ object TRÊN CÙNG nhận
+  (`DwellButton` IPointerClick...; nền nút + panel chặn (`UIHitTest.Register`, AddBackdrop) raycastTarget = true, trang trí false).
+  Dwell bàn tay dùng `UIRaycast.TopButton`. Lỗi cũ: nút Đóng Cài đặt trùng chỗ nút ⚙ của menu bên dưới → nút dưới nhận cú bấm.
+  Cài đặt = lớp phủ (Backdrop bấm ra ngoài = đóng, ESC/Back Android = đóng, lưu khi đóng); hộp thoại xác nhận cũng vậy.
+- `UIStrokeGraphic` [RequireComponent(CanvasRenderer)] (prefab cũ thiếu → nét đối thủ/kết quả không hiện).
+- Kiểm chứng: `Evaluation/ScreenshotRunner` (menu AirDraw/Capture Screenshots, PlayMode test ScreenshotCapture [Explicit])
+  chụp 11 màn × 7 độ phân giải (2732x2048, 2048x1536, 1920x1080, 2340x1080, 2400x1080, 2532x1170, 2778x1284; giả lập safe
+  area + dpi) → docs/screenshots/<WxH>/. PlayMode tests (Assets/Tests/PlayMode): Cài đặt mở → Đóng → menu; bấm ra ngoài;
+  mọi thẻ menu mở + quay lại bằng nút Back của từng màn; hộp thoại xác nhận — click giả lập qua EventSystem RaycastAll
+  (object trên cùng phải là nút). Kết quả: PlayMode 3/3, EditMode 147/147 (Unity Test Runner).
+- Chạy test bằng Unity: `-runTests -testPlatform EditMode|PlayMode` (runner Roslyn ngoài Unity chỉ chạy được EditMode).

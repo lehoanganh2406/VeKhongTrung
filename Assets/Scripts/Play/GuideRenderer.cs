@@ -131,7 +131,7 @@ namespace VeCuChiTay.Play
             {
                 if (!_labels[i].gameObject.activeSelf) continue;
                 Vector3 sp = _cam.WorldToScreenPoint(_starts[i]);
-                _labels[i].position = sp + new Vector3(-34f, 34f, 0f) * UIMetrics.CanvasScale;
+                UIFactory.SetScreenPosition(_labels[i], (Vector2)sp + new Vector2(-34f, 34f) * UIMetrics.CanvasScale);
             }
         }
 

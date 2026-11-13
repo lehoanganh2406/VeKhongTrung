@@ -52,37 +52,40 @@ namespace VeCuChiTay.ThreeD
             _ui = UIFactory.CreateRect(parent, "CollectionUI");
             UIFactory.Stretch(_ui);
             float btn = Mathf.Max(100f, UIMetrics.MinTouch);
-            var back = UIFactory.CreateIconButton(_ui, "Back", "home", "", Vector2.one * btn, () => _onBack?.Invoke());
+            var back = UIFactory.CreateIconButton(_ui, "BackButton", "home", "", Vector2.one * btn, () => _onBack?.Invoke());
             UIFactory.Place(back.Rect, new Vector2(0f, 1f), new Vector2(20, -20), back.Rect.sizeDelta);
-            _title = UIFactory.CreateText(_ui, "Title", "", 60, UITheme.Accent, TextAnchor.MiddleCenter, FontStyle.Bold);
-            UIFactory.Place(_title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -30), new Vector2(1200, 90));
+            _title = UIFactory.CreateText(_ui, "TitleText", "", 60, UITheme.Accent, TextAnchor.MiddleCenter, FontStyle.Bold);
+            UIFactory.TopStretch(_title.rectTransform, -30, 90, btn + 60f);
             UIFactory.AddShadow(_title);
-            _note = UIFactory.CreateText(_ui, "Note", "", 30, Color.white, TextAnchor.MiddleCenter);
-            UIFactory.Place(_note.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -115), new Vector2(1400, 50));
+            _note = UIFactory.CreateText(_ui, "NoteText", "", 30, Color.white, TextAnchor.MiddleCenter);
+            UIFactory.TopStretch(_note.rectTransform, -115, 50, btn + 60f);
             UIFactory.AddShadow(_note);
-            _empty = UIFactory.CreateText(_ui, "Empty", "Bộ sưu tập còn trống.\nHãy chơi Thách đấu, AI đoán hình hoặc bấm Lưu ảnh ở chế độ Tự do!",
+            _empty = UIFactory.CreateText(_ui, "EmptyText", "Bộ sưu tập còn trống.\nHãy chơi Thách đấu, AI đoán hình hoặc bấm Lưu ảnh ở chế độ Tự do!",
                 40, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
-            UIFactory.Place(_empty.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1400, 300));
+            UIFactory.Fraction(_empty.rectTransform, new Vector2(0.1f, 0.35f), new Vector2(0.9f, 0.65f));
             UIFactory.AddShadow(_empty);
 
             var size = Vector2.one * btn;
-            var prev = UIFactory.CreateIconButton(_ui, "Prev", "back", "", size, () => Show(_index + 1));
+            var prev = UIFactory.CreateIconButton(_ui, "PrevButton", "back", "", size, () => Show(_index + 1));
             UIFactory.Place(prev.Rect, new Vector2(0f, 0.5f), new Vector2(30, 0), size);
-            var next = UIFactory.CreateIconButton(_ui, "Next", "next", "", size, () => Show(_index - 1));
+            var next = UIFactory.CreateIconButton(_ui, "NextButton", "next", "", size, () => Show(_index - 1));
             UIFactory.Place(next.Rect, new Vector2(1f, 0.5f), new Vector2(-30, 0), size);
-            var del = UIFactory.CreateIconButton(_ui, "Delete", "trash", "Xóa", new Vector2(btn * 1.6f, btn), () =>
+            var bottom = UIFactory.CreateRect(_ui, "BottomButtons");
+            UIFactory.BottomStretch(bottom, 30f, btn, 40f);
+            UIFactory.Row(bottom, 40f);
+            var del = UIFactory.CreateIconButton(bottom, "DeleteButton", "trash", "Xóa", new Vector2(btn * 1.6f, btn), () =>
             {
                 var cur = Current;
                 if (cur != null) ConfirmDialog.Show($"Xóa bức vẽ \"{cur.title}\"?", () => { CollectionStore.Remove(cur.id); Show(_index); });
             });
             if (UIFactory.IsNew(del)) del.NormalColor = UITheme.Bright[0];
-            UIFactory.Place(del.Rect, new Vector2(0.5f, 0f), new Vector2(-btn * 1.0f, 30), del.Rect.sizeDelta);
-            _arBtn = UIFactory.CreateIconButton(_ui, "AR", "ar", "Xem trong AR", new Vector2(btn * 2.4f, btn), () =>
+            UIFactory.Element(del, btn * 1.6f, btn);
+            _arBtn = UIFactory.CreateIconButton(bottom, "ArButton", "ar", "Xem trong AR", new Vector2(btn * 2.4f, btn), () =>
             {
                 if (Current != null) ViewInArRequested?.Invoke(Current);
             });
             if (UIFactory.IsNew(_arBtn)) _arBtn.NormalColor = UITheme.Bright[5];
-            UIFactory.Place(_arBtn.Rect, new Vector2(0.5f, 0f), new Vector2(btn * 1.1f, 30), _arBtn.Rect.sizeDelta);
+            UIFactory.Element(_arBtn, btn * 2.4f, btn);
             UIHitTest.Register(_ui);   // không vẽ khi ở màn này
             _ui.gameObject.SetActive(false);
         }

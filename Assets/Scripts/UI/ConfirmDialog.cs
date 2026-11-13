@@ -29,18 +29,21 @@ namespace VeCuChiTay.UI
             _instance = this;
             _root = UIFactory.CreateRect(parent, "ConfirmRoot");
             UIFactory.Stretch(_root);
-            UIFactory.AddBackground(_root.gameObject, new Color(0, 0, 0, 0.7f));
+            UIFactory.AddBackdrop(_root, new Color(0, 0, 0, 0.7f), Hide);   // bấm ra ngoài = Hủy
             var panel = UIFactory.CreateRoundedPanel(_root, "Panel", UITheme.PanelColor);
-            UIFactory.Place(panel.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1000, 480));
-            _message = UIFactory.CreateText(panel.transform, "Msg", "", 40, Color.white);
-            UIFactory.Place(_message.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -40), new Vector2(900, 240));
+            UIFactory.Fraction(panel.rectTransform, new Vector2(0.22f, 0.27f), new Vector2(0.78f, 0.73f));
+            UIHitTest.Register(panel.rectTransform);
             var size = UIMetrics.AtLeast(new Vector2(360, 110));
-            var yes = UIFactory.CreateButton(panel.transform, "Yes", "Đồng ý", size, () => { Hide(); _onYes?.Invoke(); });
+            _message = UIFactory.CreateText(panel.transform, "MessageText", "", 40, Color.white);
+            UIFactory.Stretch(_message.rectTransform, new Vector2(50, size.y + 60), new Vector2(-50, -30));
+            var buttons = UIFactory.CreateRect(panel.transform, "Buttons");
+            UIFactory.BottomStretch(buttons, 35f, size.y, 30f);
+            UIFactory.Row(buttons, 40f);
+            var yes = UIFactory.CreateButton(buttons, "YesButton", "Đồng ý", size, () => { Hide(); _onYes?.Invoke(); });
             if (UIFactory.IsNew(yes)) yes.NormalColor = UITheme.Bright[0];
-            UIFactory.Place(yes.Rect, new Vector2(0.5f, 0f), new Vector2(-200, 40), size);
-            var no = UIFactory.CreateButton(panel.transform, "No", "Hủy", size, Hide);
-            UIFactory.Place(no.Rect, new Vector2(0.5f, 0f), new Vector2(200, 40), size);
-            if (Application.isPlaying) UIHitTest.Register(_root);
+            UIFactory.Element(yes, size.x, size.y);
+            var no = UIFactory.CreateButton(buttons, "NoButton", "Hủy", size, Hide);
+            UIFactory.Element(no, size.x, size.y);
             _root.gameObject.SetActive(false);
         }
 

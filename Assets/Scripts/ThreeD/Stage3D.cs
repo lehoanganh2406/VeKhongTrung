@@ -79,7 +79,9 @@ namespace VeCuChiTay.ThreeD
             float yaw = YawBias + Mathf.Sin(_t * OrbitSpeed) * OrbitAmplitude;
             var rot = Quaternion.Euler(0f, yaw, 0f);
             Vector3 target = Origin + LookOffset;
-            Cam.transform.position = target + rot * new Vector3(0f, Height - LookOffset.y, -Distance);
+            // Màn hẹp hơn 16:9 (tablet 4:3): lùi camera để giữ bề NGANG khung hình như 16:9 → không cắt hai bên
+            float dist = Distance * Mathf.Max(1f, (16f / 9f) / Mathf.Max(0.1f, Cam.aspect));
+            Cam.transform.position = target + rot * new Vector3(0f, Height - LookOffset.y, -dist);
             Cam.transform.LookAt(target);
         }
     }

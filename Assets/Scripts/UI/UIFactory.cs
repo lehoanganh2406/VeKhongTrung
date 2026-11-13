@@ -180,6 +180,8 @@ namespace VeCuChiTay.UI
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = GameConfig.ReferenceResolution;
             scaler.matchWidthOrHeight = 0.5f;
+            go.AddComponent<AdaptiveCanvasScaler>();   // match 0/1 theo tỉ lệ màn hình
+            go.AddComponent<GraphicRaycaster>();       // cú bấm qua EventSystem
             return canvas;
         }
 
@@ -206,6 +208,79 @@ namespace VeCuChiTay.UI
             rt.anchoredPosition = pos;
             rt.sizeDelta = size;
             return rt;
+        }
+
+        // ------------------------------------------------------------------ toạ độ màn hình (Overlay hoặc Camera)
+
+        /// <summary>Camera của canvas chứa rt (null với Screen Space - Overlay).</summary>
+        public static Camera CanvasCamera(Transform t)
+        {
+            var c = t != null ? t.GetComponentInParent<Canvas>() : null;
+            if (c == null) return null;
+            c = c.rootCanvas;
+            return c.renderMode == RenderMode.ScreenSpaceOverlay ? null : c.worldCamera;
+        }
+
+        /// <summary>Hình chữ nhật của rt theo pixel màn hình.</summary>
+        public static Rect ScreenRect(RectTransform rt)
+        {
+            var cam = CanvasCamera(rt);
+            rt.GetWorldCorners(Corners);
+            Vector2 a = RectTransformUtility.WorldToScreenPoint(cam, Corners[0]);
+            Vector2 b = RectTransformUtility.WorldToScreenPoint(cam, Corners[2]);
+            return Rect.MinMaxRect(Mathf.Min(a.x, b.x), Mathf.Min(a.y, b.y), Mathf.Max(a.x, b.x), Mathf.Max(a.y, b.y));
+        }
+
+        static readonly Vector3[] Corners = new Vector3[4];
+
+        /// <summary>Đặt tâm (pivot) của rt tại một điểm pixel màn hình.</summary>
+        public static void SetScreenPosition(RectTransform rt, Vector2 screenPos)
+        {
+            var parent = rt.parent as RectTransform;
+            var cam = CanvasCamera(rt);
+            if (parent != null && RectTransformUtility.ScreenPointToWorldPointInRectangle(parent, screenPos, cam, out var world))
+                rt.position = world;
+            else
+                rt.position = screenPos;
+        }
+
+        /// <summary>
+        /// Chữ/khối bám MÉP TRÊN, co giãn theo chiều ngang (chừa `sideMargin` mỗi bên cho nút góc):
+        /// anchor (0,1)-(1,1) thay vì kích thước cố định ở giữa → không tràn trên màn hẹp.
+        /// </summary>
+        public static RectTransform TopStretch(RectTransform rt, float y, float height, float sideMargin)
+            => Layout(rt, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, y), new Vector2(-2f * sideMargin, height));
+
+        /// <summary>Khối bám MÉP DƯỚI, co giãn theo chiều ngang.</summary>
+        public static RectTransform BottomStretch(RectTransform rt, float y, float height, float sideMargin)
+            => Layout(rt, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, y), new Vector2(-2f * sideMargin, height));
+
+        /// <summary>Phủ theo tỉ lệ cha (anchor min/max), offset 0.</summary>
+        public static RectTransform Fraction(RectTransform rt, Vector2 anchorMin, Vector2 anchorMax)
+            => Anchors(rt, anchorMin, anchorMax, Vector2.zero, Vector2.zero);
+
+        /// <summary>LayoutElement (kích thước mong muốn trong LayoutGroup). Âm = không đặt.</summary>
+        public static LayoutElement Element(Component c, float prefWidth = -1, float prefHeight = -1, float flexWidth = -1, float flexHeight = -1)
+        {
+            var le = GetOrAdd<LayoutElement>(c.gameObject);
+            if (!IsNew(c)) return le;   // có sẵn trong scene → giữ chỉnh tay
+            if (prefWidth >= 0) { le.preferredWidth = prefWidth; le.minWidth = prefWidth * 0.6f; }   // co lại được khi chật
+            if (prefHeight >= 0) { le.preferredHeight = prefHeight; le.minHeight = prefHeight; }
+            if (flexWidth >= 0) le.flexibleWidth = flexWidth;
+            if (flexHeight >= 0) le.flexibleHeight = flexHeight;
+            return le;
+        }
+
+        /// <summary>Hàng nút căn giữa (footer của hộp thoại, bảng kết quả): HorizontalLayoutGroup.</summary>
+        public static HorizontalLayoutGroup Row(RectTransform rt, float spacing, TextAnchor align = TextAnchor.MiddleCenter)
+        {
+            var g = GetOrAdd<HorizontalLayoutGroup>(rt.gameObject);
+            if (!IsNew(rt)) return g;
+            g.spacing = spacing;
+            g.childAlignment = align;
+            g.childControlWidth = g.childControlHeight = true;
+            g.childForceExpandWidth = g.childForceExpandHeight = false;
+            return g;
         }
 
         /// <summary>Như Place nhưng LUÔN áp dụng (bố cục tự động lúc chạy: thanh công cụ, thông báo...).</summary>
@@ -304,8 +379,12 @@ namespace VeCuChiTay.UI
             t.fontStyle = style;
             t.raycastTarget = false;
             t.horizontalOverflow = HorizontalWrapMode.Wrap;
-            t.verticalOverflow = VerticalWrapMode.Overflow;
+            t.verticalOverflow = VerticalWrapMode.Truncate;
             t.supportRichText = true;
+            // Best Fit: tự thu nhỏ chữ (tối đa còn một nửa) để không tràn khung trên màn nhỏ
+            t.resizeTextForBestFit = true;
+            t.resizeTextMaxSize = t.fontSize;
+            t.resizeTextMinSize = Mathf.Max(10, t.fontSize / 2);
             var tg = Theme(t, color);
             tg.themeFont = true;
             tg.fontSize = UITheme.RoleOf(size);
@@ -364,7 +443,7 @@ namespace VeCuChiTay.UI
             bg.sprite = RenderUtil.RoundedRect;
             bg.type = Image.Type.Sliced;
             bg.color = UITheme.ButtonNormal;
-            bg.raycastTarget = false;
+            bg.raycastTarget = true;   // nền nút nhận cú bấm qua EventSystem (chữ/biểu tượng thì không)
             var rt = (RectTransform)go.transform;
             rt.sizeDelta = new Vector2(200, 100);
             var text = new GameObject("Label", typeof(RectTransform)).AddComponent<Text>();
@@ -397,6 +476,7 @@ namespace VeCuChiTay.UI
             var btn = GetOrAdd<DwellButton>(go);
             var bg = btn.Background != null ? btn.Background : go.GetComponent<Image>();
             if (bg == null) bg = go.AddComponent<Image>();
+            bg.raycastTarget = true;
             var label = btn.Label;
             if (label == null)
             {
@@ -484,6 +564,20 @@ namespace VeCuChiTay.UI
             return img;
         }
 
+        /// <summary>
+        /// Nền tối "Backdrop" (con đầu tiên của parent) phủ TOÀN MÀN HÌNH kể cả ngoài safe area, nhận raycast
+        /// (chặn bấm xuống dưới); onClick != null → bấm ra ngoài bảng thì gọi (đóng).
+        /// </summary>
+        public static Image AddBackdrop(Transform parent, Color color, Action onClick = null)
+        {
+            var img = CreateImage(parent, "Backdrop", color, RenderUtil.White, false);
+            img.raycastTarget = true;
+            if (IsNew(img)) img.transform.SetAsFirstSibling();
+            GetOrAdd<FullScreenRect>(img.gameObject).Apply();
+            if (onClick != null) GetOrAdd<UIBackdrop>(img.gameObject).OnClick = onClick;
+            return img;
+        }
+
         /// <summary>Thêm Image nền phủ kín vào chính object (ví dụ nền tối của màn Cài đặt).</summary>
         public static Image AddBackground(GameObject go, Color color)
         {
@@ -492,7 +586,7 @@ namespace VeCuChiTay.UI
             img = go.AddComponent<Image>();
             img.sprite = RenderUtil.White;
             img.color = color;
-            img.raycastTarget = false;
+            img.raycastTarget = true;   // nền phủ chặn cú bấm xuống màn hình bên dưới
             Theme(img, color);
             return img;
         }

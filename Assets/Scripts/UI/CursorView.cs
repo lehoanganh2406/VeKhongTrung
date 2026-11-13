@@ -69,7 +69,7 @@ namespace VeCuChiTay.UI
             var input = HandInput.Instance;
             if (input == null || _root == null) return;
 
-            _root.position = input.ScreenPosition;   // canvas overlay: position = pixel màn hình
+            UIFactory.SetScreenPosition(_root, input.ScreenPosition);
             Color c = GestureColor(input.Gesture);
             if (!input.PointerVisible) c.a = input.Source == InputSource.Mouse && InputCompat.IsMobile ? 0f : 0.25f;
             _dot.color = c;

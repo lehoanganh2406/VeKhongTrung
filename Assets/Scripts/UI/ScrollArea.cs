@@ -6,22 +6,19 @@ using VeCuChiTay.Inputs;
 namespace VeCuChiTay.UI
 {
     /// <summary>
-    /// Vùng cuộn dọc tự viết (không cần EventSystem):
-    /// - Kéo bằng chuột/ngón tay (vượt 20 đơn vị thì coi là kéo, nút bên dưới không bị kích hoạt khi thả).
-    /// - Lăn chuột.
+    /// Vùng cuộn dọc chuẩn uGUI: Viewport (RectMask2D + ScrollRect) → Content (ContentSizeFitter cao theo nội dung).
+    /// - Chuột/chạm: ScrollRect (kéo có quán tính, lăn chuột) qua EventSystem; kéo để cuộn thì nút không bị bấm.
     /// - Con trỏ bàn tay (camera) đặt gần mép trên/dưới thì tự cuộn chậm.
-    /// Nội dung bị cắt bởi RectMask2D; các nút bên trong nên đặt ClipRect = Viewport.
+    /// - Lưới thẻ: AdaptiveGrid (GridLayoutGroup tự tính số cột + cỡ ô theo bề ngang) — xem ConfigureGrid.
+    /// Các nút bên trong nên đặt ClipRect = Viewport (dự phòng khi không có EventSystem).
     /// </summary>
     public class ScrollArea : MonoBehaviour
     {
         [SerializeField] RectTransform _viewport, _content;
+        [SerializeField] ScrollRect _scroll;
         public RectTransform Viewport { get => _viewport; private set => _viewport = value; }
         public RectTransform Content { get => _content; private set => _content = value; }
-
-        float _offset;
-        bool _pressInside, _dragging;
-        Vector2 _pressPos;
-        float _pressOffset;
+        public ScrollRect Scroll => _scroll;
         readonly Vector3[] _corners = new Vector3[4];
 
         /// <summary>Tạo vùng cuộn (hoặc dùng lại vùng cùng tên có sẵn trong scene).</summary>
@@ -29,94 +26,94 @@ namespace VeCuChiTay.UI
         {
             var vp = UIFactory.CreateRect(parent, name);
             UIFactory.GetOrAdd<RectMask2D>(vp.gameObject);
+            // Nền trong suốt nhận raycast → kéo ở khoảng trống giữa các thẻ vẫn cuộn được
+            var hitArea = UIFactory.GetOrAdd<Image>(vp.gameObject);
+            if (UIFactory.IsNew(vp)) { hitArea.color = new Color(0, 0, 0, 0); hitArea.sprite = null; }
+            hitArea.raycastTarget = true;
             var area = UIFactory.GetOrAdd<ScrollArea>(vp.gameObject);
             area.Viewport = vp;
             area.Content = UIFactory.CreateRect(vp, "Content");
             UIFactory.Layout(area.Content, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, Vector2.zero);
+            var fitter = UIFactory.GetOrAdd<ContentSizeFitter>(area.Content.gameObject);
+            fitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+            fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            area._scroll = UIFactory.GetOrAdd<ScrollRect>(vp.gameObject);
+            area._scroll.content = area.Content;
+            area._scroll.viewport = vp;
+            if (UIFactory.IsNew(vp))
+            {
+                area._scroll.horizontal = false;
+                area._scroll.vertical = true;
+                area._scroll.movementType = ScrollRect.MovementType.Elastic;
+                area._scroll.inertia = true;
+                area._scroll.scrollSensitivity = 40f;
+            }
             return area;
         }
 
-        public float MaxOffset => Mathf.Max(0f, Content.sizeDelta.y - Viewport.rect.height);
-
-        public void ScrollToTop() => SetOffset(0f);
-
-        void SetOffset(float v)
+        /// <summary>
+        /// Lưới thẻ tự co giãn: số cột = số ô rộng ≥ minCell vừa bề ngang, ô rộng tối đa maxCell, cao = rộng × aspect
+        /// (hoặc cố định fixedHeight). Chỉ đặt giá trị khi object mới tạo (giữ chỉnh tay trong prefab).
+        /// </summary>
+        public AdaptiveGrid ConfigureGrid(float minCell, float maxCell, float aspect, float spacing, float fixedHeight = 0f,
+            int maxColumns = 0, float minTouchMultiplier = 0f)
         {
-            _offset = Mathf.Clamp(v, 0f, MaxOffset);
-            Content.anchoredPosition = new Vector2(0f, _offset);
+            var grid = UIFactory.GetOrAdd<AdaptiveGrid>(Content.gameObject);
+            if (!UIFactory.IsNew(Content)) return grid;
+            grid.minCellWidth = minCell;
+            grid.maxCellWidth = maxCell;
+            grid.aspect = aspect;
+            grid.fixedHeight = fixedHeight;
+            grid.spacing = spacing;
+            grid.maxColumns = maxColumns;
+            grid.minTouchMultiplier = minTouchMultiplier;
+            grid.Apply();
+            return grid;
+        }
+
+        /// <summary>Danh sách dọc (một cột) bằng VerticalLayoutGroup.</summary>
+        public VerticalLayoutGroup ConfigureList(float spacing, RectOffset padding = null)
+        {
+            var v = UIFactory.GetOrAdd<VerticalLayoutGroup>(Content.gameObject);
+            if (!UIFactory.IsNew(Content)) return v;
+            v.spacing = spacing;
+            v.padding = padding ?? new RectOffset(0, 0, 0, 0);
+            v.childAlignment = TextAnchor.UpperCenter;
+            v.childControlWidth = v.childControlHeight = true;
+            v.childForceExpandWidth = true;
+            v.childForceExpandHeight = false;
+            return v;
+        }
+
+        public void ScrollToTop()
+        {
+            if (_scroll != null) { _scroll.StopMovement(); _scroll.verticalNormalizedPosition = 1f; }
+        }
+
+        /// <summary>Xếp lại ngay (sau khi thêm/bớt phần tử).</summary>
+        public void Rebuild()
+        {
+            var g = Content != null ? Content.GetComponent<AdaptiveGrid>() : null;
+            if (g != null) g.Apply();
+            if (Content != null) LayoutRebuilder.ForceRebuildLayoutImmediate(Content);
         }
 
         void Update()
         {
-            if (Viewport == null) return;
-            Vector2 pointer = InputCompat.PointerPosition;
-            bool inside = UIHitTest.Contains(Viewport, pointer);
-            float scale = UIMetrics.CanvasScale;
-
-            float wheel = InputCompat.ScrollDelta;
-            if (inside && Mathf.Abs(wheel) > 0.01f) SetOffset(_offset - wheel * 90f);
-
-            if (InputCompat.PointerDown && inside)
-            {
-                _pressInside = true;
-                _dragging = false;
-                _pressPos = pointer;
-                _pressOffset = _offset;
-            }
-            if (_pressInside && InputCompat.PointerHeld)
-            {
-                float dy = (pointer.y - _pressPos.y) / Mathf.Max(0.01f, scale);
-                if (!_dragging && Mathf.Abs(dy) > 20f) _dragging = true;
-                if (_dragging)
-                {
-                    DwellButton.SuppressRelease = true;
-                    SetOffset(_pressOffset + dy);
-                }
-            }
-            if (InputCompat.PointerUp || !InputCompat.PointerHeld) _pressInside = false;
-
-            // Con trỏ bàn tay gần mép → tự cuộn
+            if (Viewport == null || _scroll == null) return;
+            // Con trỏ bàn tay gần mép → tự cuộn (chuột/chạm do ScrollRect lo)
             var hand = HandInput.Instance;
-            if (hand != null && hand.SupportsDwell && hand.PointerVisible && UIHitTest.Contains(Viewport, hand.ScreenPosition))
-            {
-                var c = _corners;
-                Viewport.GetWorldCorners(c);
-                float h = c[1].y - c[0].y;
-                float rel = (hand.ScreenPosition.y - c[0].y) / Mathf.Max(1f, h);
-                if (rel > 0.88f) SetOffset(_offset - 500f * Time.unscaledDeltaTime);
-                else if (rel < 0.12f) SetOffset(_offset + 500f * Time.unscaledDeltaTime);
-            }
-        }
-
-        void LateUpdate()
-        {
-            // Sau khi các nút đã xử lý cú thả của lần kéo → cho phép bấm lại
-            if (!InputCompat.PointerHeld) DwellButton.SuppressRelease = false;
-            if (_offset > MaxOffset) SetOffset(_offset);
-        }
-
-        /// <summary>
-        /// Xếp các ô thành lưới trong Content: số cột = vừa chiều rộng viewport. Trả về chiều cao nội dung.
-        /// </summary>
-        public float LayoutGrid(IList<RectTransform> items, Vector2 cell, float gap)
-        {
-            float width = Viewport.rect.width;
-            int cols = Mathf.Max(1, Mathf.FloorToInt((width + gap) / (cell.x + gap)));
-            float used = cols * cell.x + (cols - 1) * gap;
-            float x0 = (width - used) * 0.5f;
-            for (int i = 0; i < items.Count; i++)
-            {
-                int r = i / cols, c = i % cols;
-                var rt = items[i];
-                rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0f, 1f);
-                rt.anchoredPosition = new Vector2(x0 + c * (cell.x + gap), -gap - r * (cell.y + gap));
-                rt.sizeDelta = cell;
-            }
-            int rows = Mathf.CeilToInt(items.Count / (float)cols);
-            float h = rows * (cell.y + gap) + gap;
-            Content.sizeDelta = new Vector2(0f, h);
-            SetOffset(_offset);
-            return h;
+            if (hand == null || !hand.SupportsDwell || !hand.PointerVisible || !UIHitTest.Contains(Viewport, hand.ScreenPosition)) return;
+            float overflow = Content.rect.height - Viewport.rect.height;
+            if (overflow <= 1f) return;
+            Viewport.GetWorldCorners(_corners);
+            var cam = UIFactory.CanvasCamera(Viewport);
+            float y0 = RectTransformUtility.WorldToScreenPoint(cam, _corners[0]).y;
+            float y1 = RectTransformUtility.WorldToScreenPoint(cam, _corners[1]).y;
+            float rel = (hand.ScreenPosition.y - y0) / Mathf.Max(1f, y1 - y0);
+            float step = 500f * Time.unscaledDeltaTime / overflow;
+            if (rel > 0.88f) _scroll.verticalNormalizedPosition = Mathf.Clamp01(_scroll.verticalNormalizedPosition + step);
+            else if (rel < 0.12f) _scroll.verticalNormalizedPosition = Mathf.Clamp01(_scroll.verticalNormalizedPosition - step);
         }
     }
 }

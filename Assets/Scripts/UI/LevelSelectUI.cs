@@ -21,8 +21,7 @@ namespace VeCuChiTay.UI
         [SerializeField] Text _title;
         ThemeDefinition _theme;
         readonly List<GameObject> _cells = new List<GameObject>();
-        readonly List<RectTransform> _cellRects = new List<RectTransform>();
-        Vector2 _lastSize;
+
 
         public event Action<LevelDefinition> LevelPicked;
         public event Action BackClicked;
@@ -32,14 +31,16 @@ namespace VeCuChiTay.UI
             _root = UIFactory.CreateRect(parent, "LevelSelect");
             UIFactory.Stretch(_root);
             float icon = Mathf.Max(100f, UIMetrics.MinTouch);
-            var back = UIFactory.CreateIconButton(_root, "Back", "back", "", Vector2.one * icon, () => BackClicked?.Invoke());
+            var back = UIFactory.CreateIconButton(_root, "BackButton", "back", "", Vector2.one * icon, () => BackClicked?.Invoke());
             UIFactory.Place(back.Rect, new Vector2(0f, 1f), new Vector2(20, -20), back.Rect.sizeDelta);
-            _title = UIFactory.CreateText(_root, "Title", "", 60, UITheme.Accent, TextAnchor.MiddleCenter, FontStyle.Bold);
-            UIFactory.Place(_title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -30), new Vector2(1200, 90));
+            _title = UIFactory.CreateText(_root, "TitleText", "", 60, UITheme.Accent, TextAnchor.MiddleCenter, FontStyle.Bold);
+            UIFactory.TopStretch(_title.rectTransform, -30, 90, icon + 40f);
             UIFactory.AddShadow(_title);
 
-            _scroll = ScrollArea.Create(_root, "Levels");
+            _scroll = ScrollArea.Create(_root, "LevelScroll");
             UIFactory.Stretch(_scroll.Viewport, new Vector2(20, 10), new Vector2(-20, -140));
+            // Ô màn rộng 200–260 (≥ 1.6 × cỡ chạm tối thiểu), cao = 1.15 × rộng; số cột theo bề ngang
+            _scroll.ConfigureGrid(200f, 260f, 1.15f, 20f, 0f, 0, 1.6f);
             _root.gameObject.SetActive(false);
         }
 
@@ -48,7 +49,7 @@ namespace VeCuChiTay.UI
             if (_theme != theme) Rebuild(theme);
             Refresh();
             _root.gameObject.SetActive(true);
-            _lastSize = Vector2.zero;
+            _scroll.Rebuild();
         }
 
         public void Hide() => _root.gameObject.SetActive(false);
@@ -57,9 +58,8 @@ namespace VeCuChiTay.UI
         void Rebuild(ThemeDefinition theme)
         {
             _theme = theme;
-            foreach (var c in _cells) Destroy(c);
+            foreach (var c in _cells) { c.transform.SetParent(null, false); Destroy(c); }
             _cells.Clear();
-            _cellRects.Clear();
             _title.text = theme.Name;
             _scroll.ScrollToTop();
             foreach (var l in theme.Levels)
@@ -77,7 +77,6 @@ namespace VeCuChiTay.UI
                 if (img != null) img.sprite = preview;
                 if (b.Label != null) b.Label.text = $"{l.Index + 1}. {l.Name}";
                 _cells.Add(go);
-                _cellRects.Add(b.Rect);
             }
         }
 
@@ -142,14 +141,5 @@ namespace VeCuChiTay.UI
             }
         }
 
-        void Update()
-        {
-            if (_scroll == null) return;
-            var size = _scroll.Viewport.rect.size;
-            if (size == _lastSize || size.x < 10) return;
-            _lastSize = size;
-            float w = Mathf.Max(200f, UIMetrics.MinTouch * 1.6f);
-            _scroll.LayoutGrid(_cellRects, new Vector2(w, w * 1.15f), 20f);
-        }
     }
 }

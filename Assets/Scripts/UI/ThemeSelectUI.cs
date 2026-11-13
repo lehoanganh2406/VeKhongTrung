@@ -13,7 +13,6 @@ namespace VeCuChiTay.UI
     /// code chỉ điền dữ liệu (tên, màu chủ đề, biểu tượng, số sao).
     /// [ExecuteAlways]: lưới thẻ tự xếp lại trong Editor khi đổi tỉ lệ khung hình.
     /// </summary>
-    [ExecuteAlways]
     public class ThemeSelectUI : MonoBehaviour
     {
         [SerializeField] RectTransform _root;
@@ -21,8 +20,6 @@ namespace VeCuChiTay.UI
         [SerializeField] Text _totalStars;
         [SerializeField] List<DwellButton> _cards = new List<DwellButton>();
         readonly List<Text> _cardStars = new List<Text>();
-        Vector2 _lastSize;
-
         public event Action<ThemeDefinition> ThemePicked;
         public event Action BackClicked;
         public event Action StickersClicked;
@@ -35,20 +32,23 @@ namespace VeCuChiTay.UI
             UIFactory.Stretch(_root);
 
             float icon = Mathf.Max(100f, UIMetrics.MinTouch);
-            var back = UIFactory.CreateIconButton(_root, "Back", "home", "", Vector2.one * icon, () => BackClicked?.Invoke());
+            var back = UIFactory.CreateIconButton(_root, "BackButton", "home", "", Vector2.one * icon, () => BackClicked?.Invoke());
             UIFactory.Place(back.Rect, new Vector2(0f, 1f), new Vector2(20, -20), back.Rect.sizeDelta);
-            var stickers = UIFactory.CreateIconButton(_root, "Stickers", "trophy", "", Vector2.one * icon, () => StickersClicked?.Invoke());
+            var stickers = UIFactory.CreateIconButton(_root, "StickerBookButton", "trophy", "", Vector2.one * icon, () => StickersClicked?.Invoke());
             if (UIFactory.IsNew(stickers)) stickers.NormalColor = UITheme.Bright[2];
             UIFactory.Place(stickers.Rect, new Vector2(1f, 1f), new Vector2(-20, -20), stickers.Rect.sizeDelta);
 
-            var title = UIFactory.CreateText(_root, "Title", "BÉ CHỌN CHỦ ĐỀ NÀO?", 64, UITheme.Accent, TextAnchor.MiddleCenter, FontStyle.Bold);
-            UIFactory.Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -30), new Vector2(1100, 90));
+            float side = icon + 40f;
+            var title = UIFactory.CreateText(_root, "TitleText", "BÉ CHỌN CHỦ ĐỀ NÀO?", 64, UITheme.Accent, TextAnchor.MiddleCenter, FontStyle.Bold);
+            UIFactory.TopStretch(title.rectTransform, -30, 90, side);
             UIFactory.AddShadow(title);
-            _totalStars = UIFactory.CreateText(_root, "Total", "", 34, Color.white);
-            UIFactory.Place(_totalStars.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -115), new Vector2(800, 50));
+            _totalStars = UIFactory.CreateText(_root, "TotalStarsText", "", 34, Color.white);
+            UIFactory.TopStretch(_totalStars.rectTransform, -115, 50, side);
 
-            _scroll = ScrollArea.Create(_root, "Cards");
+            _scroll = ScrollArea.Create(_root, "CardScroll");
             UIFactory.Stretch(_scroll.Viewport, new Vector2(20, 10), new Vector2(-20, -170));
+            // 1–3 cột tùy bề ngang; thẻ rộng 380–600, cao = 0.58 × rộng
+            _scroll.ConfigureGrid(380f, 600f, 0.58f, 24f, 0f, 3);
 
             foreach (var t in LevelRepository.Themes)
             {
@@ -115,7 +115,6 @@ namespace VeCuChiTay.UI
         {
             Refresh();
             _root.gameObject.SetActive(true);
-            _lastSize = Vector2.zero;
         }
 
         public void Hide() => _root.gameObject.SetActive(false);
@@ -135,23 +134,7 @@ namespace VeCuChiTay.UI
             _totalStars.text = $"Tổng số sao: {total} / {max}";
         }
 
-        void Update()
-        {
-            if (_scroll == null || _scroll.Viewport == null) return;
-            var size = _scroll.Viewport.rect.size;
-            if (size == _lastSize || size.x < 10) return;
-            _lastSize = size;
-            float w = Mathf.Clamp((size.x - 4 * 24f) / 3f, 380f, 600f);
-            var rts = new List<RectTransform>();
-            foreach (var c in _cards) if (c != null) rts.Add(c.Rect);
-            _scroll.LayoutGrid(rts, new Vector2(w, Mathf.Max(w * 0.58f, UIMetrics.MinTouch)), 24f);
-        }
-
-        /// <summary>Xếp lại ngay (trình sinh scene gọi trước khi lưu prefab).</summary>
-        public void ForceLayout()
-        {
-            _lastSize = Vector2.zero;
-            Update();
-        }
+        /// <summary>Giữ cho trình sinh scene (lưới do AdaptiveGrid tự xếp).</summary>
+        public void ForceLayout() => _scroll?.Rebuild();
     }
 }

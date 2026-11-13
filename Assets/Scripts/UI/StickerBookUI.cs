@@ -14,31 +14,31 @@ namespace VeCuChiTay.UI
         [SerializeField] ScrollArea _scroll;
         [SerializeField] Text _info;
         readonly List<RectTransform> _cells = new List<RectTransform>();
-        Vector2 _lastSize;
 
         public void Build(Transform parent)
         {
             _root = UIFactory.CreateRect(parent, "StickerBook");
             UIFactory.Stretch(_root);
-            UIFactory.AddBackground(_root.gameObject, new Color(0.06f, 0.08f, 0.16f, 0.96f));
+            UIFactory.AddBackdrop(_root, new Color(0.06f, 0.08f, 0.16f, 1f));
             UIHitTest.Register(_root);
 
-            var title = UIFactory.CreateText(_root, "Title", "SỔ STICKER CỦA BÉ", 60, UITheme.Accent, TextAnchor.MiddleCenter, FontStyle.Bold);
-            UIFactory.Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -30), new Vector2(1100, 90));
-            _info = UIFactory.CreateText(_root, "Info", "", 32, Color.white);
-            UIFactory.Place(_info.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -115), new Vector2(1100, 50));
             float icon = Mathf.Max(100f, UIMetrics.MinTouch);
-            var close = UIFactory.CreateIconButton(_root, "Close", "close", "", Vector2.one * icon, Hide);
+            var title = UIFactory.CreateText(_root, "TitleText", "SỔ STICKER CỦA BÉ", 60, UITheme.Accent, TextAnchor.MiddleCenter, FontStyle.Bold);
+            UIFactory.TopStretch(title.rectTransform, -30, 90, icon + 40f);
+            _info = UIFactory.CreateText(_root, "InfoText", "", 32, Color.white);
+            UIFactory.TopStretch(_info.rectTransform, -115, 50, icon + 40f);
+            var close = UIFactory.CreateIconButton(_root, "CloseButton", "close", "", Vector2.one * icon, Hide);
             UIFactory.Place(close.Rect, new Vector2(1f, 1f), new Vector2(-20, -20), close.Rect.sizeDelta);
 
-            _scroll = ScrollArea.Create(_root, "Grid");
+            _scroll = ScrollArea.Create(_root, "StickerScroll");
             UIFactory.Stretch(_scroll.Viewport, new Vector2(30, 20), new Vector2(-30, -170));
+            _scroll.ConfigureGrid(260f, 340f, 1.07f, 24f);
             _root.gameObject.SetActive(false);
         }
 
         public void Show()
         {
-            foreach (var c in _cells) Destroy(c.gameObject);
+            foreach (var c in _cells) { c.SetParent(null, false); Destroy(c.gameObject); }
             _cells.Clear();
             int stars = ProgressData.TotalStars(LevelRepository.Themes);
             var all = Stickers.All();
@@ -64,8 +64,8 @@ namespace VeCuChiTay.UI
                 _cells.Add((RectTransform)cellGo.transform);
             }
             _info.text = $"Đã có {unlocked}/{all.Count} sticker   ·   Tổng sao: {stars}";
-            _lastSize = Vector2.zero;
             _root.gameObject.SetActive(true);
+            _scroll.Rebuild();
             transform.SetAsLastSibling();
         }
 
@@ -92,13 +92,5 @@ namespace VeCuChiTay.UI
         public void Hide() => _root.gameObject.SetActive(false);
         public bool Visible => _root != null && _root.gameObject.activeSelf;
 
-        void Update()
-        {
-            if (_scroll == null) return;
-            var size = _scroll.Viewport.rect.size;
-            if (size == _lastSize || size.x < 10) return;
-            _lastSize = size;
-            _scroll.LayoutGrid(_cells, new Vector2(300, 320), 24f);
-        }
     }
 }

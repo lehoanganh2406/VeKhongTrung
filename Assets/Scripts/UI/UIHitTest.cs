@@ -14,17 +14,21 @@ namespace VeCuChiTay.UI
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() => Blockers.Clear();
 
+        /// <summary>Panel chặn vẽ + chặn cú bấm xuống bên dưới (nền nhận raycast của EventSystem).</summary>
         public static void Register(RectTransform rt)
         {
-            if (rt != null && !Blockers.Contains(rt)) Blockers.Add(rt);
+            if (rt == null) return;
+            var g = rt.GetComponent<UnityEngine.UI.Graphic>();
+            if (g != null) g.raycastTarget = true;
+            if (!Blockers.Contains(rt)) Blockers.Add(rt);
         }
 
         public static void Unregister(RectTransform rt) => Blockers.Remove(rt);
 
         public static bool Contains(RectTransform rt, Vector2 screenPos)
         {
-            // Canvas Screen Space Overlay → camera = null
-            return RectTransformUtility.RectangleContainsScreenPoint(rt, screenPos, null);
+            // Overlay → camera null; Screen Space - Camera → camera của canvas
+            return RectTransformUtility.RectangleContainsScreenPoint(rt, screenPos, UIFactory.CanvasCamera(rt));
         }
 
         public static bool IsBlocked(Vector2 screenPos)
@@ -35,7 +39,7 @@ namespace VeCuChiTay.UI
                 if (rt == null) { Blockers.RemoveAt(i); continue; }
                 if (rt.gameObject.activeInHierarchy && Contains(rt, screenPos)) return true;
             }
-            return DwellButton.AnyContains(screenPos);
+            return DwellButton.AnyContains(screenPos) || UIRaycast.OverUI(screenPos);
         }
     }
 }

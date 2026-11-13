@@ -45,10 +45,11 @@ namespace VeCuChiTay.UI
 
             var title = UIFactory.CreateText(_root, "TitleText", "VẼ BẰNG CỬ CHỈ TAY", 88, UITheme.Accent,
                 TextAnchor.MiddleCenter, FontStyle.Bold);
-            UIFactory.Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -40), new Vector2(1500, 120));
+            float corner = UIMetrics.AtLeast(new Vector2(110, 110)).x * 2f + 80f;   // chừa chỗ 2 nút góc phải
+            UIFactory.TopStretch(title.rectTransform, -40, 120, corner);
             UIFactory.AddShadow(title);
             _subtitle = UIFactory.CreateText(_root, "SubtitleText", "", 30, UITheme.TextDim);
-            UIFactory.Place(_subtitle.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -150), new Vector2(1600, 50));
+            UIFactory.TopStretch(_subtitle.rectTransform, -150, 50, 60f);
             // Phụ đề theo nền tảng (logic) → luôn đặt lại
             _subtitle.text = Application.isMobilePlatform ? "Chạm và vẽ bằng ngón tay — AI sẽ đoán bé vẽ gì!"
                                                          : "Vẽ bằng ngón tay trên không trung hoặc bằng chuột — AI sẽ đoán bé vẽ gì!";

@@ -241,6 +241,17 @@ Sprite Editor). Biểu tượng nào không có trong theme thì game vẽ bằn
 **Kiểm thử khói bản build:** chạy bản build với `-airdrawSmoke` → tự mở lần lượt mọi màn hình/chế độ, ghi `[SMOKE] …`
 vào log, mã thoát 0 nếu không có lỗi (`-airdrawShots <thư mục>` để chụp ảnh từng màn khi chạy có cửa sổ).
 
+### 1.13. Màn hình mọi thiết bị + kiểm chứng
+
+- Canvas Scale With Screen Size 1920×1080, Match tự chọn theo tỉ lệ (màn dài hơn 16:9 → theo chiều cao, tablet → theo chiều
+  rộng) bằng `AdaptiveCanvasScaler`; mọi màn trong `SafeAreaPanel`; panel lớn dùng anchor stretch / LayoutGroup; lưới thẻ
+  tự đổi số cột (`AdaptiveGrid`); chữ Best Fit.
+- Ảnh kiểm chứng 7 độ phân giải: `docs/screenshots/<WxH>/` — tạo lại bằng menu **AirDraw → Capture Screenshots** (vào Play
+  mode, tự thoát khi xong) hoặc `Unity -batchmode -runTests -testPlatform PlayMode -testFilter VeCuChiTay.Tests.MenuNavigationTests.ScreenshotCapture`.
+- Bấm nút qua EventSystem: chỉ nút trên cùng nhận. Cài đặt đóng bằng nút ✕, bấm ra vùng tối, hoặc ESC / nút Back Android.
+- PlayMode test: Window → General → Test Runner → PlayMode → Run All (mở/đóng Cài đặt, bấm mọi thẻ menu rồi quay lại,
+  hộp thoại xác nhận).
+
 ## 2. Chế độ Tự do: nhận dạng hình và chữ viết tay
 
 - Các nét cách nhau không quá **1.5 giây** được gom thành một nhóm (chữ nhiều nét như A, E, đ, ô). Giữ yên ở cuối

@@ -56,7 +56,13 @@ namespace VeCuChiTay.Core
             if (!Mathf.Approximately(Cam.orthographicSize, GameConfig.CameraSize)) Cam.orthographicSize = GameConfig.CameraSize;
 
             Rect world = ScreenToWorld(new Rect(0, 0, Cam.pixelWidth, Cam.pixelHeight));
-            Rect safePx = Screen.safeArea;
+            Rect safePx = ScreenInfo.SafeArea;
+            // Safe area tính theo màn hình; camera có thể render vào texture khác cỡ (chụp ảnh) → quy theo pixel camera
+            if (ScreenInfo.Width > 0 && (Cam.pixelWidth != ScreenInfo.Width || Cam.pixelHeight != ScreenInfo.Height))
+            {
+                float kx = Cam.pixelWidth / (float)ScreenInfo.Width, ky = Cam.pixelHeight / (float)ScreenInfo.Height;
+                safePx = new Rect(safePx.x * kx, safePx.y * ky, safePx.width * kx, safePx.height * ky);
+            }
             Rect safe = ScreenToWorld(safePx);
 
             // Tính phần bị che ở 4 mép (pixel) bởi các panel đang hiện
@@ -66,8 +72,7 @@ namespace VeCuChiTay.Core
                 var rt = _occluders[i];
                 if (rt == null) { _occluders.RemoveAt(i); continue; }
                 if (!rt.gameObject.activeInHierarchy) continue;
-                rt.GetWorldCorners(_corners);   // canvas overlay: world corner = pixel
-                Rect r = Rect.MinMaxRect(_corners[0].x, _corners[0].y, _corners[2].x, _corners[2].y);
+                Rect r = VeCuChiTay.UI.UIFactory.ScreenRect(rt);   // pixel màn hình (Overlay hoặc Screen Space - Camera)
                 if (!r.Overlaps(safePx)) continue;
                 float dl = r.xMin - safePx.xMin, dr = safePx.xMax - r.xMax, db = r.yMin - safePx.yMin, dt = safePx.yMax - r.yMax;
                 float m = Mathf.Min(Mathf.Min(dl, dr), Mathf.Min(db, dt));

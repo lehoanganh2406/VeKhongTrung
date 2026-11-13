@@ -91,6 +91,9 @@ namespace VeCuChiTay.Core
         public CollectionViewer Collection => collection;
         public IArExhibit Ar { get; private set; }
 
+        /// <summary>Thông báo cách đáy (đơn vị canvas): trên thanh công cụ ngang của chế độ Tự do.</summary>
+        public const float ToastBottom = 190f;
+
         /// <summary>Điểm nối cho các phần thêm thẻ menu.</summary>
         public static Action<MainMenuUI> ExtraMenuEntries;
 
@@ -223,6 +226,14 @@ namespace VeCuChiTay.Core
                 cursorCanvas.transform.SetParent(transform, false);
             }
             if (overlayRoot == null) overlayRoot = SafeAreaPanel.Create(cursorCanvas.transform);
+            // Canvas co giãn theo tỉ lệ màn hình + nhận cú bấm qua EventSystem (chỉ object trên cùng nhận)
+            foreach (var c in new[] { uiCanvas, cursorCanvas })
+            {
+                if (c.GetComponent<UnityEngine.UI.CanvasScaler>() != null) UIFactory.GetOrAdd<AdaptiveCanvasScaler>(c.gameObject);
+                UIFactory.GetOrAdd<UnityEngine.UI.GraphicRaycaster>(c.gameObject);
+            }
+            if (UnityEngine.EventSystems.EventSystem.current == null && FindAnyObjectByType<UnityEngine.EventSystems.EventSystem>() == null)
+                new GameObject("EventSystem", typeof(UnityEngine.EventSystems.EventSystem), typeof(UnityEngine.EventSystems.StandaloneInputModule));
         }
 
         // ------------------------------------------------------------------ nối logic (giữ thứ tự cũ)
@@ -236,7 +247,7 @@ namespace VeCuChiTay.Core
 
             // --- Thông báo ---
             toast = ToastUI.Create(toast != null ? toast.transform.parent : overlayRoot, toast != null ? toast.name : "Toast",
-                new Vector2(0.5f, 0f), new Vector2(0, 40), GameConfig.FontSizeNormal, true);
+                new Vector2(0.5f, 0f), new Vector2(0, ToastBottom), GameConfig.FontSizeNormal, true);
             shapeLabel = ToastUI.Create(shapeLabel != null ? shapeLabel.transform.parent : cursorCanvas.transform,
                 shapeLabel != null ? shapeLabel.name : "ShapeLabel", new Vector2(0.5f, 0.5f), Vector2.zero, GameConfig.FontSizeLarge, false);
 

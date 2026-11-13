@@ -353,13 +353,13 @@ namespace VeCuChiTay.EditorTools
                 t.ForceLayout();
             } },
             new ScreenSpec { name = "LevelSelectScreen", layer = Layer.UI, fill = h => Add<LevelSelectUI>(h).Build(h),
-                preview = h => AddPreviews(h, "LevelSelect/Levels/Content", UITemplateLibrary.LevelCard, LevelSelectUI.BuildCardTemplate,
+                preview = h => AddPreviews(h, "LevelSelect/LevelScroll/Content", UITemplateLibrary.LevelCard, LevelSelectUI.BuildCardTemplate,
                     new Vector2(220, 250), (go, i) => SetLabel(go, $"{i + 1}. Màn mẫu")) },
             new ScreenSpec { name = "SettingsScreen", layer = Layer.UI, fill = h => Add<SettingsUI>(h).Build(h) },
             new ScreenSpec { name = "TeachScreen", layer = Layer.UI, fill = h => Add<TeachPanel>(h).Build(h), hideAfterBuild = true },
             new ScreenSpec { name = "RecognitionTestScreen", layer = Layer.UI, fill = h => Add<RecognitionTestPanel>(h).Build(h), hideAfterBuild = true },
             new ScreenSpec { name = "StickerBookScreen", layer = Layer.UI, fill = h => Add<StickerBookUI>(h).Build(h),
-                preview = h => AddPreviews(h, "StickerBook/Grid/Content", UITemplateLibrary.StickerCell, StickerBookUI.BuildCellTemplate,
+                preview = h => AddPreviews(h, "StickerBook/StickerScroll/Content", UITemplateLibrary.StickerCell, StickerBookUI.BuildCellTemplate,
                     new Vector2(300, 320), (go, i) => go.transform.Find("Lock")?.gameObject.SetActive(i == 1)) },
             new ScreenSpec { name = "AiLiveGuessScreen", layer = Layer.UI, fill = h => WithTemp<AiLiveGuess>(c => c.BuildUI(h)), hideAfterBuild = true },
             new ScreenSpec { name = "TimedDrawScreen", layer = Layer.UI, fill = h => Add<TimedDrawUI>(h).Build(h) },
@@ -373,7 +373,7 @@ namespace VeCuChiTay.EditorTools
             new ScreenSpec { name = "Lobby3DScreen", layer = Layer.UI, fill = h => WithTemp<Lobby3D>(c => c.BuildLabels(h)) },
             new ScreenSpec { name = "CollectionScreen", layer = Layer.UI, fill = h => WithTemp<CollectionViewer>(c => c.BuildUI(h)) },
             new ScreenSpec { name = "Toast", layer = Layer.Overlay, custom = p =>
-                ToastUI.Create(p, "Toast", new Vector2(0.5f, 0f), new Vector2(0, 40), GameConfig.FontSizeNormal, true).gameObject },
+                ToastUI.Create(p, "Toast", new Vector2(0.5f, 0f), new Vector2(0, GameScene.ToastBottom), GameConfig.FontSizeNormal, true).gameObject },
             new ScreenSpec { name = "ConfirmDialog", layer = Layer.Overlay, fill = h => Add<ConfirmDialog>(h).Build(h) },
             new ScreenSpec { name = "DebugScreen", layer = Layer.Overlay, fill = h => Add<DebugOverlay>(h).Build(h) },
             new ScreenSpec { name = "ShapeLabel", layer = Layer.Cursor, custom = p =>
@@ -568,7 +568,8 @@ namespace VeCuChiTay.EditorTools
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = GameConfig.ReferenceResolution;
             scaler.matchWidthOrHeight = 0.5f;
-            if (raycaster) go.AddComponent<GraphicRaycaster>();
+            go.AddComponent<AdaptiveCanvasScaler>();
+            go.AddComponent<GraphicRaycaster>();   // cả CursorCanvas: hộp thoại xác nhận nằm ở đó
             if (theme != null)
             {
                 var binder = go.AddComponent<UIThemeBinder>();

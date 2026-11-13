@@ -16,7 +16,6 @@ namespace VeCuChiTay.UI
         readonly List<string> _ids = new List<string>();
         public string SelectedId { get; private set; }
         public event Action<string> Picked;
-        Vector2 _lastSize;
 
         public static GlyphPicker Create(RectTransform area, Func<Glyph, bool> filter = null)
         {
@@ -25,6 +24,9 @@ namespace VeCuChiTay.UI
             picker._ids.Clear();
             picker._scroll = ScrollArea.Create(area, "GlyphScroll");
             UIFactory.Stretch(picker._scroll.Viewport);
+            // Ô vuông 84–120 (≥ cỡ chạm tối thiểu), số cột theo bề ngang
+            var grid = picker._scroll.ConfigureGrid(84f, 120f, 1f, 10f, 0f, 0, 1f);
+            if (UIFactory.IsNew(picker._scroll.Content)) { grid.padLeft = grid.padRight = grid.padTop = grid.padBottom = 4; grid.Apply(); }
             foreach (var g in StrokeFont.All)
             {
                 if (filter != null && !filter(g)) continue;
@@ -56,16 +58,5 @@ namespace VeCuChiTay.UI
             Picked?.Invoke(id);
         }
 
-        void Update()
-        {
-            if (_scroll == null) return;
-            var size = _scroll.Viewport.rect.size;
-            if (size == _lastSize || size.x < 10) return;
-            _lastSize = size;
-            var rts = new List<RectTransform>();
-            foreach (var b in _buttons) rts.Add(b.Rect);
-            float cell = Mathf.Max(84f, UIMetrics.MinTouch);
-            _scroll.LayoutGrid(rts, new Vector2(cell, cell), 10f);
-        }
     }
 }

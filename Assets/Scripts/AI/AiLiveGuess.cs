@@ -28,7 +28,7 @@ namespace VeCuChiTay.AI
         {
             var bg = UIFactory.CreateRoundedPanel(parent, "AiLiveGuess", new Color(0.1f, 0.13f, 0.24f, 0.85f));
             _root = bg.rectTransform;
-            UIFactory.Place(_root, new Vector2(0.5f, 1f), new Vector2(0, -12), new Vector2(620, 70));
+            UIFactory.Layout(_root, new Vector2(0.3f, 1f), new Vector2(0.7f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -12), new Vector2(0, 70));
             _text = UIFactory.CreateText(_root, "Text", "", 32, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
             UIFactory.Stretch(_text.rectTransform);
             _root.gameObject.SetActive(false);

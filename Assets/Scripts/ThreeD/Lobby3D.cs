@@ -109,8 +109,12 @@ namespace VeCuChiTay.ThreeD
             SetTrophy(trophyStrokes);
         }
 
+        /// <summary>Dịch cảnh sang phải: thẻ hồ sơ (bên trái màn hình) không che nhân vật của bé.</summary>
+        public static readonly Vector3 SceneOffset = new Vector3(0.9f, 0f, 0f);
+
         void Enter()
         {
+            _root.localPosition = SceneOffset;
             _stage.YawBias = -12f;
             _stage.Show();
             _root.gameObject.SetActive(true);
@@ -157,7 +161,9 @@ namespace VeCuChiTay.ThreeD
         {
             Vector3 sp = _stage.Cam.WorldToScreenPoint(_root.TransformPoint(local));
             t.enabled = sp.z > 0;
-            t.rectTransform.position = new Vector3(sp.x, sp.y, 0f);
+            // Không đè tiêu đề "THÁCH ĐẤU" (dải ~18% trên cùng)
+            sp.y = Mathf.Min(sp.y, _stage.Cam.pixelHeight * 0.80f);
+            UIFactory.SetScreenPosition(t.rectTransform, sp);
         }
     }
 }

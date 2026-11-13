@@ -38,14 +38,24 @@ namespace VeCuChiTay.UI
             var back = UIFactory.CreateIconButton(_root, "BackButton", "home", "", Vector2.one * btn, () => BackClicked?.Invoke());
             UIFactory.Place(back.Rect, new Vector2(0f, 1f), new Vector2(20, -20), back.Rect.sizeDelta);
             var title = UIFactory.CreateText(_root, "TitleText", "THÁCH ĐẤU", 72, UITheme.Accent, TextAnchor.MiddleCenter, FontStyle.Bold);
-            UIFactory.Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -30), new Vector2(1000, 100));
+            UIFactory.TopStretch(title.rectTransform, -30, 100, btn + 60f);
             UIFactory.AddShadow(title);
 
             var card = UIFactory.CreateRoundedPanel(_root, "ProfileCard", UITheme.PanelColor);
             _card = card.rectTransform;
-            float w = 640f;
-            UIFactory.Place(_card, new Vector2(0f, 0.5f), new Vector2(30, -40), new Vector2(w, 820));
+            // Thẻ bám mép TRÁI, cao theo màn hình (dưới tiêu đề → mép dưới); nội dung xếp bằng VerticalLayoutGroup
+            UIFactory.Layout(_card, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 0.5f), new Vector2(30f, -70f), new Vector2(640f, -200f));
             UIHitTest.Register(_card);
+            var col = UIFactory.GetOrAdd<VerticalLayoutGroup>(_card.gameObject);
+            if (UIFactory.IsNew(_card))
+            {
+                col.padding = new RectOffset(30, 30, 30, 30);
+                col.spacing = 16f;
+                col.childAlignment = TextAnchor.UpperCenter;
+                col.childControlWidth = col.childControlHeight = true;
+                col.childForceExpandWidth = true;
+                col.childForceExpandHeight = false;
+            }
             var y = -30f;
             var lbl = UIFactory.CreateText(_card, "NameCaptionText", "Tên của bé:", 30, UITheme.TextDim, TextAnchor.MiddleLeft);
             Row(lbl.rectTransform, ref y, 40);
@@ -53,6 +63,7 @@ namespace VeCuChiTay.UI
             Row(_name.rectTransform, ref y, 70);
             var rename = UIFactory.CreateIconButton(_card, "RenameButton", "teach", "", Vector2.one * 80, BeginRename);
             UIFactory.Place(rename.Rect, new Vector2(1f, 1f), new Vector2(-24, -60), new Vector2(80, 80));
+            UIFactory.GetOrAdd<LayoutElement>(rename.gameObject).ignoreLayout = true;   // nút góc, không xếp theo cột
             y -= 10;
             _findBtn = Button("FindMatchButton", "Tìm trận", UITheme.Bright[3], ref y, btn + 20, () => FindClicked?.Invoke(), 46);
             Button("OfflineBotButton", "Đấu với bot (offline)", UITheme.Bright[5], ref y, btn, () => OfflineClicked?.Invoke(), 32);
@@ -60,23 +71,18 @@ namespace VeCuChiTay.UI
             Button("HistoryButton", "Lịch sử trận", UITheme.Bright[4], ref y, btn, () => ShowList(false), 32);
             _status = UIFactory.CreateText(_card, "ServerStatusText", "", 24, UITheme.TextDim, TextAnchor.UpperLeft);
             Row(_status.rectTransform, ref y, 90);
+            UIFactory.Element(_status, -1, -1, -1, 1);   // chiếm phần cao còn lại
 
             BuildSearching();
             BuildList();
             Hide();
         }
 
+        /// <summary>Một dòng trong thẻ (VerticalLayoutGroup xếp; LayoutElement giữ chiều cao mong muốn).</summary>
         void Row(RectTransform rt, ref float y, float h)
         {
-            if (!UIFactory.IsNew(rt)) { y -= h + 16; return; }   // có sẵn trong scene → giữ bố cục đã chỉnh
-            rt.anchorMin = new Vector2(0f, 1f);
-            rt.anchorMax = new Vector2(1f, 1f);
-            rt.pivot = new Vector2(0.5f, 1f);
-            rt.offsetMin = new Vector2(30, 0);
-            rt.offsetMax = new Vector2(-30, 0);
-            rt.anchoredPosition = new Vector2(0, y);
-            rt.sizeDelta = new Vector2(-60, h);
             y -= h + 16;
+            UIFactory.Element(rt, -1, h);
         }
 
         DwellButton Button(string name, string label, Color color, ref float y, float h, Action onClick, int font)
@@ -103,7 +109,7 @@ namespace VeCuChiTay.UI
             _ring.fillMethod = Image.FillMethod.Radial360;
             _ring.fillOrigin = (int)Image.Origin360.Top;
             _searchText = UIFactory.CreateText(_searching, "SearchingText", "", 44, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
-            UIFactory.Place(_searchText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -120), new Vector2(1400, 120));
+            UIFactory.Layout(_searchText.rectTransform, new Vector2(0.05f, 0.5f), new Vector2(0.95f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -120), new Vector2(0, 120));
             float btn = Mathf.Max(96f, UIMetrics.MinTouch);
             var cancel = UIFactory.CreateButton(_searching, "CancelButton", "Hủy", new Vector2(320, btn), () => CancelClicked?.Invoke(), 40);
             if (UIFactory.IsNew(cancel)) cancel.NormalColor = UITheme.Bright[0];
@@ -115,14 +121,16 @@ namespace VeCuChiTay.UI
             var bg = UIFactory.CreateRoundedPanel(_root, "ListPanel", new Color(0.1f, 0.13f, 0.24f, 0.97f));
             _listPanel = bg.rectTransform;
             UIFactory.MarkSection(bg, "ListPanel");
-            UIFactory.Place(_listPanel, new Vector2(1f, 0.5f), new Vector2(-30, -40), new Vector2(900, 820));
+            // Bám mép PHẢI, cao theo màn hình; rộng tối đa 900 (màn 1920 còn chừa chỗ cho thẻ bên trái)
+            UIFactory.Layout(_listPanel, new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(1f, 0.5f), new Vector2(-30f, -70f), new Vector2(900f, -200f));
             UIHitTest.Register(_listPanel);
             _listTitle = UIFactory.CreateText(_listPanel, "ListTitleText", "", 40, UITheme.Accent, TextAnchor.MiddleCenter, FontStyle.Bold);
-            UIFactory.Place(_listTitle.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -16), new Vector2(800, 60));
+            UIFactory.TopStretch(_listTitle.rectTransform, -16, 60, 90f);
             var close = UIFactory.CreateIconButton(_listPanel, "CloseButton", "close", "", Vector2.one * 72, () => _listPanel.gameObject.SetActive(false));
             UIFactory.Place(close.Rect, new Vector2(1f, 1f), new Vector2(-12, -12), close.Rect.sizeDelta);
             _list = ScrollArea.Create(_listPanel, "ListScroll");
             UIFactory.Stretch(_list.Viewport, new Vector2(20, 20), new Vector2(-20, -96));
+            _list.ConfigureList(8f, new RectOffset(4, 4, 4, 4));
             _listPanel.gameObject.SetActive(false);
         }
 
@@ -219,6 +227,7 @@ namespace VeCuChiTay.UI
             var tg = bg.GetComponent<ThemedGraphic>();
             if (tg != null) tg.color = ThemeColor.None;
             ((RectTransform)bg.transform).sizeDelta = new Vector2(800, 64);
+            bg.gameObject.AddComponent<LayoutElement>().preferredHeight = 64f;
             var t = UIFactory.CreateText(bg.transform, "RowText", "Dòng", 28, Color.white, TextAnchor.MiddleLeft);
             UIFactory.Stretch(t.rectTransform, new Vector2(16, 0), Vector2.zero);
             return bg.gameObject;
@@ -226,9 +235,8 @@ namespace VeCuChiTay.UI
 
         void SetRows(List<string> lines, int highlight)
         {
-            foreach (var r in _rows) Destroy(r);
+            foreach (var r in _rows) { r.transform.SetParent(null, false); Destroy(r); }
             _rows.Clear();
-            var rts = new List<RectTransform>();
             for (int i = 0; i < lines.Count; i++)
             {
                 var row = UIFactory.FromTemplate(UITemplateLibrary.ListRow, _list.Content, "ListRow_" + i, BuildRowTemplate);
@@ -236,11 +244,10 @@ namespace VeCuChiTay.UI
                 if (bg != null) bg.color = i == highlight ? UITheme.ButtonSelected : new Color(1, 1, 1, 0.06f);
                 var t = row.transform.Find("RowText")?.GetComponent<Text>();
                 if (t != null) t.text = lines[i];
+                UIFactory.GetOrAdd<LayoutElement>(row).preferredHeight = 64f;
                 _rows.Add(row);
-                rts.Add((RectTransform)row.transform);
             }
-            float w = Mathf.Max(100f, _list.Viewport.rect.width - 10f);
-            _list.LayoutGrid(rts, new Vector2(w, 64f), 8f);
+            _list.Rebuild();
             _list.ScrollToTop();
         }
     }
