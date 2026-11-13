@@ -23,7 +23,7 @@ namespace VeCuChiTay.Tests
         {
             AccountBackendFactory.Override = () => new FakeAccountBackend();
             OnboardingGate.Suppressed = true;   // test luồng menu: bỏ màn hướng dẫn lần đầu
-            if (clearStore) { SessionStore.Clear(); PlayerPrefs.DeleteKey("airdraw_profile_cache"); }
+            if (clearStore) { SessionStore.Clear(); LocalStore.Delete(AccountService.ProfileCacheFile); }
             if (AccountService.Instance != null) AccountService.Instance.ResetForTests(new FakeAccountBackend());
         }
 

@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using UnityEngine;
+using VeCuChiTay.Core;
 
 namespace VeCuChiTay.Levels
 {
@@ -23,17 +23,12 @@ namespace VeCuChiTay.Levels
         static Dictionary<string, int> _stars;
         public static event Action Changed;
 
-        static string FilePath => Path.Combine(Application.persistentDataPath, "progress.json");
+        const string FileName = "progress.json";
 
         static void Ensure()
         {
             if (_data != null) return;
-            _data = new FileData();
-            try
-            {
-                if (File.Exists(FilePath)) _data = JsonUtility.FromJson<FileData>(File.ReadAllText(FilePath)) ?? new FileData();
-            }
-            catch (Exception e) { Debug.LogWarning("[ProgressData] " + e.Message); }
+            _data = LocalStore.Load(FileName, () => new FileData());
             _stars = new Dictionary<string, int>();
             foreach (var e in _data.levels) if (e != null && e.id != null) _stars[e.id] = e.stars;
         }
@@ -124,7 +119,7 @@ namespace VeCuChiTay.Levels
         {
             _data.levels.Clear();
             foreach (var kv in _stars) _data.levels.Add(new Entry { id = kv.Key, stars = kv.Value });
-            try { File.WriteAllText(FilePath, JsonUtility.ToJson(_data, true)); } catch (Exception) { }
+            LocalStore.Save(FileName, _data, true);
         }
 
         public static void ResetAll()
@@ -138,8 +133,7 @@ namespace VeCuChiTay.Levels
         {
             _data.levels.Clear();
             foreach (var kv in _stars) _data.levels.Add(new Entry { id = kv.Key, stars = kv.Value });
-            try { File.WriteAllText(FilePath, JsonUtility.ToJson(_data, true)); }
-            catch (Exception e) { Debug.LogWarning("[ProgressData] Không lưu được: " + e.Message); }
+            LocalStore.Save(FileName, _data, true);
             Changed?.Invoke();
         }
 

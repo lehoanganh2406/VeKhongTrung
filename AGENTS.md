@@ -242,9 +242,9 @@ CNN tự train chấm thắng thua (phía server).
   `OfflineBotSession` (mô phỏng match handler: 3s + 20s, bot phát nét `StreamingAssets/AI/bot_strokes`),
   `BotStrokeLibrary`, `DuelController` (sảnh → tìm 10s → trận → kết quả; gửi lô 100 ms, tọa độ StrokeSpace; mất mạng /
   không có server → bot offline + thông báo; `Celebrate` hook cho màn ăn mừng 3D).
-- UI: `DuelLobbyUI` (tên + Đổi tên qua `TextEntry`, Tìm trận, bot offline, Bảng xếp hạng, Lịch sử, vòng đếm 10s + Hủy),
+- UI: `DuelLobbyUI` (tên + Đổi tên → Hồ sơ, Tìm trận, bot offline, Bảng xếp hạng, Lịch sử, vòng đếm 10s + Hủy),
   `TimedDrawUI` (khung nét đối thủ realtime, hai bức vẽ cạnh nhau). Cài đặt: "Máy chủ Thách đấu" (host:port), "Độ khó bot".
-- `GameSettings`: playerName, serverScheme/Host/Port, botDifficulty. `GameConfig`: NakamaServerKey, MatchmakingWaitSeconds,
+- `GameSettings`: playerName, serverScheme/Host/Port, botDifficulty. `GameConfig`: MatchmakingWaitSeconds,
   StrokeBatchInterval, PingInterval. CSV `duels.csv`.
 
 ## Phase 5 — 3D (Assets/Scripts/ThreeD/)
@@ -387,7 +387,7 @@ CNN tự train chấm thắng thua (phía server).
 - [x] Phase 1: tài khoản phía server (Nakama + Docker)
 - [x] Phase 2: tài khoản phía app (Unity)
 - [x] Phase 3: cảm giác app thật (onboarding, kiểm tra phiên bản, icon/splash/version)
-- [ ] Phase 4: rà soát + dọn dẹp (docs/cleanup-report.md)
+- [x] Phase 4: rà soát + dọn dẹp (docs/cleanup-report.md)
 - [ ] Phase 5: kiểm chứng (ảnh, mô phỏng đầy đủ, docs)
 
 ## Phase 1 — server (chi tiết: docs/accounts.md)
@@ -426,7 +426,7 @@ CNN tự train chấm thắng thua (phía server).
 - Công cụ biên dịch nhanh ngoài Editor: scratchpad `ucsc.py` (đọc HintPath/define từ .csproj, quét nguồn theo asmdef).
 
 ## Phase 3 — cảm giác app thật
-- `UI/Account/AppScreens.cs`: OnboardingUI (3 trang cử chỉ, Bỏ qua, PlayerPrefs `airdraw_onboarding_done`; `OnboardingGate.Suppressed`
+- `UI/Account/AppScreens.cs`: OnboardingUI (3 trang cử chỉ, Bỏ qua, `GameSettings.onboardingDone`; `OnboardingGate.Suppressed`
   cho test/chụp ảnh), UpdateRequiredUI (app < `min_version` của app_config → bắt buộc cập nhật, nút mở store URL), Haptics (rung
   Tap 15 ms Android khi bấm nút, Success khi 3 sao / thắng trận; Cài đặt → "Rung", `GameSettings.vibrationOn`).
 - AccountFlow: `BeforeMenu` (onboarding lần đầu), `NeedUpdate`, `Greet`; thông báo thống nhất qua `ToastHub` (= toast chính).
@@ -435,3 +435,13 @@ CNN tự train chấm thắng thua (phía server).
   logo app trên nền tối (tắt logo Unity). IPreprocessBuildWithReport: mỗi build Android/iOS tăng bundleVersionCode/buildNumber,
   ghi `Assets/Resources/BuildInfo.json` → `BuildInfo.Label` hiện ở Splash. MobileBuildConfigurator không còn tự đặt tên/bundle id.
 - Test PlayMode: Onboarding hiện lần đầu → bỏ qua → không hiện lại; app cũ → màn Cần cập nhật. Tổng PlayMode 9/9.
+
+## Phase 4 — dọn dẹp (chi tiết: docs/cleanup-report.md)
+- Xóa: `UI/TextEntry` (Cài đặt dùng InputField của FormWidgets; Thách đấu "Đổi tên" luôn mở Hồ sơ), nhánh DwellButton không
+  EventSystem + `SuppressRelease`, `UIFactory.AddBackground`, `UIHitTest.Unregister`, `LevelRepository.FindLevel`,
+  `GameConfig.NakamaServerKey/NetworkTimeoutSeconds/PaletteNames`, `SmokeTest.Shot` (ảnh = ScreenshotRunner).
+- `Core/LocalStore` (Load/Save JSON trong persistentDataPath, ghi file tạm rồi đổi tên): GameSettings, ProgressData,
+  CollectionStore, CustomTemplateStore, cache hồ sơ (`AccountService.ProfileCacheFile`). Cờ onboarding = `GameSettings.onboardingDone`.
+- Cấu hình máy chủ MỘT nguồn: `Resources/ServerConfig.json`; `GameSettings.server*` rỗng = không ghi đè (chỉ Dev/Editor).
+- `.gitignore` gốc: build mobile, node_modules, .env (trừ .env.example), *.log (trừ ml/output/train.log), ml/data, wheels.
+

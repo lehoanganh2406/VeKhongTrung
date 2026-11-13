@@ -23,12 +23,6 @@ namespace VeCuChiTay.Levels
             }
         }
 
-        public static LevelDefinition FindLevel(string id)
-        {
-            foreach (var t in Themes) foreach (var l in t.Levels) if (l.Id == id) return l;
-            return null;
-        }
-
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() => _themes = null;
 

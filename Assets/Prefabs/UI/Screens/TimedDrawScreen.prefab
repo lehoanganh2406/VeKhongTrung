@@ -61,11 +61,11 @@ MonoBehaviour:
   _resultTitle: {fileID: 2062632645216894623}
   _resultDetail: {fileID: 4969651789902408985}
   _myCaption: {fileID: 2388947307933074209}
-  _oppCaption: {fileID: 3184300737861838616}
+  _oppCaption: {fileID: 3775485486522584770}
   _oppName: {fileID: 114811569207670726}
   _oppLive: {fileID: 807556942147490949}
   _resMine: {fileID: 8083007155610435435}
-  _resOpp: {fileID: 3900867947087186473}
+  _resOpp: {fileID: 1897916217865990415}
   _primary: {fileID: 1789598050404562705}
   _secondary: {fileID: 1914701669606290377}
 --- !u!1 &4432010266660021633
@@ -811,6 +811,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 504f22f765dfb44e6bc90004d9ea3c82, type: 3}
   m_Name: 
   m_EditorClassIdentifier: VeCuChiTay::VeCuChiTay.UI.DwellButton
+--- !u!114 &1897916217865990415 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 4039637280146752061, guid: 1834e7a5055bf41a4887fb40b5a7a298, type: 3}
+  m_PrefabInstance: {fileID: 2475128262767440690}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 630e447631db948f48ece404218ba77d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: VeCuChiTay::VeCuChiTay.UI.UIStrokeGraphic
 --- !u!114 &1914701669606290377 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 4092381233436328187, guid: 1834e7a5055bf41a4887fb40b5a7a298, type: 3}
@@ -849,9 +860,9 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 490704635956789044, guid: 1834e7a5055bf41a4887fb40b5a7a298, type: 3}
   m_PrefabInstance: {fileID: 2475128262767440690}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &3184300737861838616 stripped
+--- !u!114 &3775485486522584770 stripped
 MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 1038507067273155626, guid: 1834e7a5055bf41a4887fb40b5a7a298, type: 3}
+  m_CorrespondingSourceObject: {fileID: 1602247932404973040, guid: 1834e7a5055bf41a4887fb40b5a7a298, type: 3}
   m_PrefabInstance: {fileID: 2475128262767440690}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 0}
@@ -860,17 +871,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5f7201a12d95ffc409449d95f23cf332, type: 3}
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Text
---- !u!114 &3900867947087186473 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 1475991763823802651, guid: 1834e7a5055bf41a4887fb40b5a7a298, type: 3}
-  m_PrefabInstance: {fileID: 2475128262767440690}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 630e447631db948f48ece404218ba77d, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: VeCuChiTay::VeCuChiTay.UI.UIStrokeGraphic
 --- !u!114 &4969651789902408985 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 7399084276052663851, guid: 1834e7a5055bf41a4887fb40b5a7a298, type: 3}

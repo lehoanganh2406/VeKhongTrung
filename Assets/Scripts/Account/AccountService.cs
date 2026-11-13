@@ -297,7 +297,7 @@ namespace VeCuChiTay.Account
         {
             Session = null;
             SessionStore.Clear();
-            PlayerPrefs.DeleteKey(ProfileCacheKey);
+            LocalStore.Delete(ProfileCacheFile);
             Profile = null;
             SetState(AccountState.SignedOut);
             ProfileChanged?.Invoke();
@@ -370,21 +370,14 @@ namespace VeCuChiTay.Account
 
         // ------------------------------------------------------------------ hồ sơ lưu đệm (chơi offline)
 
-        const string ProfileCacheKey = "airdraw_profile_cache";
+        public const string ProfileCacheFile = "profile_cache.json";
 
         static void SaveCachedProfile(PlayerProfile p)
         {
-            if (p == null) return;
-            PlayerPrefs.SetString(ProfileCacheKey, JsonUtility.ToJson(p));
-            PlayerPrefs.Save();
+            if (p != null) LocalStore.Save(ProfileCacheFile, p);
         }
 
-        static PlayerProfile LoadCachedProfile()
-        {
-            var s = PlayerPrefs.GetString(ProfileCacheKey, "");
-            if (string.IsNullOrEmpty(s)) return null;
-            try { return JsonUtility.FromJson<PlayerProfile>(s); } catch (Exception) { return null; }
-        }
+        static PlayerProfile LoadCachedProfile() => LocalStore.Load<PlayerProfile>(ProfileCacheFile, () => null);
 
         static PlayerProfile OfflineGuestProfile() => new PlayerProfile
         {

@@ -117,7 +117,7 @@ namespace VeCuChiTay.Tests
         {
             FreshAccounts();
             OnboardingGate.Suppressed = false;
-            PlayerPrefs.DeleteKey(VeCuChiTay.UI.OnboardingUI.DoneKey);
+            VeCuChiTay.Core.GameSettings.Current.onboardingDone = false;
             yield return LoadMain();
             yield return Click(W + "PlayGuestButton");
             yield return WaitUntil(() => Active(Ui + "OnboardingScreen/Onboarding"), 5f, "Lần đầu phải hiện hướng dẫn");

@@ -255,7 +255,7 @@ hoặc kéo sprite khác vào ô tương ứng trong `UITheme.asset` (danh sách
 Sprite Editor). Biểu tượng nào không có trong theme thì game vẽ bằng code như cũ.
 
 **Kiểm thử khói bản build:** chạy bản build với `-airdrawSmoke` → tự mở lần lượt mọi màn hình/chế độ, ghi `[SMOKE] …`
-vào log, mã thoát 0 nếu không có lỗi (`-airdrawShots <thư mục>` để chụp ảnh từng màn khi chạy có cửa sổ).
+vào log, mã thoát 0 nếu không có lỗi. Ảnh nhiều độ phân giải: `-airdrawShots <thư mục>` (ScreenshotRunner, mục 1.13).
 
 ### 1.13. Màn hình mọi thiết bị + kiểm chứng
 
@@ -381,6 +381,8 @@ Cài đặt (bánh răng): Điều khiển (Tự động / Camera / Chuột-Ch�
   chữ số 100%, hình 90.7%.
 - Python: `python -m unittest test_gesture_logic.py`.
 - Đã dọn file không dùng (scene SampleScene, code "Vẽ theo mẫu" Phase 4 cũ, cache) — danh sách và lý do trong AGENTS.md mục "Dọn dẹp".
+- Dọn dẹp sau khi có tài khoản (xóa code bị thay thế, gộp lưu trữ cục bộ vào `LocalStore`, một nguồn cấu hình máy chủ,
+  `.gitignore`): [docs/cleanup-report.md](docs/cleanup-report.md).
 
 `persistentDataPath`: macOS `~/Library/Application Support/DefaultCompany/VeCuChiTay/`,
 Windows `%USERPROFILE%\AppData\LocalLow\DefaultCompany\VeCuChiTay\`, Android `/storage/emulated/0/Android/data/<id>/files/`.

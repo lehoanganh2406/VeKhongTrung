@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using UnityEngine;
+using VeCuChiTay.Core;
 
 namespace VeCuChiTay.Recognition
 {
@@ -18,19 +18,14 @@ namespace VeCuChiTay.Recognition
         static FileData _data;
         public static event Action Changed;
 
-        static string FilePath => Path.Combine(Application.persistentDataPath, "custom_templates.json");
+        const string FileName = "custom_templates.json";
 
         static FileData Data
         {
             get
             {
                 if (_data != null) return _data;
-                _data = new FileData();
-                try
-                {
-                    if (File.Exists(FilePath)) _data = JsonUtility.FromJson<FileData>(File.ReadAllText(FilePath)) ?? new FileData();
-                }
-                catch (Exception e) { Debug.LogWarning("[CustomTemplateStore] " + e.Message); }
+                _data = LocalStore.Load(FileName, () => new FileData());
                 return _data;
             }
         }
@@ -88,8 +83,7 @@ namespace VeCuChiTay.Recognition
 
         static void Save()
         {
-            try { File.WriteAllText(FilePath, JsonUtility.ToJson(Data)); }
-            catch (Exception e) { Debug.LogWarning("[CustomTemplateStore] Không lưu được: " + e.Message); }
+            LocalStore.Save(FileName, Data);
             Changed?.Invoke();
         }
 

@@ -41,7 +41,6 @@ namespace VeCuChiTay.Core
             new Color(0.3f, 0.85f, 0.4f),   // xanh lá
             new Color(0.3f, 0.6f, 1f),      // xanh dương
         };
-        public static readonly string[] PaletteNames = { "Trắng", "Đỏ", "Vàng", "Lá", "Lam" };
         public static readonly float[] BrushWidths = { 0.06f, 0.12f, 0.22f };
         public static readonly string[] BrushWidthNames = { "Mảnh", "Vừa", "Đậm" };
         public static int DefaultColorIndex = 0;
@@ -136,9 +135,6 @@ namespace VeCuChiTay.Core
         public static float AiRoundSeconds = 20f;
 
         // ---------------- Thách đấu online (Nakama) ----------------
-        /// <summary>Phải trùng NAKAMA_SERVER_KEY của server (server/.env).</summary>
-        public static string NakamaServerKey = "defaultkey";
-        public static int NetworkTimeoutSeconds = 10;
         /// <summary>Chờ tìm người chơi bao lâu trước khi ghép với BOT.</summary>
         public static float MatchmakingWaitSeconds = 10f;
         /// <summary>Gửi nét vẽ theo lô mỗi chừng này giây.</summary>

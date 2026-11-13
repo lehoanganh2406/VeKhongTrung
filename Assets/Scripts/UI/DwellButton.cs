@@ -13,7 +13,6 @@ namespace VeCuChiTay.UI
     /// - Bàn tay: giữ con trỏ trên nút GameConfig.DwellTime giây thì kích hoạt (vòng tiến trình quanh con trỏ).
     /// - Chuột/chạm: qua EventSystem (IPointerClickHandler) → chỉ object TRÊN CÙNG nhận cú bấm (nút bị Cài đặt,
     ///   hộp thoại, panel khác che thì không), kéo để cuộn ScrollRect thì không kích hoạt.
-    ///   Scene không có EventSystem → dùng kiểm tra hình chữ nhật như cũ.
     /// - Hiệu ứng nảy (scale) khi nhấn/kích hoạt.
     ///
     /// Chống kích hoạt lặp: sau khi kích hoạt (hoặc khi nút vừa xuất hiện dưới con trỏ),
@@ -25,8 +24,6 @@ namespace VeCuChiTay.UI
     {
         static readonly List<DwellButton> All = new List<DwellButton>();
         static int _lastClickFrame = -1;
-        /// <summary>Khi đang kéo để cuộn: bỏ qua cú thả hiện tại.</summary>
-        public static bool SuppressRelease;
 
         /// <summary>Phát ra khi bất kỳ nút nào được kích hoạt (dùng cho âm thanh).</summary>
         public static event Action<DwellButton> AnyClicked;
@@ -38,7 +35,6 @@ namespace VeCuChiTay.UI
             All.Clear();
             AnyClicked = null;
             _lastClickFrame = -1;
-            SuppressRelease = false;
         }
 
         public bool Interactable = true;
@@ -196,16 +192,9 @@ namespace VeCuChiTay.UI
 
         public void OnPointerClick(PointerEventData e)
         {
-            if (!Interactable || SuppressRelease) return;
+            if (!Interactable) return;
             if (e != null && e.button != PointerEventData.InputButton.Left) return;
             Click();
-        }
-
-        /// <summary>Con trỏ bàn tay / điểm màn hình đang trỏ vào CHÍNH nút này (không bị gì che).</summary>
-        bool IsTopAt(Vector2 screenPos)
-        {
-            if (!UIRaycast.Available) return Hit(screenPos);
-            return UIRaycast.TopButton(screenPos) == this;
         }
 
         void Update()
@@ -214,47 +203,7 @@ namespace VeCuChiTay.UI
             UpdateBounce();
             var input = HandInput.Instance;
             if (input == null || Rect == null) return;
-            if (UIRaycast.Available) { UpdateWithEventSystem(input); return; }
-
-            bool over = input.PointerVisible && Hit(input.ScreenPosition);
-            Vector2 pointer = InputCompat.PointerPosition;
-            bool pointerOver = Hit(pointer);
-
-            if (!Interactable)
-            {
-                _timer = 0f;
-                _pressed = false;
-                ApplyColor(false);
-                return;
-            }
-
-            // 1) Chuột/chạm: nhấn xuống trên nút, thả ra trên nút → kích hoạt
-            if (InputCompat.PointerDown && pointerOver)
-            {
-                _pressed = true;
-                _bounce = 0.5f;
-            }
-            if (_pressed && InputCompat.PointerUp)
-            {
-                _pressed = false;
-                if (pointerOver && !SuppressRelease) Click();
-            }
-            if (_pressed && !InputCompat.PointerHeld && !InputCompat.PointerUp) _pressed = false;
-
-            // 2) Dwell: giữ con trỏ bàn tay trên nút (chỉ với nguồn camera)
-            bool dwellAllowed = input.SupportsDwell || GameConfig.DwellWithMouse;
-            if (!over)
-            {
-                _requireExit = false;
-                _timer = 0f;
-            }
-            else if (dwellAllowed && !_requireExit)
-            {
-                _timer += Time.unscaledDeltaTime;
-                CursorView.ReportProgress(_timer / GameConfig.DwellTime, UITheme.DwellRing);
-                if (_timer >= GameConfig.DwellTime) Click();
-            }
-            ApplyColor(over || pointerOver);
+            UpdateWithEventSystem(input);
         }
 
         void UpdateWithEventSystem(HandInput input)
@@ -268,7 +217,8 @@ namespace VeCuChiTay.UI
             }
             // Dwell: giữ con trỏ bàn tay trên nút (chỉ với nguồn camera) — chỉ nút trên cùng
             bool dwellAllowed = input.SupportsDwell || GameConfig.DwellWithMouse;
-            bool over = dwellAllowed && input.PointerVisible && IsTopAt(input.ScreenPosition);
+            // Chỉ nút TRÊN CÙNG tại vị trí con trỏ (UIRaycast qua EventSystem) — nút bị panel khác che thì không nhận
+            bool over = dwellAllowed && input.PointerVisible && UIRaycast.TopButton(input.ScreenPosition) == this;
             if (!over)
             {
                 _requireExit = false;

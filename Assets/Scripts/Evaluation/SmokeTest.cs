@@ -48,7 +48,6 @@ namespace VeCuChiTay.Evaluation
             var flow = gs.Flow;
             Debug.Log($"[SMOKE] GameScene sẵn sàng; UIRoot có {gs.UIRoot.childCount} màn hình; theme = {(UIThemeAsset.Active != null ? UIThemeAsset.Active.name : "mặc định")}");
             ReportDuplicates(gs.UIRoot);
-            yield return Shot("menu");
 
             yield return Step("Tự do", () => flow.StartFreeDraw());
             yield return Step("Chọn chủ đề", () => flow.StartChallenge());
@@ -77,7 +76,6 @@ namespace VeCuChiTay.Evaluation
             catch (Exception e) { Debug.LogException(e); }
             yield return new WaitForSeconds(wait);
             Debug.Log($"[SMOKE] {name}: {(_errors == before ? "OK" : "LỖI")}");
-            yield return Shot(name);
         }
 
         /// <summary>
@@ -97,22 +95,6 @@ namespace VeCuChiTay.Evaluation
                 }
             }
             Debug.Log($"[SMOKE] Object trùng tên dưới UIRoot: {dup}{sb}");
-        }
-
-        int _shot;
-
-        /// <summary>Chụp màn hình khi có tham số -airdrawShots &lt;thư mục&gt;.</summary>
-        IEnumerator Shot(string name)
-        {
-            var args = Environment.GetCommandLineArgs();
-            int i = Array.IndexOf(args, "-airdrawShots");
-            if (i < 0 || i + 1 >= args.Length || Application.isBatchMode) yield break;   // batchmode không render
-            yield return new WaitForEndOfFrame();
-            var tex = ScreenCapture.CaptureScreenshotAsTexture();
-            if (tex == null) yield break;
-            var file = System.IO.Path.Combine(args[i + 1], $"{_shot++:00}_{name.Replace(' ', '_').Replace(':', '_')}.png");
-            System.IO.File.WriteAllBytes(file, tex.EncodeToPNG());
-            Destroy(tex);
         }
 
         void Finish(string fatal)

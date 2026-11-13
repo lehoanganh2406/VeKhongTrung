@@ -18,7 +18,6 @@ namespace VeCuChiTay.UI
         [SerializeField] Text _name, _status, _searchText, _listTitle;
         [SerializeField] Image _ring;
         [SerializeField] DwellButton _findBtn;
-        [SerializeField] TextEntry _entry;
         [SerializeField] ScrollArea _list;
         readonly List<GameObject> _rows = new List<GameObject>();
         float _searchTotal;
@@ -32,7 +31,6 @@ namespace VeCuChiTay.UI
         {
             _root = UIFactory.CreateRect(parent, "DuelLobby");
             UIFactory.Stretch(_root);
-            _entry = UIFactory.GetOrAdd<TextEntry>(_root.gameObject);
             float btn = Mathf.Max(96f, UIMetrics.MinTouch);
 
             var back = UIFactory.CreateIconButton(_root, "BackButton", "home", "", Vector2.one * btn, () => BackClicked?.Invoke());
@@ -147,7 +145,6 @@ namespace VeCuChiTay.UI
 
         public void Hide()
         {
-            if (_entry != null && _entry.Active) _entry.Commit();
             _root.gameObject.SetActive(false);
         }
 
@@ -170,20 +167,10 @@ namespace VeCuChiTay.UI
             _searchText.text = left > 0 ? $"Đang tìm đối thủ… {left}s" : "Chưa có ai — ghép với bạn BOT AI!";
         }
 
-        /// <summary>Có tài khoản: nút đổi tên mở màn Hồ sơ (tên được máy chủ kiểm tra).</summary>
+        /// <summary>Nút đổi tên mở màn Hồ sơ (tên do máy chủ kiểm tra: độ dài, từ ngữ, không trùng).</summary>
         public event Action ProfileClicked;
 
-        void BeginRename()
-        {
-            if (ProfileClicked != null) { ProfileClicked(); return; }
-            _entry.Begin(_name, GameSettings.Current.playerName, 20, v =>
-            {
-                if (string.IsNullOrWhiteSpace(v)) v = NameGenerator.Random();
-                _name.text = v;
-                GameSettings.Current.playerName = v;
-                GameSettings.Current.Save();
-            });
-        }
+        void BeginRename() => ProfileClicked?.Invoke();
 
         async void ShowList(bool leaderboard)
         {

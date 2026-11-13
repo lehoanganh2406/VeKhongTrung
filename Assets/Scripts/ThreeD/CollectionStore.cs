@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using UnityEngine;
+using VeCuChiTay.Core;
 using VeCuChiTay.Online;
 
 namespace VeCuChiTay.ThreeD
@@ -39,16 +39,14 @@ namespace VeCuChiTay.ThreeD
         static FileData _data;
         public static event Action Changed;
 
-        static string FilePath => Path.Combine(Application.persistentDataPath, "collection.json");
+        const string FileName = "collection.json";
 
         public static IReadOnlyList<CollectionItem> Items { get { Ensure(); return _data.items; } }
 
         static void Ensure()
         {
             if (_data != null) return;
-            _data = new FileData();
-            try { if (File.Exists(FilePath)) _data = JsonUtility.FromJson<FileData>(File.ReadAllText(FilePath)) ?? new FileData(); }
-            catch (Exception e) { Debug.LogWarning("[Collection] " + e.Message); }
+            _data = LocalStore.Load(FileName, () => new FileData());
         }
 
         /// <summary>Thêm bức vẽ (nét StrokeSpace, có thể không có t).</summary>
@@ -118,7 +116,7 @@ namespace VeCuChiTay.ThreeD
             _data.items.Sort((a, b) => b.time.CompareTo(a.time));
             if (_data.items.Count > MaxItems) _data.items.RemoveRange(MaxItems, _data.items.Count - MaxItems);
             if (changed) Save();
-            else { try { File.WriteAllText(FilePath, JsonUtility.ToJson(_data)); } catch (Exception) { } }
+            else LocalStore.Save(FileName, _data);
         }
 
         /// <summary>Đăng xuất / đổi tài khoản / xóa tài khoản: xóa bộ sưu tập cục bộ.</summary>
@@ -130,8 +128,7 @@ namespace VeCuChiTay.ThreeD
 
         static void Save()
         {
-            try { File.WriteAllText(FilePath, JsonUtility.ToJson(_data)); }
-            catch (Exception e) { Debug.LogWarning("[Collection] Không lưu được: " + e.Message); }
+            LocalStore.Save(FileName, _data);
             Changed?.Invoke();
         }
 

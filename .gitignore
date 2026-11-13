@@ -32,3 +32,26 @@ venv/
 
 # Mọi thư mục con trong PythonTracker (virtualenv)
 PythonTracker/*/
+
+# Bản build mobile / desktop
+*.apk
+*.aab
+*.ipa
+*.app/
+/[Bb]uild*/
+/AndroidBuild/
+/XcodeBuild/
+
+# Node / Docker / bí mật
+node_modules/
+.env
+.env.local
+!.env.example
+*.log
+!ml/output/train.log
+.pytest_cache/
+
+# Dữ liệu tải về / sinh ra (tải lại bằng script)
+ml/data/
+server/ai-service/wheels/*.whl
+/docs/screenshots/**/*.tmp.png

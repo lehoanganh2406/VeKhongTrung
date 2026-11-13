@@ -7,12 +7,10 @@ using VeCuChiTay.Core;
 namespace VeCuChiTay.UI
 {
     /// <summary>
-    /// Hướng dẫn lần đầu (3 trang cử chỉ), có "Bỏ qua". Đã xem → PlayerPrefs "airdraw_onboarding_done" (không hiện lại).
+    /// Hướng dẫn lần đầu (3 trang cử chỉ), có "Bỏ qua". Đã xem → GameSettings.onboardingDone (không hiện lại).
     /// </summary>
     public class OnboardingUI : MonoBehaviour
     {
-        public const string DoneKey = "airdraw_onboarding_done";
-
         public static readonly (string icon, string title, string text)[] Pages =
         {
             ("hand", "Giơ NGÓN TRỎ để vẽ", "Đưa ngón trỏ trước camera và di chuyển — nét vẽ đi theo ngón tay.\nTrên điện thoại: chạm và kéo ngón tay trên màn hình."),
@@ -28,7 +26,7 @@ namespace VeCuChiTay.UI
         Action _done;
 
         public bool Visible => _root != null && _root.gameObject.activeSelf;
-        public static bool ShouldShow => PlayerPrefs.GetInt(DoneKey, 0) == 0;
+        public static bool ShouldShow => !GameSettings.Current.onboardingDone;
 
         public void Build(Transform parent)
         {
@@ -88,8 +86,8 @@ namespace VeCuChiTay.UI
 
         void Finish()
         {
-            PlayerPrefs.SetInt(DoneKey, 1);
-            PlayerPrefs.Save();
+            GameSettings.Current.onboardingDone = true;
+            GameSettings.Current.Save();
             _root.gameObject.SetActive(false);
             var d = _done;
             _done = null;

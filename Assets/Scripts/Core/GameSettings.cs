@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using UnityEngine;
 using VeCuChiTay.Inputs;
 
@@ -21,6 +20,8 @@ namespace VeCuChiTay.Core
         public Difficulty difficulty = Difficulty.Easy;
         public bool soundOn = true;
         public bool vibrationOn = true;
+        /// <summary>Đã xem hướng dẫn lần đầu (OnboardingUI).</summary>
+        public bool onboardingDone;
         public bool autoRecognize = true;
         public RecognizeKind recognizeKind = RecognizeKind.Both;
         public float holdDuration = 2f;
@@ -29,9 +30,9 @@ namespace VeCuChiTay.Core
         /// <summary>Tên hiển thị trong chế độ Thách đấu.</summary>
         public string playerName = "";
         /// <summary>Máy chủ Nakama (đổi trong Cài đặt).</summary>
-        public string serverScheme = "http";
-        public string serverHost = "127.0.0.1";
-        public int serverPort = 7350;
+        public string serverScheme = "";
+        public string serverHost = "";
+        public int serverPort = 0;
         /// <summary>Độ khó BOT khi không tìm thấy người: easy | normal | hard.</summary>
         public string botDifficulty = "normal";
 
@@ -40,29 +41,13 @@ namespace VeCuChiTay.Core
         static GameSettings _current;
         public static GameSettings Current => _current ?? (_current = Load());
 
-        static string FilePath => Path.Combine(Application.persistentDataPath, "settings.json");
+        const string FileName = "settings.json";
 
-        static GameSettings Load()
-        {
-            try
-            {
-                if (File.Exists(FilePath))
-                {
-                    var s = JsonUtility.FromJson<GameSettings>(File.ReadAllText(FilePath));
-                    if (s != null) return s;
-                }
-            }
-            catch (Exception e)
-            {
-                Debug.LogWarning("[GameSettings] Không đọc được settings.json: " + e.Message);
-            }
-            return new GameSettings();
-        }
+        static GameSettings Load() => LocalStore.Load(FileName, () => new GameSettings());
 
         public void Save()
         {
-            try { File.WriteAllText(FilePath, JsonUtility.ToJson(this, true)); }
-            catch (Exception e) { Debug.LogWarning("[GameSettings] Không lưu được: " + e.Message); }
+            LocalStore.Save(FileName, this, true);
             Changed?.Invoke();
         }
 

@@ -76,7 +76,7 @@ namespace VeCuChiTay.UI
                 i => { GameSettings.Current.aiGuess = i == 0; GameSettings.Current.Save(); });
             // Địa chỉ máy chủ: chỉ bản Development / Editor (bản Release đọc Resources/ServerConfig.json)
             AddTextRow("DuelServer", "Máy chủ (bản thử)",
-                () => $"{GameSettings.Current.serverHost}:{GameSettings.Current.serverPort}",
+                () => { var c = Account.ServerConfig.Current; return $"{c.host}:{c.port}"; },
                 v =>
                 {
                     var parts = v.Trim().Split(':');
@@ -137,20 +137,17 @@ namespace VeCuChiTay.UI
             _y -= h + 26f;
         }
 
-        /// <summary>Thêm một dòng nhập chữ (ví dụ địa chỉ máy chủ): ô hiển thị giá trị + nút "Sửa".</summary>
+        /// <summary>Thêm một dòng nhập chữ (ví dụ địa chỉ máy chủ ở bản Dev): ô InputField, xong (Enter / bỏ chọn) thì lưu.</summary>
         public void AddTextRow(string id, string label, Func<string> get, Action<string> set)
         {
             float h = Mathf.Max(90f, UIMetrics.MinTouch);
             var row = AddRow(id, label, h);
-            var box = UIFactory.CreateRoundedPanel(row, "ValueBox", new Color(1f, 1f, 1f, 0.1f));
-            PlaceInRow(box.rectTransform, 420f, h, 560f);
-            var text = UIFactory.CreateText(box.transform, "ValueText", get(), 32, Color.white, TextAnchor.MiddleLeft);
-            UIFactory.Stretch(text.rectTransform, new Vector2(16, 0), Vector2.zero);
-            var entry = UIFactory.GetOrAdd<TextEntry>(_root.gameObject);
-            var b = UIFactory.CreateButton(row, "EditButton", "Sửa", new Vector2(200, h), () =>
-                entry.Begin(text, get(), 64, v => { set(v); text.text = get(); }), 30);
-            PlaceInRow(b.Rect, 1000f, h, 200f);
-            _refreshers.Add(() => { if (!entry.Active) text.text = get(); });
+            var input = FormWidgets.CreateInput(row, "ValueInput", "", InputField.ContentType.Standard, 64, h);
+            UIFactory.Element(input, 760f, h);
+            input.text = get();
+            input.onEndEdit.RemoveAllListeners();
+            input.onEndEdit.AddListener(v => { set(v); input.text = get(); });
+            _refreshers.Add(() => { if (!input.isFocused) input.text = get(); });
             _y -= h + 26f;
         }
 

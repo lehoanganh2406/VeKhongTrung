@@ -577,19 +577,6 @@ namespace VeCuChiTay.UI
             if (onClick != null) GetOrAdd<UIBackdrop>(img.gameObject).OnClick = onClick;
             return img;
         }
-
-        /// <summary>Thêm Image nền phủ kín vào chính object (ví dụ nền tối của màn Cài đặt).</summary>
-        public static Image AddBackground(GameObject go, Color color)
-        {
-            var img = go.GetComponent<Image>();
-            if (img != null) return img;
-            img = go.AddComponent<Image>();
-            img.sprite = RenderUtil.White;
-            img.color = color;
-            img.raycastTarget = true;   // nền phủ chặn cú bấm xuống màn hình bên dưới
-            Theme(img, color);
-            return img;
-        }
     }
 
     /// <summary>

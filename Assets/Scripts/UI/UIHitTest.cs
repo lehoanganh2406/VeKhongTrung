@@ -23,7 +23,6 @@ namespace VeCuChiTay.UI
             if (!Blockers.Contains(rt)) Blockers.Add(rt);
         }
 
-        public static void Unregister(RectTransform rt) => Blockers.Remove(rt);
 
         public static bool Contains(RectTransform rt, Vector2 screenPos)
         {

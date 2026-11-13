@@ -90,7 +90,7 @@ GameObject:
   - component: {fileID: 2971464671441381158}
   - component: {fileID: 6869845430289888299}
   - component: {fileID: 1813853612202988948}
-  - component: {fileID: 341655455583929787}
+  - component: {fileID: 550012865732819122}
   m_Layer: 0
   m_Name: Panel
   m_TagString: Untagged
@@ -174,7 +174,7 @@ MonoBehaviour:
   themeFont: 1
   fontSize: 0
   baseSize: 0
---- !u!114 &341655455583929787
+--- !u!114 &550012865732819122
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -195,7 +195,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 2183239676876799282}
-  - component: {fileID: 1087834402009256263}
+  - component: {fileID: 3896212845947636302}
   m_Layer: 0
   m_Name: Privacy
   m_TagString: Untagged
@@ -224,7 +224,7 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
---- !u!114 &1087834402009256263
+--- !u!114 &3896212845947636302
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -429,7 +429,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 2031481497348113932}
-  - component: {fileID: 2901946550572001176}
+  - component: {fileID: 7969876896215419254}
   m_Layer: 0
   m_Name: PrivacyScreen
   m_TagString: Untagged
@@ -457,7 +457,7 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
---- !u!114 &2901946550572001176
+--- !u!114 &7969876896215419254
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
