@@ -66,8 +66,38 @@ App lưu cục bộ (`progress.json`, `collection.json`) rồi gọi `progress_s
 - Trẻ em: không có chat tự do; tạo tài khoản email cần cổng phụ huynh; có trang Chính sách quyền riêng tư trong app;
   xóa tài khoản trong app.
 
-## 7. Kiểm thử
+## 7. Phía app (Unity)
+
+| Thành phần | Vai trò |
+|---|---|
+| `Account/AccountService` (GameBootstrap) | Phiên: khôi phục từ `SessionStore` (AES-256, khóa từ định danh thiết bị), tự làm mới token, hết hạn hẳn → `SessionExpired` (về màn Đăng nhập kèm thông báo); khách / email / liên kết / Google / Apple; đổi & quên mật khẩu; hồ sơ; đăng xuất (xóa dữ liệu cục bộ); xóa tài khoản |
+| `Account/ProgressSync` | Offline-first: lưu cục bộ ngay, có phiên thì `progress_sync` (gom 3 s, khi mở lại app, thử lại mỗi 60 s); trạng thái → huy hiệu ở menu |
+| `Account/AccountFlow` | Splash → phiên hợp lệ: Menu; chưa: Chào mừng. ESC/Back Android lùi màn |
+| `IAccountBackend` | `NakamaAccountBackend` (assembly Online; liên kết email gọi REST `/v2/account/link/email` vì SDK không gửi `vars`), `OfflineAccountBackend` (không có SDK), `FakeAccountBackend` (PlayMode test) |
+| `Account/ServerConfig` | Release: `Assets/Resources/ServerConfig.json` (không có ô nhập); Development/Editor: đổi host:port trong Cài đặt |
+| Màn (prefab, `AirDraw/UI/Show Screen/Account/…`) | Splash, Chào mừng, Đăng nhập, Đăng ký / Liên kết (chọn avatar, đánh dấu đã đọc chính sách, cổng phụ huynh), Quên mật khẩu (3 bước), Hồ sơ, Quyền riêng tư, hộp thoại nhập (cổng phụ huynh, gõ "XOA") |
+
+Trải nghiệm: nút có trạng thái "Đang xử lý…" (không bấm 2 lần), lỗi tiếng Việt thân thiện (`AccountErrors`), ô nhập uGUI
+(Enter chuyển ô, mật khẩu ẩn + nút con mắt, `KeyboardAvoider` đẩy bảng lên khi bàn phím che), không có chat.
+
+## 8. Google / Apple Sign-In (tùy chọn)
+
+Code đã viết sẵn trong `Account/SocialSignIn.cs`, bọc `#if GOOGLE_SIGNIN` / `#if APPLE_SIGNIN` (chưa cài plugin vẫn biên dịch;
+nút tương ứng ẩn).
+- **Google**: cài plugin *Google Sign-In for Unity* (github.com/googlesamples/google-signin-unity); tạo OAuth client
+  (Android + Web) trong Google Cloud Console; ghi **Web client ID** vào `Assets/Resources/GoogleSignIn.txt`; thêm
+  `GOOGLE_SIGNIN` vào Player Settings → Scripting Define Symbols; server: thêm `--google_auth.client_ids <web-client-id>`
+  (hoặc `google_auth` trong `server/nakama/local.yml`).
+- **Apple**: cài *Sign in with Apple Unity Plugin* (lupidan/apple-signin-unity); bật capability "Sign in with Apple" cho
+  App ID; thêm `APPLE_SIGNIN`; server: `--social.apple.bundle_id <bundle id>`. Nút Apple chỉ hiện trên iOS.
+- Khách bấm Google/Apple trong Hồ sơ → `Link…` (giữ tiến độ); ở màn Chào mừng → đăng nhập/tạo tài khoản.
+
+## 9. Kiểm thử
 
 - `cd server/nakama && npm test` — 17 test (12 tài khoản/đồng bộ + 5 trận) với `nk` giả.
 - `cd server/ai-service && pytest` — 15 test (gồm email SMTP giả, xóa file).
 - `cd server/sim && node simulate_accounts.mjs` — 30 bước đầu-cuối trên stack thật (đọc mã từ Mailpit API).
+- Unity PlayMode (`Assets/Tests/PlayMode/AccountFlowTests`, máy chủ giả): khách → liên kết email giữ tiến độ; đăng nhập sai
+  mật khẩu (lỗi thân thiện); đăng xuất về màn Chào mừng; mở lại app tự đăng nhập.
+- Unity PlayMode `LiveServerTests` ([Explicit], cần `make up`): backend Nakama thật — khách, đồng bộ, liên kết, hồ sơ, lọc tên,
+  xin mã, đăng xuất, sai mật khẩu 401, đăng nhập lại tải tiến độ, xóa tài khoản.

@@ -50,6 +50,14 @@ namespace VeCuChiTay.EditorTools
         [MenuItem(Menu + "Recognition Test (F1)", false, 112)] static void S13() => Show("RecognitionTestScreen");
         [MenuItem(Menu + "AI Live Guess", false, 113)] static void S14() => Show("AiLiveGuessScreen");
         [MenuItem(Menu + "Confirm Dialog", false, 114)] static void S15() => Show("ConfirmDialog");
+        [MenuItem(Menu + "Account/Splash", false, 150)] static void A1() => Show("SplashScreen");
+        [MenuItem(Menu + "Account/Welcome", false, 151)] static void A2() => Show("WelcomeScreen");
+        [MenuItem(Menu + "Account/Login", false, 152)] static void A3() => Show("LoginScreen");
+        [MenuItem(Menu + "Account/Register (+ Link)", false, 153)] static void A4() => Show("RegisterScreen");
+        [MenuItem(Menu + "Account/Forgot Password", false, 154)] static void A5() => Show("ForgotPasswordScreen");
+        [MenuItem(Menu + "Account/Profile", false, 155)] static void A6() => Show("ProfileScreen");
+        [MenuItem(Menu + "Account/Privacy Policy", false, 156)] static void A7() => Show("PrivacyScreen");
+        [MenuItem(Menu + "Account/Parent Gate (Input Dialog)", false, 157)] static void A8() => Show("InputDialog");
         [MenuItem(Menu + "Show All Off", false, 200)] static void SOff() => Show(null);
 
         /// <summary>
@@ -77,10 +85,11 @@ namespace VeCuChiTay.EditorTools
                     SetActive(h.gameObject, show);
                     if (show) { target = h; ShowChildren(h); }
                 }
-            var dialog = cur != null ? cur.transform.Find("SafeArea/ConfirmDialog") : null;
-            if (dialog != null)
+            foreach (var dn in new[] { "ConfirmDialog", "InputDialog" })
             {
-                bool show = name == "ConfirmDialog";
+                var dialog = cur != null ? cur.transform.Find("SafeArea/" + dn) : null;
+                if (dialog == null) continue;
+                bool show = name == dn;
                 SetActive(dialog.gameObject, true);
                 for (int k = 0; k < dialog.childCount; k++) SetActive(dialog.GetChild(k).gameObject, show);
                 if (show) target = dialog;

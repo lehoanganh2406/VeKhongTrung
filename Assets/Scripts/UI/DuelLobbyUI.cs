@@ -170,8 +170,12 @@ namespace VeCuChiTay.UI
             _searchText.text = left > 0 ? $"Đang tìm đối thủ… {left}s" : "Chưa có ai — ghép với bạn BOT AI!";
         }
 
+        /// <summary>Có tài khoản: nút đổi tên mở màn Hồ sơ (tên được máy chủ kiểm tra).</summary>
+        public event Action ProfileClicked;
+
         void BeginRename()
         {
+            if (ProfileClicked != null) { ProfileClicked(); return; }
             _entry.Begin(_name, GameSettings.Current.playerName, 20, v =>
             {
                 if (string.IsNullOrWhiteSpace(v)) v = NameGenerator.Random();

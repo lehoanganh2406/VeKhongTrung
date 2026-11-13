@@ -146,6 +146,12 @@ Khách (chơi ngay) → nâng cấp email không mất tiến độ; đăng ký 
 email (dev: xem ở Mailpit http://localhost:8025); hồ sơ (cấp độ, thống kê); đồng bộ tiến độ; xóa tài khoản.
 Chi tiết API và bảo mật: [docs/accounts.md](docs/accounts.md). Test: `make test-nakama test-accounts`.
 
+**Trong app:** mở app → Splash (kiểm tra kết nối + phiên bản) → đã đăng nhập thì vào thẳng Menu, chưa thì màn Chào mừng
+(Chơi ngay · Đăng nhập · Tạo tài khoản · Google · Apple). Nút avatar góc trên trái menu = Hồ sơ (đổi tên/avatar, cấp độ,
+thống kê, Liên kết tài khoản cho khách, đổi mật khẩu, Đăng xuất, Xóa tài khoản xác nhận 2 bước). Chấm màu cạnh avatar =
+trạng thái đồng bộ. Mất mạng vẫn chơi được chế độ đơn và bot offline. Địa chỉ máy chủ bản phát hành:
+`Assets/Resources/ServerConfig.json` (server key + http key phải trùng `server/.env`). Google/Apple Sign-In: docs/accounts.md mục 8.
+
 ## 1.8. Chế độ Thách đấu
 
 Menu → **Thách đấu** → (đổi tên) → **Tìm trận**: ghép ngẫu nhiên 2 người vẽ cùng một đề trong 20 giây; 10 giây không có ai

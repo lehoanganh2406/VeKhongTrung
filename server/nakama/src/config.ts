@@ -65,7 +65,7 @@ const PROMPTS: { id: string; vi: string; emoji: string }[] = [
 ];
 
 const BOT_NAMES = ['Bông', 'Mít', 'Bi', 'Su Su', 'Cún', 'Bắp', 'Na', 'Kem', 'Tôm', 'Mèo Ú', 'Cà Rốt', 'Bơ'];
-const BOT_AVATARS = ['cat', 'dog', 'rabbit', 'duck', 'pig', 'lion'];
+const BOT_AVATARS = ['cat', 'fish', 'chick', 'rabbit', 'turtle', 'bird'];
 
 // ---------------------------------------------------------------------------------- tài khoản
 
@@ -95,8 +95,8 @@ const RATE_LIMITS: { [k: string]: { max: number; win: number } } = {
     profile: { max: 30, win: 300 },
 };
 
-// Bộ avatar có sẵn trong app (Assets/Art/UI/Avatars)
-const AVATARS = ['cat', 'dog', 'rabbit', 'duck', 'pig', 'lion', 'fish', 'bird', 'turtle', 'owl', 'bear', 'fox'];
+// Bộ avatar có sẵn trong app (vẽ từ nét các màn "Con vật": AvatarIcons.cs)
+const AVATARS = ['cat', 'fish', 'chick', 'rabbit', 'turtle', 'snail', 'butterfly', 'bird', 'crab', 'caterpillar'];
 const GUEST_ANIMALS = ['Mèo', 'Thỏ', 'Cún', 'Vịt', 'Gấu', 'Cáo', 'Cú', 'Cá', 'Rùa', 'Sóc'];
 
 const XP_WIN = 30, XP_DRAW = 15, XP_LOSS = 10;

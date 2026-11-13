@@ -32,6 +32,8 @@ namespace VeCuChiTay.Core
         public SoundFX Sfx { get; private set; }
         public EvalLogger Logger { get; private set; }
         public IMobileCameraSource MobileCamera { get; private set; }
+        public Account.AccountService Accounts { get; private set; }
+        public Account.ProgressSync Sync { get; private set; }
 
         bool _autoCreated;
 
@@ -127,6 +129,13 @@ namespace VeCuChiTay.Core
             aiGo.transform.SetParent(transform, false);
             Classifier = aiGo.AddComponent<DrawingClassifier>();
             Classifier.MaxRatePerSecond = GameConfig.AiMaxRatePerSecond;
+            // Tài khoản + đồng bộ tiến độ (Nakama khi có SDK; không có → chỉ khách cục bộ)
+            var accGo = new GameObject("Account Service");
+            accGo.transform.SetParent(transform, false);
+            Accounts = accGo.AddComponent<Account.AccountService>();
+            Accounts.Init(Account.AccountBackendFactory.Create());
+            Sync = accGo.AddComponent<Account.ProgressSync>();
+            Sync.Init(Accounts);
         }
 
         void OnDestroy()

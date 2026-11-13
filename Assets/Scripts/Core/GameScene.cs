@@ -55,10 +55,20 @@ namespace VeCuChiTay.Core
         [SerializeField] RectTransform lobby3DScreen = null;
         [SerializeField] RectTransform collectionScreen = null;
 
+        [Header("Tài khoản (UICanvas/SafeArea, trên cùng)")]
+        [SerializeField] WelcomeUI welcome;
+        [SerializeField] LoginUI login;
+        [SerializeField] RegisterUI register;
+        [SerializeField] ForgotPasswordUI forgotPassword;
+        [SerializeField] ProfileUI profile;
+        [SerializeField] PrivacyUI privacy;
+        [SerializeField] SplashUI splash;
+
         [Header("Lớp phủ (CursorCanvas)")]
         [SerializeField] ToastUI toast;
         [SerializeField] ToastUI shapeLabel;
         [SerializeField] ConfirmDialog confirmDialog;
+        [SerializeField] InputDialog inputDialog;
         [SerializeField] DebugOverlay debugOverlay;
         [SerializeField] ScreenFader fader;
         [SerializeField] CursorView cursor;
@@ -80,6 +90,7 @@ namespace VeCuChiTay.Core
         [SerializeField] Stage3D stage;
         [SerializeField] Lobby3D lobby3D;
         [SerializeField] CollectionViewer collection;
+        [SerializeField] Account.AccountFlow accountFlow;
 
         public static GameScene Instance { get; private set; }
         public Camera MainCamera => mainCamera;
@@ -126,7 +137,8 @@ namespace VeCuChiTay.Core
             ThemedGraphic.ApplyAll(uiCanvas.gameObject);
             ThemedGraphic.ApplyAll(cursorCanvas.gameObject);
             using (UIFactory.BindScope()) SetupGame(services);
-            flow.ShowMainMenu();
+            // Splash → phiên đăng nhập hợp lệ: Menu; chưa: màn Chào mừng
+            accountFlow.Begin();
         }
 
         void ResetScreenStates()
@@ -373,6 +385,29 @@ namespace VeCuChiTay.Core
 
             confirmDialog = Screen(confirmDialog, "ConfirmDialog", overlayRoot);
             confirmDialog.Build(confirmDialog.transform);
+            inputDialog = Screen(inputDialog, "InputDialog", overlayRoot);
+            inputDialog.Build(inputDialog.transform);
+            ToastHub.Target = toast;
+
+            // --- Tài khoản: các màn nằm trên cùng UICanvas ---
+            welcome = Screen(welcome, "WelcomeScreen", uiRoot);
+            welcome.Build(welcome.transform);
+            login = Screen(login, "LoginScreen", uiRoot);
+            login.Build(login.transform);
+            register = Screen(register, "RegisterScreen", uiRoot);
+            register.Build(register.transform);
+            forgotPassword = Screen(forgotPassword, "ForgotPasswordScreen", uiRoot);
+            forgotPassword.Build(forgotPassword.transform);
+            profile = Screen(profile, "ProfileScreen", uiRoot);
+            profile.Build(profile.transform);
+            privacy = Screen(privacy, "PrivacyScreen", uiRoot);
+            privacy.Build(privacy.transform);
+            splash = Screen(splash, "SplashScreen", uiRoot);
+            splash.Build(splash.transform);
+            accountFlow = Comp(accountFlow, "Game");
+            accountFlow.Init(services.Accounts, flow, menu, splash, welcome, login, register, forgotPassword, profile, privacy);
+            flow.BlockBack = () => accountFlow.AnyVisible || InputDialog.Visible;
+            lobby.ProfileClicked += profile.Show;
 
             // --- Debug + con trỏ (luôn nằm trên cùng) ---
             debugOverlay = Screen(debugOverlay, "DebugScreen", overlayRoot);

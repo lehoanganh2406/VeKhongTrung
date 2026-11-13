@@ -17,7 +17,7 @@ namespace VeCuChiTay.Online
     /// <summary>
     /// Dịch vụ mạng: đăng nhập bằng device id, đặt tên hiển thị, kết nối socket realtime, tự kết nối lại,
     /// ghép trận (matchmaker 10 giây → hết giờ thì RPC find_bot_match), bảng xếp hạng, lịch sử, ping.
-    /// Host/port/server key lấy từ GameSettings (màn Cài đặt), mặc định trong GameConfig.
+    /// Host/port/server key lấy từ ServerConfig (bản build; Development cho đổi trong Cài đặt). Phiên = phiên tài khoản.
     /// </summary>
     public class NakamaNetworkService : INetworkService
     {
@@ -40,23 +40,25 @@ namespace VeCuChiTay.Online
         {
             _displayName = displayName;
             if (IsConnected) return true;
-            var st = GameSettings.Current;
+            var cfg = Account.ServerConfig.Current;
             try
             {
-                Status = $"Đang kết nối {st.serverHost}:{st.serverPort}...";
-                _client = new Client(st.serverScheme, st.serverHost, st.serverPort, GameConfig.NakamaServerKey,
-                    UnityWebRequestAdapter.Instance) { Timeout = GameConfig.NetworkTimeoutSeconds };
-                string deviceId = SystemInfo.deviceUniqueIdentifier;
-                if (string.IsNullOrEmpty(deviceId) || deviceId == SystemInfo.unsupportedIdentifier)
+                Status = $"Đang kết nối {cfg.host}:{cfg.port}...";
+                _client = NakamaShared.Client;
+                // Dùng phiên của TÀI KHOẢN (khách / email); chưa đăng nhập máy chủ → đăng nhập khách bằng device id
+                var acc = Account.AccountService.Instance;
+                if (acc != null && (acc.HasServerSession || await acc.UpgradeOfflineGuestAsync()))
                 {
-                    deviceId = PlayerPrefs.GetString("airdraw_device_id", Guid.NewGuid().ToString());
-                    PlayerPrefs.SetString("airdraw_device_id", deviceId);
+                    await acc.EnsureFreshAsync();
+                    _session = NakamaShared.SessionFrom(acc.Session);
                 }
-                _session = await _client.AuthenticateDeviceAsync("airdraw-" + deviceId, null, true);
-                await _client.UpdateAccountAsync(_session, null, displayName, "user");
+                else
+                {
+                    _session = await _client.AuthenticateDeviceAsync(Account.DeviceIds.Get(), null, true);
+                }
                 _socket = _client.NewSocket(true);   // sự kiện socket chạy trên main thread
                 _socket.Closed += OnClosed;
-                await _socket.ConnectAsync(_session, true, GameConfig.NetworkTimeoutSeconds);
+                await _socket.ConnectAsync(_session, true, cfg.timeoutSeconds);
                 _reconnectAttempt = 0;
                 Status = "Đã kết nối";
                 return true;
@@ -80,8 +82,10 @@ namespace VeCuChiTay.Online
                 _reconnectAttempt++;
                 try
                 {
-                    if (_session.IsExpired) _session = await _client.SessionRefreshAsync(_session);
-                    await _socket.ConnectAsync(_session, true, GameConfig.NetworkTimeoutSeconds);
+                    var acc = Account.AccountService.Instance;
+                    if (acc != null && acc.HasServerSession) { await acc.EnsureFreshAsync(); _session = NakamaShared.SessionFrom(acc.Session); }
+                    else if (_session.IsExpired) _session = await _client.SessionRefreshAsync(_session);
+                    await _socket.ConnectAsync(_session, true, Account.ServerConfig.Current.timeoutSeconds);
                     Status = "Đã kết nối lại";
                     _reconnectAttempt = 0;
                     return;

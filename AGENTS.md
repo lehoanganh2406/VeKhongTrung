@@ -385,7 +385,7 @@ CNN tự train chấm thắng thua (phía server).
 
 ## Trạng thái
 - [x] Phase 1: tài khoản phía server (Nakama + Docker)
-- [ ] Phase 2: tài khoản phía app (Unity)
+- [x] Phase 2: tài khoản phía app (Unity)
 - [ ] Phase 3: cảm giác app thật (onboarding, kiểm tra phiên bản, icon/splash/version)
 - [ ] Phase 4: rà soát + dọn dẹp (docs/cleanup-report.md)
 - [ ] Phase 5: kiểm chứng (ảnh, mô phỏng đầy đủ, docs)
@@ -404,3 +404,23 @@ CNN tự train chấm thắng thua (phía server).
 - nakama-js `rpcHttpKey` gửi GET sai định dạng payload → mô phỏng gọi POST `/v2/rpc/{id}?http_key=…&unwrap` (SDK Unity dùng POST).
 - Tên hiển thị không được trùng → mô phỏng trận thêm số ngẫu nhiên vào tên.
 - Test: Nakama 17, ai-service 15, `simulate_accounts.mjs` 30 bước, `simulate_match.mjs` 3 trận — đều qua.
+
+## Phase 2 — app (chi tiết: docs/accounts.md mục 7–8)
+- `Assets/Scripts/Account/`: MiniJson, ServerConfig (+ `Assets/Resources/ServerConfig.json`), AccountModels (AuthTokens,
+  PlayerProfile, AppConfig, AccountException, AccountErrors tiếng Việt, AccountValidation), IAccountBackend + Factory
+  (Override cho test) + OfflineAccountBackend, SessionStore (AES, DeviceIds), AccountService, ProgressSync, AccountFlow,
+  SocialSignIn (#if GOOGLE_SIGNIN / APPLE_SIGNIN).
+- `OnlineNakama/NakamaAccountBackend.cs` + `NakamaShared` (client dùng chung); NakamaNetworkService dùng phiên tài khoản
+  (không còn tự UpdateAccount tên).
+- Đồng bộ: ProgressData (version, Snapshot, ApplyServer), CollectionStore (updated, bia mộ `deleted`, `synced`, ApplyServer,
+  ClearLocal). Đăng xuất / đổi tài khoản / xóa → xóa dữ liệu cục bộ. `_applying` chặn vòng lặp đồng bộ tự kích hoạt.
+- `AccountService.Expire(used)`: chỉ đăng xuất nếu phiên bị từ chối là phiên hiện tại (race với lượt đồng bộ cũ).
+- UI: `UI/Account/AccountScreens.cs` (AccountScreen base + Splash/Welcome/Login/Register/ForgotPassword/Privacy),
+  ProfileUI (+ ToastHub), InputDialog (cổng phụ huynh a×b, gõ "XOA"), SyncBadge; FormWidgets (InputField, nút con mắt,
+  FormNavigator Enter→ô kế, KeyboardAvoider), DwellButton.SetLoading, AvatarIcons (10 con vật từ nét màn "Con vật" — trùng
+  AVATARS server). MainMenu: ProfileButton + SyncDot/SyncText. DuelLobby "Đổi tên" → Hồ sơ. Cài đặt: dòng máy chủ chỉ bản Dev.
+- GameScene: các màn tài khoản là host trên cùng UICanvas, InputDialog ở CursorCanvas; `accountFlow.Begin()` thay ShowMainMenu;
+  `GameFlow.BlockBack`.
+- Test: PlayMode `AccountFlowTests` (4, FakeAccountBackend), `MenuNavigationTests` vào bằng "Chơi ngay"; `UiTestUtil`
+  (LoadMain chờ GameScene MỚI + AccountFlow.Started, ScrollIntoView, ClickAt qua EventSystem); `LiveServerTests` [Explicit].
+- Công cụ biên dịch nhanh ngoài Editor: scratchpad `ucsc.py` (đọc HintPath/define từ .csproj, quét nguồn theo asmdef).

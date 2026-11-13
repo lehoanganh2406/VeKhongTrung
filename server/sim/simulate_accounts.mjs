@@ -115,7 +115,7 @@ async function main() {
   console.log("== Hồ sơ ==");
   await expectKey(c.rpc(s1, "update_profile", { avatar: "khong-co" }), "AVATAR_INVALID", "Avatar lạ");
   await expectKey(c.rpc(s1, "update_profile", { display_name: gp.displayName }), "NAME_TAKEN", "Đổi sang tên người khác");
-  prof = await rpc(c, s1, "update_profile", { display_name: `Na Vui ${tag % 1000}`, avatar: "owl" });
+  prof = await rpc(c, s1, "update_profile", { display_name: `Na Vui ${tag % 1000}`, avatar: "bird" });
   ok(`Đổi tên/avatar → "${prof.displayName}" / ${prof.avatar}`);
 
   console.log("== Đổi mật khẩu ==");

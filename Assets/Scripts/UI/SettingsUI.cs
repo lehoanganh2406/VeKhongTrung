@@ -71,7 +71,8 @@ namespace VeCuChiTay.UI
             AddChoiceRow("AiGuess", "AI đoán khi vẽ tự do", new[] { "Bật", "Tắt" },
                 () => GameSettings.Current.aiGuess ? 0 : 1,
                 i => { GameSettings.Current.aiGuess = i == 0; GameSettings.Current.Save(); });
-            AddTextRow("DuelServer", "Máy chủ Thách đấu",
+            // Địa chỉ máy chủ: chỉ bản Development / Editor (bản Release đọc Resources/ServerConfig.json)
+            AddTextRow("DuelServer", "Máy chủ (bản thử)",
                 () => $"{GameSettings.Current.serverHost}:{GameSettings.Current.serverPort}",
                 v =>
                 {
@@ -80,6 +81,8 @@ namespace VeCuChiTay.UI
                     if (parts.Length >= 2 && int.TryParse(parts[1], out int port)) GameSettings.Current.serverPort = port;
                     GameSettings.Current.Save();
                 });
+            var serverRow = _content.Find("Row_DuelServer");
+            if (serverRow != null) serverRow.gameObject.SetActive(Account.ServerConfig.AllowOverride);
             AddChoiceRow("BotDifficulty", "Độ khó bot", new[] { "Dễ", "Vừa", "Khó" },
                 () => GameSettings.Current.botDifficulty == "easy" ? 0 : GameSettings.Current.botDifficulty == "hard" ? 2 : 1,
                 i => { GameSettings.Current.botDifficulty = i == 0 ? "easy" : i == 2 ? "hard" : "normal"; GameSettings.Current.Save(); });

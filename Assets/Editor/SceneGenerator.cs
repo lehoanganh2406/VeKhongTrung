@@ -372,9 +372,18 @@ namespace VeCuChiTay.EditorTools
                     }) },
             new ScreenSpec { name = "Lobby3DScreen", layer = Layer.UI, fill = h => WithTemp<Lobby3D>(c => c.BuildLabels(h)) },
             new ScreenSpec { name = "CollectionScreen", layer = Layer.UI, fill = h => WithTemp<CollectionViewer>(c => c.BuildUI(h)) },
+            // --- Tài khoản (trên cùng UICanvas) ---
+            new ScreenSpec { name = "WelcomeScreen", layer = Layer.UI, fill = h => Add<WelcomeUI>(h).Build(h) },
+            new ScreenSpec { name = "LoginScreen", layer = Layer.UI, fill = h => Add<LoginUI>(h).Build(h) },
+            new ScreenSpec { name = "RegisterScreen", layer = Layer.UI, fill = h => Add<RegisterUI>(h).Build(h) },
+            new ScreenSpec { name = "ForgotPasswordScreen", layer = Layer.UI, fill = h => Add<ForgotPasswordUI>(h).Build(h) },
+            new ScreenSpec { name = "ProfileScreen", layer = Layer.UI, fill = h => Add<ProfileUI>(h).Build(h) },
+            new ScreenSpec { name = "PrivacyScreen", layer = Layer.UI, fill = h => Add<PrivacyUI>(h).Build(h) },
+            new ScreenSpec { name = "SplashScreen", layer = Layer.UI, fill = h => Add<SplashUI>(h).Build(h) },
             new ScreenSpec { name = "Toast", layer = Layer.Overlay, custom = p =>
                 ToastUI.Create(p, "Toast", new Vector2(0.5f, 0f), new Vector2(0, GameScene.ToastBottom), GameConfig.FontSizeNormal, true).gameObject },
             new ScreenSpec { name = "ConfirmDialog", layer = Layer.Overlay, fill = h => Add<ConfirmDialog>(h).Build(h) },
+            new ScreenSpec { name = "InputDialog", layer = Layer.Overlay, fill = h => Add<InputDialog>(h).Build(h) },
             new ScreenSpec { name = "DebugScreen", layer = Layer.Overlay, fill = h => Add<DebugOverlay>(h).Build(h) },
             new ScreenSpec { name = "ShapeLabel", layer = Layer.Cursor, custom = p =>
                 ToastUI.Create(p, "ShapeLabel", new Vector2(0.5f, 0.5f), Vector2.zero, GameConfig.FontSizeLarge, false).gameObject },
@@ -613,6 +622,7 @@ namespace VeCuChiTay.EditorTools
             game.AddComponent<GameScene>();
             game.AddComponent<GameFlow>();
             game.AddComponent<PlayArea>();
+            game.AddComponent<Account.AccountFlow>();
             Child(game, "Drawing", typeof(DrawingManager), typeof(ShapeBeautifier), typeof(FreeDrawMode));
             Child(game, "Play", typeof(GuideRenderer), typeof(DemoAnimator), typeof(Confetti), typeof(StarBurst), typeof(KidPlayController));
             Child(game, "AI", typeof(AiLiveGuess), typeof(AiGuessController), typeof(DuelController));
@@ -709,6 +719,15 @@ namespace VeCuChiTay.EditorTools
                 ["lobby3DScreen"] = Scr<RectTransform>(uiRoot, "Lobby3DScreen"),
                 ["collectionScreen"] = Scr<RectTransform>(uiRoot, "CollectionScreen"),
                 ["toast"] = Scr<ToastUI>(overlay, "Toast"),
+                ["inputDialog"] = Scr<InputDialog>(overlay, "InputDialog"),
+                ["welcome"] = Scr<WelcomeUI>(uiRoot, "WelcomeScreen"),
+                ["login"] = Scr<LoginUI>(uiRoot, "LoginScreen"),
+                ["register"] = Scr<RegisterUI>(uiRoot, "RegisterScreen"),
+                ["forgotPassword"] = Scr<ForgotPasswordUI>(uiRoot, "ForgotPasswordScreen"),
+                ["profile"] = Scr<ProfileUI>(uiRoot, "ProfileScreen"),
+                ["privacy"] = Scr<PrivacyUI>(uiRoot, "PrivacyScreen"),
+                ["splash"] = Scr<SplashUI>(uiRoot, "SplashScreen"),
+                ["accountFlow"] = Mgr<Account.AccountFlow>(null),
                 ["confirmDialog"] = Scr<ConfirmDialog>(overlay, "ConfirmDialog"),
                 ["debugOverlay"] = Scr<DebugOverlay>(overlay, "DebugScreen"),
                 ["shapeLabel"] = Scr<ToastUI>(cur != null ? cur.transform : null, "ShapeLabel"),

@@ -87,6 +87,9 @@ namespace VeCuChiTay.Core
             CurrentScreen = GameScreen.Extra;
         }
 
+        /// <summary>Trả true khi ESC/Back không được xử lý ở đây (màn tài khoản đang mở).</summary>
+        public Func<bool> BlockBack;
+
         /// <summary>Lớp phủ (sổ sticker...) — đóng trước khi ESC lùi màn.</summary>
         public StickerBookUI StickerBook { get; set; }
 
@@ -160,6 +163,7 @@ namespace VeCuChiTay.Core
         {
             // ESC (hoặc nút Back trên Android)
             if (!InputCompat.KeyDown(KeyCode.Escape)) return;
+            if (BlockBack != null && BlockBack()) return;   // màn tài khoản / hộp thoại đang mở tự xử lý
             if (_settings.Visible) { _settings.Hide(); return; }
             if (StickerBook != null && StickerBook.Visible) { StickerBook.Hide(); return; }
             switch (CurrentScreen)

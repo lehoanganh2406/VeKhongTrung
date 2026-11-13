@@ -16,6 +16,7 @@ namespace VeCuChiTay.Levels
         {
             public List<Entry> levels = new List<Entry>();
             public List<string> stickers = new List<string>();
+            public int version;   // version máy chủ lần đồng bộ gần nhất (progress_sync)
         }
 
         static FileData _data;
@@ -87,6 +88,43 @@ namespace VeCuChiTay.Levels
             _data.stickers.Add(id);
             Save();
             return true;
+        }
+
+        // ------------------------------------------------------------------ đồng bộ máy chủ (Account/ProgressSync)
+
+        public static int SyncVersion { get { Ensure(); return _data.version; } }
+
+        public static Dictionary<string, int> StarsSnapshot()
+        {
+            Ensure();
+            return new Dictionary<string, int>(_stars);
+        }
+
+        public static List<string> StickersSnapshot()
+        {
+            Ensure();
+            return new List<string>(_data.stickers);
+        }
+
+        /// <summary>Áp bản đã gộp từ máy chủ (đã gồm cả dữ liệu cục bộ — sao max, sticker hợp).</summary>
+        public static void ApplyServer(Dictionary<string, int> stars, List<string> stickers, int version)
+        {
+            Ensure();
+            bool changed = false;
+            foreach (var kv in stars)
+                if (!_stars.TryGetValue(kv.Key, out int cur) || kv.Value > cur) { _stars[kv.Key] = kv.Value; changed = true; }
+            foreach (var s in stickers)
+                if (!_data.stickers.Contains(s)) { _data.stickers.Add(s); changed = true; }
+            _data.version = version;
+            if (changed) Save();
+            else SaveQuiet();
+        }
+
+        static void SaveQuiet()
+        {
+            _data.levels.Clear();
+            foreach (var kv in _stars) _data.levels.Add(new Entry { id = kv.Key, stars = kv.Value });
+            try { File.WriteAllText(FilePath, JsonUtility.ToJson(_data, true)); } catch (Exception) { }
         }
 
         public static void ResetAll()

@@ -29,7 +29,11 @@ namespace VeCuChiTay.UI
         };
 
         [SerializeField] RectTransform _root, _grid;
-        [SerializeField] DwellButton _soundBtn, _settingsBtn;
+        [SerializeField] DwellButton _soundBtn, _settingsBtn, _profileBtn;
+        [SerializeField] UnityEngine.UI.Image _syncDot;
+        [SerializeField] Text _syncText;
+        /// <summary>Bấm nút hồ sơ (avatar góc trên trái).</summary>
+        public event Action ProfileClicked;
         [SerializeField] Text _subtitle;
         [SerializeField] bool autoLayout = true;
         [SerializeField] List<DwellButton> _entries = new List<DwellButton>();
@@ -59,6 +63,25 @@ namespace VeCuChiTay.UI
             UIFactory.Place(_settingsBtn.Rect, new Vector2(1f, 1f), new Vector2(-24, -24), icon);
             _soundBtn = UIFactory.CreateIconButton(_root, "SoundButton", "sound_on", "", icon, ToggleSound);
             UIFactory.Place(_soundBtn.Rect, new Vector2(1f, 1f), new Vector2(-48 - icon.x, -24), icon);
+            // Góc trên trái: avatar + tên (mở Hồ sơ) và huy hiệu đồng bộ
+            var pSize = new Vector2(Mathf.Max(260f, icon.x * 2.4f), icon.y);
+            _profileBtn = UIFactory.CreateIconButton(_root, "ProfileButton", "user", "Bé", pSize, () => ProfileClicked?.Invoke());
+            UIFactory.Place(_profileBtn.Rect, new Vector2(0f, 1f), new Vector2(24, -24), pSize);
+            if (UIFactory.IsNew(_profileBtn) && _profileBtn.Icon != null)
+            {
+                var irt = _profileBtn.Icon.rectTransform;
+                irt.anchorMin = new Vector2(0.04f, 0.1f); irt.anchorMax = new Vector2(0.38f, 0.9f);
+                var lrt = _profileBtn.Label.rectTransform;
+                lrt.anchorMin = new Vector2(0.4f, 0f); lrt.anchorMax = new Vector2(0.98f, 1f);
+                _profileBtn.Label.alignment = TextAnchor.MiddleLeft;
+                _profileBtn.Label.fontSize = UITheme.ScaleFontSize(30);
+                _profileBtn.Label.resizeTextMaxSize = _profileBtn.Label.fontSize;
+            }
+            _syncDot = UIFactory.CreateImage(_root, "SyncDot", new Color(0.7f, 0.7f, 0.75f), RenderUtil.Circle);
+            UIFactory.Place(_syncDot.rectTransform, new Vector2(0f, 1f), new Vector2(30, -40 - icon.y), new Vector2(22, 22));
+            var dtg = _syncDot.GetComponent<ThemedGraphic>(); if (dtg != null) dtg.color = ThemeColor.None;
+            _syncText = UIFactory.CreateText(_root, "SyncText", "", 24, UITheme.TextDim, TextAnchor.MiddleLeft);
+            UIFactory.Place(_syncText.rectTransform, new Vector2(0f, 1f), new Vector2(62, -32 - icon.y), new Vector2(420, 40));
             RefreshSound();
             GameSettings.Changed -= RefreshSound;
             GameSettings.Changed += RefreshSound;
@@ -145,6 +168,21 @@ namespace VeCuChiTay.UI
         {
             _lastSize = Vector2.zero;
             Update();
+        }
+
+        /// <summary>Avatar + tên trên nút hồ sơ.</summary>
+        public void SetProfile(Sprite avatar, Color background, string name)
+        {
+            if (_profileBtn == null) return;
+            if (_profileBtn.Icon != null && avatar != null) _profileBtn.Icon.sprite = avatar;
+            _profileBtn.NormalColor = background;
+            _profileBtn.SetLabel(string.IsNullOrEmpty(name) ? "Bé" : name);
+        }
+
+        public void SetSync(string text, Color color)
+        {
+            if (_syncText != null) _syncText.text = text;
+            if (_syncDot != null) _syncDot.color = color;
         }
 
         void ToggleSound()

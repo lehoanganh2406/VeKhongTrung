@@ -25,9 +25,8 @@ namespace VeCuChiTay.Tests
         [UnitySetUp]
         public IEnumerator LoadMain()
         {
-            SceneManager.LoadScene("Main");
-            yield return WaitUntil(() => GameScene.Instance != null && GameScene.Instance.Flow != null, 20f, "GameScene chưa sẵn sàng");
-            for (int i = 0; i < 5; i++) yield return null;
+            FakeAccountBackend.Reset();
+            yield return UiTestUtil.LoadMainAsGuest();   // có tài khoản: vào game bằng "Chơi ngay" (máy chủ giả)
             Assert.IsNotNull(EventSystem.current, "Scene Main phải có EventSystem");
         }
 
@@ -104,7 +103,7 @@ namespace VeCuChiTay.Tests
             // Bấm ra vùng tối bên ngoài bảng cũng đóng
             yield return Click(Ui + "MainMenuScreen/MainMenu/SettingsButton");
             Assert.IsTrue(Active(Ui + "SettingsScreen/Settings"));
-            var backdrop = Find(Ui + "SettingsScreen/Settings/Backdrop").gameObject;
+            var backdrop = Find(Ui + "SettingsScreen/Settings/Backdrop").gameObject;   // nền tối ngoài bảng
             yield return null;
             ClickAt(new Vector2(UnityEngine.Screen.width * 0.02f, UnityEngine.Screen.height * 0.5f), backdrop);
             yield return null;

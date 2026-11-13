@@ -117,6 +117,31 @@ namespace VeCuChiTay.UI
             if (Label != null) Label.text = text;
         }
 
+        string _labelBeforeLoading;
+        bool _interactableBeforeLoading;
+        public bool Loading { get; private set; }
+
+        /// <summary>
+        /// Trạng thái đang xử lý (gọi máy chủ): không bấm được (chống bấm 2 lần), nhãn "Đang xử lý…"; tắt → trả lại.
+        /// </summary>
+        public void SetLoading(bool loading, string text = "Đang xử lý…")
+        {
+            if (loading == Loading) return;
+            Loading = loading;
+            if (loading)
+            {
+                _labelBeforeLoading = Label != null ? Label.text : null;
+                _interactableBeforeLoading = Interactable;
+                Interactable = false;
+                if (Label != null && !string.IsNullOrEmpty(_labelBeforeLoading)) Label.text = text;
+            }
+            else
+            {
+                Interactable = _interactableBeforeLoading;
+                if (Label != null && _labelBeforeLoading != null) Label.text = _labelBeforeLoading;
+            }
+        }
+
         void OnEnable()
         {
             if (!Application.isPlaying)

@@ -1,0 +1,38 @@
+using System.Collections.Generic;
+using UnityEngine;
+using VeCuChiTay.Levels;
+
+namespace VeCuChiTay.UI
+{
+    /// <summary>
+    /// Bộ avatar (trùng danh sách AVATARS của máy chủ): vẽ từ nét các màn chủ đề "Con vật" (animal_cat, animal_fish...).
+    /// Mỗi avatar có màu nền riêng. Có thể thay bằng PNG: thêm icon tên "avatar_&lt;id&gt;" vào UITheme.asset.
+    /// </summary>
+    public static class AvatarIcons
+    {
+        public static readonly string[] Ids = { "cat", "fish", "chick", "rabbit", "turtle", "snail", "butterfly", "bird", "crab", "caterpillar" };
+        static readonly Dictionary<string, string> Names = new Dictionary<string, string>
+        {
+            ["cat"] = "Mèo", ["fish"] = "Cá", ["chick"] = "Gà con", ["rabbit"] = "Thỏ", ["turtle"] = "Rùa", ["snail"] = "Ốc sên",
+            ["butterfly"] = "Bướm", ["bird"] = "Chim", ["crab"] = "Cua", ["caterpillar"] = "Sâu",
+        };
+
+        public static string Name(string id) => id != null && Names.TryGetValue(id, out var n) ? n : "Mèo";
+
+        public static Color ColorOf(string id)
+        {
+            int i = System.Array.IndexOf(Ids, id);
+            var b = UITheme.Bright;
+            return b[(i < 0 ? 0 : i) % b.Length];
+        }
+
+        public static Sprite Get(string id)
+        {
+            if (System.Array.IndexOf(Ids, id) < 0) id = "cat";
+            foreach (var t in LevelRepository.Themes)
+                foreach (var l in t.Levels)
+                    if (l.Id == "animal_" + id) return IconFactory.FromStrokes("avatar_" + id, l.Strokes, 0.09f);
+            return IconFactory.Get("user");
+        }
+    }
+}
