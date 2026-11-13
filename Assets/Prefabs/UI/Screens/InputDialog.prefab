@@ -912,7 +912,7 @@ GameObject:
   - component: {fileID: 2897365295043379175}
   - component: {fileID: 231181087333608176}
   - component: {fileID: 6443619351287692452}
-  - component: {fileID: 5745782115921931596}
+  - component: {fileID: 7423957336365935356}
   m_Layer: 0
   m_Name: Panel
   m_TagString: Untagged
@@ -994,7 +994,7 @@ MonoBehaviour:
   themeFont: 1
   fontSize: 0
   baseSize: 0
---- !u!114 &5745782115921931596
+--- !u!114 &7423957336365935356
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}

@@ -144,7 +144,8 @@ Kết quả `make test-sim` trên máy dev: trận người–người, người
 
 Khách (chơi ngay) → nâng cấp email không mất tiến độ; đăng ký email có cổng phụ huynh; quên mật khẩu bằng mã 6 số qua
 email (dev: xem ở Mailpit http://localhost:8025); hồ sơ (cấp độ, thống kê); đồng bộ tiến độ; xóa tài khoản.
-Chi tiết API và bảo mật: [docs/accounts.md](docs/accounts.md). Test: `make test-nakama test-accounts`.
+Chi tiết API và bảo mật: [docs/accounts.md](docs/accounts.md). Test: `make test-nakama test-accounts test-full`
+(`test-full`: 2 tài khoản email đăng ký → đấu nhau → kiểm tra hạng/XP/thống kê + bảng xếp hạng; 1 khách đấu bot).
 
 **Trong app:** mở app → Splash (kiểm tra kết nối + phiên bản) → đã đăng nhập thì vào thẳng Menu, chưa thì màn Chào mừng
 (Chơi ngay · Đăng nhập · Tạo tài khoản · Google · Apple). Nút avatar góc trên trái menu = Hồ sơ (đổi tên/avatar, cấp độ,
@@ -262,7 +263,8 @@ vào log, mã thoát 0 nếu không có lỗi. Ảnh nhiều độ phân giải:
 - Canvas Scale With Screen Size 1920×1080, Match tự chọn theo tỉ lệ (màn dài hơn 16:9 → theo chiều cao, tablet → theo chiều
   rộng) bằng `AdaptiveCanvasScaler`; mọi màn trong `SafeAreaPanel`; panel lớn dùng anchor stretch / LayoutGroup; lưới thẻ
   tự đổi số cột (`AdaptiveGrid`); chữ Best Fit.
-- Ảnh kiểm chứng 7 độ phân giải: `docs/screenshots/<WxH>/` — tạo lại bằng menu **AirDraw → Capture Screenshots** (vào Play
+- Ảnh kiểm chứng 7 độ phân giải (22 màn, gồm Splash, Hướng dẫn, Chào mừng, Đăng nhập, Đăng ký, Cổng phụ huynh, Quên mật khẩu,
+  Hồ sơ, Liên kết tài khoản, Quyền riêng tư, Cần cập nhật): `docs/screenshots/<WxH>/` — tạo lại bằng menu **AirDraw → Capture Screenshots** (vào Play
   mode, tự thoát khi xong) hoặc `Unity -batchmode -runTests -testPlatform PlayMode -testFilter VeCuChiTay.Tests.MenuNavigationTests.ScreenshotCapture`.
 - Bấm nút qua EventSystem: chỉ nút trên cùng nhận. Cài đặt đóng bằng nút ✕, bấm ra vùng tối, hoặc ESC / nút Back Android.
 - PlayMode test: Window → General → Test Runner → PlayMode → Run All (mở/đóng Cài đặt, bấm mọi thẻ menu rồi quay lại,

@@ -1,7 +1,7 @@
 # Lệnh tiện dụng cho backend (chạy trong thư mục server/)
 COMPOSE = docker compose
 
-.PHONY: up down logs ps build test test-ai test-nakama test-sim test-accounts mail models typecheck clean
+.PHONY: up down logs ps build test test-ai test-nakama test-sim test-accounts test-full mail models typecheck clean
 
 up: models          ## Khởi động toàn bộ stack (build nếu cần)
 	@[ -f .env ] || cp .env.example .env
@@ -25,13 +25,16 @@ models:             ## Kiểm tra model đã được chép vào ai-service/mode
 typecheck:          ## Kiểm tra TypeScript module Nakama
 	cd nakama && npm install --silent && npx tsc --noEmit
 
-test: test-ai test-nakama test-sim test-accounts
+test: test-ai test-nakama test-sim test-accounts test-full
 
 test-nakama:        ## Unit test module Nakama (logic trận + tài khoản, không cần server)
 	cd nakama && npm install --silent && npm test
 
 test-accounts:      ## Mô phỏng tài khoản: đăng ký → đăng nhập → đồng bộ → quên mật khẩu (Mailpit) → xóa (stack đang chạy)
 	cd sim && npm install --silent && node simulate_accounts.mjs
+
+test-full:          ## Mô phỏng đầy đủ: 2 tài khoản email đấu nhau → hạng/XP/thống kê; khách đấu bot (stack đang chạy)
+	cd sim && npm install --silent && node simulate_full.mjs
 
 mail:               ## Mở hộp thư Mailpit (dev) để xem email mã đặt lại mật khẩu
 	@echo "http://localhost:8025"

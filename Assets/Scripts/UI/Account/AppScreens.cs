@@ -58,6 +58,8 @@ namespace VeCuChiTay.UI
             _root.gameObject.SetActive(false);
         }
 
+        public void Hide() { if (_root != null) _root.gameObject.SetActive(false); }
+
         public void Show(Action done)
         {
             _done = done;
@@ -129,6 +131,8 @@ namespace VeCuChiTay.UI
             UIFactory.Place(b.Rect, new Vector2(0.5f, 0f), new Vector2(0, 40), new Vector2(480, h));
             _root.gameObject.SetActive(false);
         }
+
+        public void Hide() { if (_root != null) _root.gameObject.SetActive(false); }
 
         public void Show(AppConfig cfg)
         {

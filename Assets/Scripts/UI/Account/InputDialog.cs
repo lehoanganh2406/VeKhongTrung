@@ -114,6 +114,9 @@ namespace VeCuChiTay.UI
             ExpectedAnswer = null;
         }
 
+        /// <summary>Đóng hộp thoại đang mở (nếu có) — dùng khi chụp ảnh / test.</summary>
+        public static void Close() { if (_instance != null) _instance.Hide(); }
+
         void OnDestroy() { if (_instance == this) _instance = null; }
     }
 }

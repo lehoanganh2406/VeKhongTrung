@@ -61,11 +61,11 @@ MonoBehaviour:
   _resultTitle: {fileID: 2062632645216894623}
   _resultDetail: {fileID: 4969651789902408985}
   _myCaption: {fileID: 2388947307933074209}
-  _oppCaption: {fileID: 3775485486522584770}
+  _oppCaption: {fileID: 3811874352710886680}
   _oppName: {fileID: 114811569207670726}
   _oppLive: {fileID: 807556942147490949}
-  _resMine: {fileID: 8083007155610435435}
-  _resOpp: {fileID: 1897916217865990415}
+  _resMine: {fileID: 1897916217865990415}
+  _resOpp: {fileID: 7854811598473738431}
   _primary: {fileID: 1789598050404562705}
   _secondary: {fileID: 1914701669606290377}
 --- !u!1 &4432010266660021633
@@ -860,9 +860,9 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 490704635956789044, guid: 1834e7a5055bf41a4887fb40b5a7a298, type: 3}
   m_PrefabInstance: {fileID: 2475128262767440690}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &3775485486522584770 stripped
+--- !u!114 &3811874352710886680 stripped
 MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 1602247932404973040, guid: 1834e7a5055bf41a4887fb40b5a7a298, type: 3}
+  m_CorrespondingSourceObject: {fileID: 1639050288281769514, guid: 1834e7a5055bf41a4887fb40b5a7a298, type: 3}
   m_PrefabInstance: {fileID: 2475128262767440690}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 0}
@@ -882,9 +882,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5f7201a12d95ffc409449d95f23cf332, type: 3}
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Text
---- !u!114 &8083007155610435435 stripped
+--- !u!114 &7854811598473738431 stripped
 MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 5941919321747999833, guid: 1834e7a5055bf41a4887fb40b5a7a298, type: 3}
+  m_CorrespondingSourceObject: {fileID: 5717470921798536077, guid: 1834e7a5055bf41a4887fb40b5a7a298, type: 3}
   m_PrefabInstance: {fileID: 2475128262767440690}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 0}

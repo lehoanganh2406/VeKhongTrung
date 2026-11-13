@@ -51,6 +51,12 @@ namespace VeCuChiTay.Online
                 {
                     await acc.EnsureFreshAsync();
                     _session = NakamaShared.SessionFrom(acc.Session);
+                    if (_session == null)
+                    {
+                        Status = "Phiên đăng nhập không dùng được cho Thách đấu — hãy đăng nhập lại";
+                        Debug.LogWarning("[Nakama] " + Status);
+                        return false;
+                    }
                 }
                 else
                 {

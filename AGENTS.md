@@ -388,7 +388,7 @@ CNN tự train chấm thắng thua (phía server).
 - [x] Phase 2: tài khoản phía app (Unity)
 - [x] Phase 3: cảm giác app thật (onboarding, kiểm tra phiên bản, icon/splash/version)
 - [x] Phase 4: rà soát + dọn dẹp (docs/cleanup-report.md)
-- [ ] Phase 5: kiểm chứng (ảnh, mô phỏng đầy đủ, docs)
+- [x] Phase 5: kiểm chứng (ảnh, mô phỏng đầy đủ, docs)
 
 ## Phase 1 — server (chi tiết: docs/accounts.md)
 - `server/nakama/src/account.ts`: hàm thuần (normalizeEmail, isValidEmail, validatePassword, foldVietnamese, isProfane,
@@ -445,3 +445,15 @@ CNN tự train chấm thắng thua (phía server).
 - Cấu hình máy chủ MỘT nguồn: `Resources/ServerConfig.json`; `GameSettings.server*` rỗng = không ghi đè (chỉ Dev/Editor).
 - `.gitignore` gốc: build mobile, node_modules, .env (trừ .env.example), *.log (trừ ml/output/train.log), ml/data, wheels.
 
+## Phase 5 — kiểm chứng
+- `ScreenshotRunner` chụp thêm 11 màn tài khoản/app (ẩn bằng `HideAccount`: AccountScreen.Hide, Splash/Onboarding/UpdateRequired.Hide,
+  `InputDialog.Close`) → 22 màn × 7 độ phân giải trong docs/screenshots.
+- `server/sim/simulate_full.mjs` (`make test-full`, nằm trong `make test`): 2 tài khoản email đăng ký + đăng nhập lại → matchmaker →
+  hồ sơ khớp kết quả (played, won/lost/draw, XP 30/10/15, hạng +25/−10 không âm, = rankAfter) + leaderboard + lịch sử;
+  khách → find_bot_match → vsBot +1; cuối cùng delete_account cả 3 (`KEEP=1` để giữ lại).
+- docs/grading-map.md: Cloud = tài khoản + Thách đấu; docs/demo-script.md: khách → liên kết email → đồng bộ máy 2.
+
+- Sửa: `NakamaShared.SessionFrom` trả null khi token không phải JWT (không ném IndexOutOfRange); `NakamaNetworkService.ConnectAsync`
+  báo "Phiên đăng nhập không dùng được cho Thách đấu — hãy đăng nhập lại" (gặp khi chạy test với FakeAccountBackend).
+- Kết quả cuối: EditMode 147/147, PlayMode 9/9, Nakama 17/17, ai-service 15/15, simulate_accounts 30 bước, simulate_match 3 trận,
+  simulate_full 11 bước; 22 màn × 7 độ phân giải.

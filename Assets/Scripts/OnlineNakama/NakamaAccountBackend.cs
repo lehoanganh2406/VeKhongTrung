@@ -36,7 +36,13 @@ namespace VeCuChiTay.Online
         }
 
         /// <summary>Phiên Nakama từ phiên tài khoản (null nếu chưa đăng nhập máy chủ).</summary>
-        public static ISession SessionFrom(AuthTokens t) => t == null || t.offline || string.IsNullOrEmpty(t.token) ? null : Session.Restore(t.token, t.refreshToken);
+        /// <summary>Phiên Nakama từ token tài khoản; token không phải JWT (header.payload.chữ ký) → null thay vì ném lỗi.</summary>
+        public static ISession SessionFrom(AuthTokens t)
+        {
+            if (t == null || t.offline || string.IsNullOrEmpty(t.token) || t.token.Split('.').Length != 3) return null;
+            try { return Session.Restore(t.token, t.refreshToken); }
+            catch (Exception) { return null; }
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() { _client = null; _key = null; }

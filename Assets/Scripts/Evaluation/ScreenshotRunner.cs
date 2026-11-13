@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
+using VeCuChiTay.Account;
 using VeCuChiTay.Core;
 using VeCuChiTay.Levels;
 using VeCuChiTay.ThreeD;
@@ -14,7 +15,8 @@ namespace VeCuChiTay.Evaluation
     /// Chụp ảnh kiểm chứng bố cục responsive: với mỗi thiết bị (độ phân giải + safe area + dpi) GIẢ LẬP qua ScreenInfo,
     /// chuyển hai canvas sang Screen Space - Camera, render camera vào RenderTexture đúng kích thước rồi lưu PNG:
     /// docs/screenshots/&lt;WxH&gt;/&lt;nn_màn&gt;.png. Màn: MainMenu, Settings, ThemeSelect, LevelSelect, Play, PlayResult,
-    /// FreeDraw, AiGuess, Duel (trận), DuelResult, DuelLobby.
+    /// FreeDraw, AiGuess, Duel (trận), DuelResult, DuelLobby, Splash, Onboarding, Welcome, Login, Register,
+    /// ParentGate, ForgotPassword, Profile, LinkAccount, Privacy, UpdateRequired.
     /// Chạy: menu AirDraw/Capture Screenshots (Editor, vào Play mode), PlayMode test ScreenshotCapture, hoặc
     /// bản build với tham số -airdrawShots &lt;thư mục&gt;.
     /// </summary>
@@ -144,11 +146,24 @@ namespace VeCuChiTay.Evaluation
                         a, "Bé — 91%", b, "Bé Na — 74%", "Chơi tiếp", "Menu");
                 }),
                 ("DuelLobby", () => { if (timed != null) timed.Hide(); flow.StartMode("duel"); }),
+                // Tài khoản + app (lớp phủ trên menu): hồ sơ là khách của máy chủ giả / thật đang dùng
+                ("Splash", () => { flow.ShowMainMenu(); HideAccount(); Find<SplashUI>()?.Show("Đang kết nối máy chủ…"); }),
+                ("Onboarding", () => { HideAccount(); Find<OnboardingUI>()?.Show(null); }),
+                ("Welcome", () => { HideAccount(); Find<WelcomeUI>()?.Show(); }),
+                ("Login", () => { HideAccount(); Find<LoginUI>()?.Show(null); }),
+                ("Register", () => { HideAccount(); Find<RegisterUI>()?.Show(false); }),
+                ("ParentGate", () => InputDialog.ShowParentGate(() => { })),
+                ("ForgotPassword", () => { HideAccount(); Find<ForgotPasswordUI>()?.Show(""); }),
+                ("Profile", () => { HideAccount(); Find<ProfileUI>()?.Show(); }),
+                ("LinkAccount", () => { HideAccount(); Find<RegisterUI>()?.Show(true); }),
+                ("Privacy", () => { HideAccount(); Find<PrivacyUI>()?.Show(); }),
+                ("UpdateRequired", () => { HideAccount(); Find<UpdateRequiredUI>()?.Show(new AppConfig { min_version = "2.0.0" }); }),
             };
 
             foreach (var dev in devices ?? Devices)
             {
                 ScreenInfo.Simulate(dev.W, dev.H, dev.Safe, dev.Dpi);
+                HideAccount();   // màn cuối của thiết bị trước (Cần cập nhật) không được che màn đầu của thiết bị này
                 string dir = Path.Combine(outDir, dev.Name);
                 Directory.CreateDirectory(dir);
                 var rt = new RenderTexture(dev.W, dev.H, 24, RenderTextureFormat.ARGB32);
@@ -157,7 +172,7 @@ namespace VeCuChiTay.Evaluation
                     try { screens[s].show(); }
                     catch (Exception e) { Debug.LogException(e); }
                     // Đợi fade 2D↔3D (0.25s ×2) + layout
-                    float wait = screens[s].name == "DuelLobby" ? 1.2f : 0.35f;
+                    float wait = screens[s].name == "DuelLobby" || screens[s].name == "Splash" ? 1.2f : 0.35f;
                     float tw = Time.realtimeSinceStartup;
                     while (Time.realtimeSinceStartup - tw < wait) yield return null;
                     var cam = stage != null && stage.Cam != null && stage.Cam.enabled ? stage.Cam : gs.MainCamera;
@@ -172,12 +187,25 @@ namespace VeCuChiTay.Evaluation
                 Destroy(rt);
             }
             ScreenInfo.StopSimulation();
+            HideAccount();
             CloseSettings();
             if (timed != null) timed.Hide();
             flow.ShowMainMenu();
             if (cursor != null) cursor.SetActive(true);
             Application.logMessageReceived -= OnLog;
             Running = false;
+        }
+
+        static T Find<T>() where T : UnityEngine.Object => FindAnyObjectByType<T>(FindObjectsInactive.Include);
+
+        /// <summary>Ẩn mọi màn tài khoản / app / hộp thoại nhập trước khi chụp màn kế.</summary>
+        static void HideAccount()
+        {
+            InputDialog.Close();
+            foreach (var s in FindObjectsByType<AccountScreen>(FindObjectsInactive.Include, FindObjectsSortMode.None)) s.Hide();
+            Find<SplashUI>()?.Hide();
+            Find<OnboardingUI>()?.Hide();
+            Find<UpdateRequiredUI>()?.Hide();
         }
 
         static void CloseSettings()
