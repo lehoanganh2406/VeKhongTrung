@@ -33,6 +33,14 @@ namespace VeCuChiTay.UI
             "hand", "trophy", "ai", "duel", "cube", "ar", "list", "user",
         };
 
+        /// <summary>Vẽ biểu tượng ở kích thước bất kỳ (icon app 1024 px) — trắng trên nền trong suốt.</summary>
+        public static Texture2D Render(string name, int size)
+        {
+            var c = new IconCanvas(size);
+            Draw(name, c);
+            return c.ToSprite(name).texture;
+        }
+
         /// <summary>Biểu tượng vẽ bằng code (bỏ qua theme).</summary>
         public static Sprite Procedural(string name)
         {

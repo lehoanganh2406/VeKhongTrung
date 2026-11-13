@@ -20,6 +20,7 @@ namespace VeCuChiTay.Core
         public InputMode inputMode = InputMode.Auto;
         public Difficulty difficulty = Difficulty.Easy;
         public bool soundOn = true;
+        public bool vibrationOn = true;
         public bool autoRecognize = true;
         public RecognizeKind recognizeKind = RecognizeKind.Both;
         public float holdDuration = 2f;

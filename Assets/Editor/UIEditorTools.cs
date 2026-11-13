@@ -58,6 +58,8 @@ namespace VeCuChiTay.EditorTools
         [MenuItem(Menu + "Account/Profile", false, 155)] static void A6() => Show("ProfileScreen");
         [MenuItem(Menu + "Account/Privacy Policy", false, 156)] static void A7() => Show("PrivacyScreen");
         [MenuItem(Menu + "Account/Parent Gate (Input Dialog)", false, 157)] static void A8() => Show("InputDialog");
+        [MenuItem(Menu + "App/Onboarding", false, 170)] static void B1() => Show("OnboardingScreen");
+        [MenuItem(Menu + "App/Update Required", false, 171)] static void B2() => Show("UpdateRequiredScreen");
         [MenuItem(Menu + "Show All Off", false, 200)] static void SOff() => Show(null);
 
         /// <summary>

@@ -386,7 +386,7 @@ CNN tự train chấm thắng thua (phía server).
 ## Trạng thái
 - [x] Phase 1: tài khoản phía server (Nakama + Docker)
 - [x] Phase 2: tài khoản phía app (Unity)
-- [ ] Phase 3: cảm giác app thật (onboarding, kiểm tra phiên bản, icon/splash/version)
+- [x] Phase 3: cảm giác app thật (onboarding, kiểm tra phiên bản, icon/splash/version)
 - [ ] Phase 4: rà soát + dọn dẹp (docs/cleanup-report.md)
 - [ ] Phase 5: kiểm chứng (ảnh, mô phỏng đầy đủ, docs)
 
@@ -424,3 +424,14 @@ CNN tự train chấm thắng thua (phía server).
 - Test: PlayMode `AccountFlowTests` (4, FakeAccountBackend), `MenuNavigationTests` vào bằng "Chơi ngay"; `UiTestUtil`
   (LoadMain chờ GameScene MỚI + AccountFlow.Started, ScrollIntoView, ClickAt qua EventSystem); `LiveServerTests` [Explicit].
 - Công cụ biên dịch nhanh ngoài Editor: scratchpad `ucsc.py` (đọc HintPath/define từ .csproj, quét nguồn theo asmdef).
+
+## Phase 3 — cảm giác app thật
+- `UI/Account/AppScreens.cs`: OnboardingUI (3 trang cử chỉ, Bỏ qua, PlayerPrefs `airdraw_onboarding_done`; `OnboardingGate.Suppressed`
+  cho test/chụp ảnh), UpdateRequiredUI (app < `min_version` của app_config → bắt buộc cập nhật, nút mở store URL), Haptics (rung
+  Tap 15 ms Android khi bấm nút, Success khi 3 sao / thắng trận; Cài đặt → "Rung", `GameSettings.vibrationOn`).
+- AccountFlow: `BeforeMenu` (onboarding lần đầu), `NeedUpdate`, `Greet`; thông báo thống nhất qua `ToastHub` (= toast chính).
+- `Editor/AppIdentity.cs` (menu AirDraw/Configure App Identity, gọi từ Configure Mobile Build): tên "Vẽ Cử Chỉ Tay", công ty IUH,
+  bundle id `com.iuh.vecuchitay` (giữ id cũ), version 1.0.0, icon vẽ bằng code `Assets/Art/App/AppIcon.png` (thay được), splash
+  logo app trên nền tối (tắt logo Unity). IPreprocessBuildWithReport: mỗi build Android/iOS tăng bundleVersionCode/buildNumber,
+  ghi `Assets/Resources/BuildInfo.json` → `BuildInfo.Label` hiện ở Splash. MobileBuildConfigurator không còn tự đặt tên/bundle id.
+- Test PlayMode: Onboarding hiện lần đầu → bỏ qua → không hiện lại; app cũ → màn Cần cập nhật. Tổng PlayMode 9/9.

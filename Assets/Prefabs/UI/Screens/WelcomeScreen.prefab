@@ -130,7 +130,7 @@ GameObject:
   - component: {fileID: 540604002744209324}
   - component: {fileID: 7013761411628128631}
   - component: {fileID: 7210248399590278645}
-  - component: {fileID: 713051454312059055}
+  - component: {fileID: 5765097382291872275}
   m_Layer: 0
   m_Name: Panel
   m_TagString: Untagged
@@ -213,7 +213,7 @@ MonoBehaviour:
   themeFont: 1
   fontSize: 0
   baseSize: 0
---- !u!114 &713051454312059055
+--- !u!114 &5765097382291872275
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -621,7 +621,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 5450860788895673644}
-  - component: {fileID: 6063570858900767650}
+  - component: {fileID: 1500597209560060290}
   m_Layer: 0
   m_Name: Welcome
   m_TagString: Untagged
@@ -650,7 +650,7 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
---- !u!114 &6063570858900767650
+--- !u!114 &1500597209560060290
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -928,7 +928,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 3869492775046809444}
-  - component: {fileID: 434783224744706627}
+  - component: {fileID: 6396324555289962972}
   m_Layer: 0
   m_Name: WelcomeScreen
   m_TagString: Untagged
@@ -956,7 +956,7 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
---- !u!114 &434783224744706627
+--- !u!114 &6396324555289962972
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}

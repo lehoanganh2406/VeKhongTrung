@@ -23,8 +23,7 @@ namespace VeCuChiTay.EditorTools
         [MenuItem("AirDraw/Configure Mobile Build")]
         public static void Configure()
         {
-            // --- Chung ---
-            PlayerSettings.productName = "Vẽ Cử Chỉ Tay";
+            // --- Chung --- (tên app, bundle id, icon, splash, phiên bản: AppIdentity — một chỗ duy nhất)
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
             PlayerSettings.allowedAutorotateToPortrait = false;
             PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
@@ -38,9 +37,6 @@ namespace VeCuChiTay.EditorTools
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel25;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
-            if (string.IsNullOrEmpty(PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android)) ||
-                PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android).StartsWith("com.DefaultCompany"))
-                PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.iuh.vecuchitay");
             // Quyền CAMERA được chèn vào AndroidManifest lúc build bởi AndroidCameraPermissionPostprocessor.
             // Quyền INTERNET (Thách đấu online qua Nakama) — luôn khai báo.
             PlayerSettings.Android.forceInternetPermission = true;
@@ -53,12 +49,10 @@ namespace VeCuChiTay.EditorTools
             // --- iOS ---
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.iOS, ScriptingImplementation.IL2CPP);
             PlayerSettings.iOS.cameraUsageDescription = CameraUsageVi;
-            if (string.IsNullOrEmpty(PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.iOS)) ||
-                PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.iOS).StartsWith("com.DefaultCompany"))
-                PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, "com.iuh.vecuchitay");
 
             // AR: bật ARCore/ARKit/XR Simulation trong XR Management, AR "Optional", renderer cho camera AR
             bool ar = EditorApplication.ExecuteMenuItem("AirDraw/Configure AR");
+            AppIdentity.Configure();   // tên app, bundle id, icon, splash, BuildInfo
             if (!ar) Debug.LogWarning("[AirDraw] Chưa có menu AirDraw/Configure AR (AR Foundation chưa được cài?)");
 
             AssetDatabase.SaveAssets();

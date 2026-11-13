@@ -98,7 +98,7 @@ namespace VeCuChiTay.Account
             if (this == null) return;
             // Hiện logo tối thiểu 0.8 giây cho mượt
             while (Time.realtimeSinceStartup - t0 < 0.8f) await Task.Yield();
-            if (r.NeedUpdate) { _splash.SetStatus("Có phiên bản mới"); NeedUpdate?.Invoke(); Started = true; return; }
+            if (r.NeedUpdate) { _splash.Hide(); NeedUpdate?.Invoke(); Started = true; return; }
             _splash.Hide();
             if (r.SignedIn) EnterGame();
             else _welcome.Show(r.Offline ? "Chưa kết nối được máy chủ — bé vẫn có thể \"Chơi ngay\"." : r.Message);
@@ -112,6 +112,11 @@ namespace VeCuChiTay.Account
             RefreshMenuProfile();
             if (BeforeMenu != null && BeforeMenu()) return;   // Onboarding lần đầu
             _flow.ShowMainMenu();
+            Greet();
+        }
+
+        public void Greet()
+        {
             var p = _acc.Profile;
             if (p != null) ToastHub.Show($"Chào {p.displayName}!", 1.8f);
         }
@@ -128,5 +133,14 @@ namespace VeCuChiTay.Account
             else if (_login.Visible) { _login.Hide(); if (!_acc.SignedIn) _welcome.Show(); }
             else if (_profile.Visible) _profile.Hide();
         }
+    }
+}
+
+namespace VeCuChiTay.Account
+{
+    /// <summary>Test / chụp ảnh tự động: không hiện Onboarding chặn luồng.</summary>
+    public static class OnboardingGate
+    {
+        public static bool Suppressed;
     }
 }

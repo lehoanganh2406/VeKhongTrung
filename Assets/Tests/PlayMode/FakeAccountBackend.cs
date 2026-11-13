@@ -15,8 +15,9 @@ namespace VeCuChiTay.Tests
         static readonly Dictionary<string, string> Tokens = new Dictionary<string, string>();
         static int _seq;
         public static bool NetworkDown;
+        public static string MinVersion = "0.0.1";
 
-        public static void Reset() { Users.Clear(); Tokens.Clear(); NetworkDown = false; }
+        public static void Reset() { Users.Clear(); Tokens.Clear(); NetworkDown = false; MinVersion = "0.0.1"; }
 
         public static User AddMember(string email, string password, string name)
         {
@@ -127,7 +128,7 @@ namespace VeCuChiTay.Tests
         public Task<string> RpcHttpKeyAsync(string id, string json)
         {
             Net();
-            return Task.FromResult(id == "app_config" ? "{\"min_version\":\"0.0.1\",\"latest_version\":\"0.0.1\"}" : "{\"sent\":true,\"ok\":true}");
+            return Task.FromResult(id == "app_config" ? "{\"min_version\":\"" + MinVersion + "\",\"latest_version\":\"" + MinVersion + "\"}" : "{\"sent\":true,\"ok\":true}");
         }
 
         public Task LogoutAsync(AuthTokens s) { if (s?.token != null) Tokens.Remove(s.token); return Task.CompletedTask; }

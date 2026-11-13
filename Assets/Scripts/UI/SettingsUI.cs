@@ -58,6 +58,9 @@ namespace VeCuChiTay.UI
             AddChoiceRow("Sound", "Âm thanh", new[] { "Bật", "Tắt" },
                 () => GameSettings.Current.soundOn ? 0 : 1,
                 i => { GameSettings.Current.soundOn = i == 0; GameSettings.Current.Save(); });
+            AddChoiceRow("Vibration", "Rung", new[] { "Bật", "Tắt" },
+                () => GameSettings.Current.vibrationOn ? 0 : 1,
+                i => { GameSettings.Current.vibrationOn = i == 0; GameSettings.Current.Save(); });
             AddChoiceRow("Difficulty", "Độ khó", new[] { "Dễ", "Vừa", "Khó" },
                 () => (int)GameSettings.Current.difficulty,
                 i => { GameSettings.Current.difficulty = (Difficulty)i; GameSettings.Current.Save(); });

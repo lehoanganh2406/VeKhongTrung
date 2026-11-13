@@ -111,5 +111,38 @@ namespace VeCuChiTay.Tests
             Assert.IsTrue(Active(Ui + "MainMenuScreen/MainMenu"));
             Assert.AreEqual("Bé Mít", Acc.Profile.displayName);
         }
-    }
+    
+        [UnityTest]
+        public IEnumerator FirstLaunch_ShowsOnboarding_SkipThenNeverAgain()
+        {
+            FreshAccounts();
+            OnboardingGate.Suppressed = false;
+            PlayerPrefs.DeleteKey(VeCuChiTay.UI.OnboardingUI.DoneKey);
+            yield return LoadMain();
+            yield return Click(W + "PlayGuestButton");
+            yield return WaitUntil(() => Active(Ui + "OnboardingScreen/Onboarding"), 5f, "Lần đầu phải hiện hướng dẫn");
+            yield return Click(Ui + "OnboardingScreen/Onboarding/Panel/Buttons/NextButton");
+            StringAssert.Contains("2 / 3", Find(Ui + "OnboardingScreen/Onboarding/Panel/PageText").GetComponent<Text>().text);
+            yield return Click(Ui + "OnboardingScreen/Onboarding/Panel/Buttons/SkipButton");
+            Assert.IsFalse(Active(Ui + "OnboardingScreen/Onboarding"));
+            Assert.IsTrue(Active(Ui + "MainMenuScreen/MainMenu"), "Bỏ qua → menu chính");
+            // Mở lại app: không hiện nữa
+            FreshAccounts(clearStore: false);
+            OnboardingGate.Suppressed = false;
+            yield return LoadMain();
+            Assert.IsFalse(Active(Ui + "OnboardingScreen/Onboarding"), "Đã xem rồi thì không hiện lại");
+            OnboardingGate.Suppressed = true;
+        }
+
+        [UnityTest]
+        public IEnumerator AppOlderThanMinVersion_ShowsUpdateRequired()
+        {
+            FakeAccountBackend.MinVersion = "99.0.0";
+            FreshAccounts();
+            yield return LoadMain();
+            Assert.IsTrue(Active(Ui + "UpdateRequiredScreen/UpdateRequired"), "App cũ hơn min_version phải hiện màn Cần cập nhật");
+            Assert.IsFalse(Active(Ui + "WelcomeScreen/Welcome"));
+            StringAssert.Contains("99.0.0", Find(Ui + "UpdateRequiredScreen/UpdateRequired/Panel/DetailText").GetComponent<Text>().text);
+        }
+}
 }

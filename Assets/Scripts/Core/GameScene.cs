@@ -63,6 +63,8 @@ namespace VeCuChiTay.Core
         [SerializeField] ProfileUI profile;
         [SerializeField] PrivacyUI privacy;
         [SerializeField] SplashUI splash;
+        [SerializeField] OnboardingUI onboarding;
+        [SerializeField] UpdateRequiredUI updateRequired;
 
         [Header("Lớp phủ (CursorCanvas)")]
         [SerializeField] ToastUI toast;
@@ -310,13 +312,17 @@ namespace VeCuChiTay.Core
             // --- Hoàn thiện: âm thanh, hiệu ứng, ghi log đánh giá, bảng kiểm thử F1 ---
             testPanel = Screen(testPanel, "RecognitionTestScreen", uiRoot);
             testPanel.Init(testPanel.transform, free, flow, toast);
-            DwellButton.AnyClicked += _ => { if (sfx != null) sfx.Click(); };
+            DwellButton.AnyClicked += _ => { if (sfx != null) sfx.Click(); Haptics.Tap(); };
             free.GroupRecognized += (r, viaHold) =>
             {
                 if (!viaHold || sfx == null) return;
                 if (r.IsRecognized) sfx.Ding(); else sfx.Fail();
             };
-            challenge.LevelCompleted += (level, stars, score, retries, time) => logger.LogChallenge(level, stars, score, retries, time);
+            challenge.LevelCompleted += (level, stars, score, retries, time) =>
+            {
+                logger.LogChallenge(level, stars, score, retries, time);
+                if (stars >= 3) Haptics.Success();
+            };
             stickerBook = Screen(stickerBook, "StickerBookScreen", uiRoot);
             stickerBook.Build(stickerBook.transform);
             themes.StickersClicked += stickerBook.Show;
@@ -345,7 +351,11 @@ namespace VeCuChiTay.Core
                 lobby.LoadHistory = duel.Network.GetHistoryAsync;
             }
             flow.RegisterMode("duel", duel.Enter, duel.Exit, () => duel.Current != DuelController.State.Inactive);
-            duel.MatchFinished += (r, myId, ping) => logger.LogDuel(r, myId, ping, classifier.AverageMs);
+            duel.MatchFinished += (r, myId, ping) =>
+            {
+                logger.LogDuel(r, myId, ping, classifier.AverageMs);
+                if (!r.draw && r.winner == myId) Haptics.Success();
+            };
             logger.Cnn = classifier;
             logger.PingProvider = () => duel.LastPingMs;
             UIFactory.GetOrAdd<PerformanceGuard>(gameObject).Init(toast);
@@ -404,9 +414,21 @@ namespace VeCuChiTay.Core
             privacy.Build(privacy.transform);
             splash = Screen(splash, "SplashScreen", uiRoot);
             splash.Build(splash.transform);
+            onboarding = Screen(onboarding, "OnboardingScreen", uiRoot);
+            onboarding.Build(onboarding.transform);
+            updateRequired = Screen(updateRequired, "UpdateRequiredScreen", uiRoot);
+            updateRequired.Build(updateRequired.transform);
             accountFlow = Comp(accountFlow, "Game");
             accountFlow.Init(services.Accounts, flow, menu, splash, welcome, login, register, forgotPassword, profile, privacy);
-            flow.BlockBack = () => accountFlow.AnyVisible || InputDialog.Visible;
+            // Lần đầu vào game: hướng dẫn cử chỉ (bỏ qua được); app quá cũ: bắt buộc cập nhật
+            accountFlow.BeforeMenu = () =>
+            {
+                if (!OnboardingUI.ShouldShow || Account.OnboardingGate.Suppressed) return false;
+                onboarding.Show(() => { flow.ShowMainMenu(); accountFlow.Greet(); });
+                return true;
+            };
+            accountFlow.NeedUpdate = () => updateRequired.Show(services.Accounts.Config);
+            flow.BlockBack = () => accountFlow.AnyVisible || InputDialog.Visible || onboarding.Visible || updateRequired.Visible;
             lobby.ProfileClicked += profile.Show;
 
             // --- Debug + con trỏ (luôn nằm trên cùng) ---

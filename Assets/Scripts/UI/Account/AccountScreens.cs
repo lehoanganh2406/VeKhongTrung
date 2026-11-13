@@ -146,7 +146,7 @@ namespace VeCuChiTay.UI
             var logo = UIFactory.CreateImage(_root, "LogoImage", UITheme.Accent, IconFactory.Get("palette"));
             if (UIFactory.IsNew(logo)) logo.preserveAspect = true;
             UIFactory.Fraction(logo.rectTransform, new Vector2(0.4f, 0.48f), new Vector2(0.6f, 0.85f));
-            var name = UIFactory.CreateText(_root, "AppNameText", "AirDraw — Bé Vẽ Cùng AI", 80, UITheme.Accent, TextAnchor.MiddleCenter, FontStyle.Bold);
+            var name = UIFactory.CreateText(_root, "AppNameText", "Vẽ Cử Chỉ Tay — Bé vẽ cùng AI", 80, UITheme.Accent, TextAnchor.MiddleCenter, FontStyle.Bold);
             UIFactory.Fraction(name.rectTransform, new Vector2(0.05f, 0.32f), new Vector2(0.95f, 0.46f));
             UIFactory.AddShadow(name);
             var ring = UIFactory.CreateImage(_root, "LoadingRing", UITheme.Bright[4], RenderUtil.Ring);
@@ -158,7 +158,7 @@ namespace VeCuChiTay.UI
             UIFactory.Fraction(_status.rectTransform, new Vector2(0.1f, 0.06f), new Vector2(0.9f, 0.14f));
             _version = UIFactory.CreateText(_root, "VersionText", "", 26, UITheme.TextDim, TextAnchor.LowerRight);
             UIFactory.Layout(_version.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-24, 16), new Vector2(500, 50));
-            _version.text = "Phiên bản " + Application.version;
+            _version.text = BuildInfo.Label;
             _root.gameObject.SetActive(false);
         }
 
@@ -413,7 +413,7 @@ namespace VeCuChiTay.UI
     public class PrivacyUI : AccountScreen
     {
         public const string PolicyText =
-            "<b>Chính sách quyền riêng tư — AirDraw (Bé Vẽ Cùng AI)</b>\n\n" +
+            "<b>Chính sách quyền riêng tư — Vẽ Cử Chỉ Tay</b>\n\n" +
             "<b>1. Dữ liệu chúng tôi lưu</b>\n• Tên hiển thị và hình đại diện bé chọn.\n• Email của bố mẹ (chỉ khi tạo tài khoản) để đăng nhập và lấy lại mật khẩu.\n" +
             "• Tiến độ chơi (số sao, sticker), bức vẽ trong Bộ sưu tập, kết quả trận Thách đấu, điểm hạng.\n" +
             "• Hình ảnh camera chỉ xử lý trên máy để nhận diện bàn tay, KHÔNG gửi đi đâu.\n\n" +

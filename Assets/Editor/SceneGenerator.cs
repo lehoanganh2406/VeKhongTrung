@@ -379,6 +379,8 @@ namespace VeCuChiTay.EditorTools
             new ScreenSpec { name = "ForgotPasswordScreen", layer = Layer.UI, fill = h => Add<ForgotPasswordUI>(h).Build(h) },
             new ScreenSpec { name = "ProfileScreen", layer = Layer.UI, fill = h => Add<ProfileUI>(h).Build(h) },
             new ScreenSpec { name = "PrivacyScreen", layer = Layer.UI, fill = h => Add<PrivacyUI>(h).Build(h) },
+            new ScreenSpec { name = "OnboardingScreen", layer = Layer.UI, fill = h => Add<OnboardingUI>(h).Build(h) },
+            new ScreenSpec { name = "UpdateRequiredScreen", layer = Layer.UI, fill = h => Add<UpdateRequiredUI>(h).Build(h) },
             new ScreenSpec { name = "SplashScreen", layer = Layer.UI, fill = h => Add<SplashUI>(h).Build(h) },
             new ScreenSpec { name = "Toast", layer = Layer.Overlay, custom = p =>
                 ToastUI.Create(p, "Toast", new Vector2(0.5f, 0f), new Vector2(0, GameScene.ToastBottom), GameConfig.FontSizeNormal, true).gameObject },
@@ -727,6 +729,8 @@ namespace VeCuChiTay.EditorTools
                 ["profile"] = Scr<ProfileUI>(uiRoot, "ProfileScreen"),
                 ["privacy"] = Scr<PrivacyUI>(uiRoot, "PrivacyScreen"),
                 ["splash"] = Scr<SplashUI>(uiRoot, "SplashScreen"),
+                ["onboarding"] = Scr<OnboardingUI>(uiRoot, "OnboardingScreen"),
+                ["updateRequired"] = Scr<UpdateRequiredUI>(uiRoot, "UpdateRequiredScreen"),
                 ["accountFlow"] = Mgr<Account.AccountFlow>(null),
                 ["confirmDialog"] = Scr<ConfirmDialog>(overlay, "ConfirmDialog"),
                 ["debugOverlay"] = Scr<DebugOverlay>(overlay, "DebugScreen"),

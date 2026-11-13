@@ -152,6 +152,10 @@ thống kê, Liên kết tài khoản cho khách, đổi mật khẩu, Đăng xu
 trạng thái đồng bộ. Mất mạng vẫn chơi được chế độ đơn và bot offline. Địa chỉ máy chủ bản phát hành:
 `Assets/Resources/ServerConfig.json` (server key + http key phải trùng `server/.env`). Google/Apple Sign-In: docs/accounts.md mục 8.
 
+**Cảm giác app:** lần đầu có hướng dẫn 3 trang (bỏ qua được); máy chủ đặt `APP_MIN_VERSION` cao hơn bản app → màn "Cần
+cập nhật"; Cài đặt có bật/tắt Âm thanh và Rung. Tên app, bundle id, icon (`Assets/Art/App/AppIcon.png`), splash, phiên bản:
+menu **AirDraw → Configure App Identity** (Configure Mobile Build tự gọi); số build tự tăng mỗi lần build Android/iOS.
+
 ## 1.8. Chế độ Thách đấu
 
 Menu → **Thách đấu** → (đổi tên) → **Tìm trận**: ghép ngẫu nhiên 2 người vẽ cùng một đề trong 20 giây; 10 giây không có ai
