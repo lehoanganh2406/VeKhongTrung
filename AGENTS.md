@@ -21,6 +21,9 @@ Mỗi frame một gói JSON:
 - x,y = landmark 8 (đầu ngón trỏ) chuẩn hóa 0–1, ảnh đã lật gương, **y đã lật (0 = dưới)**.
 - gesture: `draw` (chỉ trỏ duỗi), `hover` (trỏ + giữa), `palm` (5 ngón), `fist` (nắm), `none`.
   Cử chỉ chỉ đổi khi ổn định 4 frame liên tiếp.
+- (Vẽ hai tay) thêm `"hands": [{"id","x","y","gesture"}, ...]` — mọi tay thấy được (`--hands 2` mặc định), id = 0 trái /
+  1 phải theo handedness MediaPipe (`gesture_logic.hand_ids`), mỗi tay một GestureStabilizer. x/y/gesture chính = tay đầu.
+  Gói cũ không có `hands` vẫn đọc được (một tay).
 
 ## Cấu trúc
 ```
@@ -81,7 +84,7 @@ Assets/Tests/EditMode/  unit test NUnit (ShapeRecognizer...)
 - [x] Phase A: input đa nền tảng + responsive
 - [x] Phase B: $P + StrokeFont + gom nhóm nét + Dạy mẫu
 - [x] Phase C: ThemeData/LevelData JSON (Assets/Resources/Levels), tiến độ JSON
-- [x] Phase D: trải nghiệm trẻ em (tô từng nét, Xem mẫu, độ khó, phần thưởng)
+- [x] Phase D: trải nghiệm trẻ em (vẽ theo hình mẫu, Xem mẫu, độ khó, phần thưởng)
 - [x] Phase E: thanh công cụ Tự do (Tự nhận dạng, loại nhận dạng, Dạy mẫu)
 - [x] Phase F: MediaPipePluginSource (#if MEDIAPIPE_PLUGIN) + GestureClassifier C#
 
@@ -141,10 +144,12 @@ Assets/Tests/EditMode/  unit test NUnit (ShapeRecognizer...)
 ## Trải nghiệm trẻ em (Phase D) — Assets/Scripts/Play/
 - `KidPlayController` (thay ChallengeManager cũ): Trace = tô TỪNG NÉT theo thứ tự; FreeCheck = tự viết, kiểm tra bằng
   RecognitionPipeline (Letters) — đúng nếu top-1 cùng nhóm dễ nhầm với target. Không có đồng hồ (GameConfig.ChallengeTimerEnabled).
-- `StrokeJudge`: độ lệch TB ≤ tol = TraceTolerance[độ khó]·kích thước màn, độ phủ ≥ TraceCoverage[độ khó];
-  nét quá ngắn = chạm nhầm (bỏ qua). Điểm màn = accuracy TB − RetryPenalty·lần vẽ lại; xong màn luôn ≥ 1 sao.
-- `GuideRenderer`: nét hiện tại sáng/nhấp nháy + chấm đầu + số thứ tự + mũi tên; nét chưa tới mờ; xong = xanh.
-  Độ khó (Cài đặt): Dễ (đậm), Vừa, Khó (mờ, ẩn số).
+- (Cập nhật) Trace = TỰ VẼ theo hình mẫu: không chấm từng nét, không tự kết thúc; bấm ✓ → `StrokeJudge.JudgeDrawing` chấm cả
+  bức: MinStrokeCoverage ≥ TraceCoverage[độ khó] (mỗi nét mẫu) và Precision ≥ TracePrecision[độ khó] (mực sát mẫu, chặn tô
+  nguệch ngoạc); tol = TraceTolerance·đường chéo. Chưa đạt: giữ bức vẽ, `GuideRenderer.HighlightMissing` (cam, 3s), nét lạc
+  (StrayStrokes, chỉ số theo danh sách đưa vào) rung + xóa, _retries++. Điểm = 50·phủ + 30·chính xác + 20·(1−lệch/tol) −
+  RetryPenalty·lần; KidStar3/2 = 85/70. HUD thêm nút ↶ (UndoClicked); hàng nút phải dùng PlaceNow.
+- `GuideRenderer`: cả hình mẫu một màu mờ (không chấm đầu / số / mũi tên). Độ khó: Dễ (đậm, dày), Vừa, Khó (mờ, mảnh).
 - `DemoAnimator`: "Xem mẫu" — bàn tay vẽ theo thứ tự. `PlayUI`: HUD biểu tượng + bảng kết quả (sao nảy).
 - Phần thưởng: `Confetti` (pháo giấy), `StarBurst` (3 sao), `Stickers` (con vật, mở theo tổng sao `StickerThresholds`),
   `StickerBookUI` (nút cúp ở màn chủ đề), tô màu tươi bức vẽ, câu khen ngẫu nhiên `GameConfig.Praises`.
@@ -171,7 +176,7 @@ Assets/Tests/EditMode/  unit test NUnit (ShapeRecognizer...)
 # Nâng cấp v3: Game mobile nhiều người chơi có AI (Phase 1–7)
 
 Tiêu chí chấm (mỗi mục 20 điểm): Unity 2D & 3D · AR + Deep learning · Mobile deployment · Cloud · Docker.
-Tính năng chính: **Thách đấu** — ghép 2 người vẽ cùng đề trong 20 giây; 10 giây không có người → BOT AI;
+Tính năng chính: **Thách đấu** — ghép 2 người vẽ cùng đề trong 40 giây (ban đầu 20 s); 10 giây không có người → BOT AI;
 CNN tự train chấm thắng thua (phía server).
 
 ## Trạng thái
@@ -207,7 +212,7 @@ CNN tự train chấm thắng thua (phía server).
   so xác suất Inference Engine với onnxruntime (`ml/golden/model_reference.txt`).
 - `StrokeSpace`: tọa độ mạng/lưu trữ 0..1000, y xuống. `AiCategories` đọc `StreamingAssets/AI/categories.json`.
 - Tự do: `AiLiveGuess` hiện "AI đoán: con mèo 87%" (nút "AI đoán" trên thanh công cụ / Cài đặt, `GameSettings.aiGuess`).
-- Chế độ "AI đoán hình" (`Play/AiGuessController` + `UI/TimedDrawUI` + `UI/AiGuessBar`): đề ngẫu nhiên, 20s, thắng khi đề
+- Chế độ "AI đoán hình" (`Play/AiGuessController` + `UI/TimedDrawUI` + `UI/AiGuessBar`): đề ngẫu nhiên, 40s, thắng khi đề
   top-1 ≥ 0.5. Menu chính dạng lưới (`MainMenuUI.AddEntry`); `GameFlow.RegisterMode/StartMode` cho chế độ mới.
 - F1 hiện số lần + thời gian suy luận TB (ms). CSV `ai_rounds.csv`.
 
@@ -217,7 +222,7 @@ CNN tự train chấm thắng thua (phía server).
   ml/quickdraw_ml/{rasterizer,scoring,timing}.py) · caddy 2 (SITE_ADDRESS ":80" local, tên miền → HTTPS tự động).
 - Module TS (`server/nakama/src`, tsc outFile, không import/export): `config.ts` (OpCode STATE=1, STROKE_BATCH=2,
   RESULT=3, CLEAR=4; 40 đề; giới hạn), `validation.ts`, `ai.ts` (nk.httpRequest → ai-service), `rank.ts` (leaderboard
-  rank_points SET, +25/−10, không âm; storage match_history), `match.ts` (WAITING→COUNTDOWN 3s→DRAWING 20s→SCORING→RESULT,
+  rank_points SET, +25/−10, không âm; storage match_history), `match.ts` (WAITING→COUNTDOWN 3s→DRAWING 40s→SCORING→RESULT,
   bot phát nét theo t, chấm phía server, thoát giữa trận), `main.ts` (matchmakerMatched, RPC find_bot_match / match_history / ping).
 - ai-service: POST /score (chấm theo thời gian mỗi 250 ms, ngưỡng 0.5), GET /bot/strokes (easy/normal/hard theo phân vị
   confidence + hệ số tốc độ; tọa độ đổi sang 0..1000), GET /health, /categories, POST /archive (S3, tắt mặc định).
@@ -239,7 +244,7 @@ CNN tự train chấm thắng thua (phía server).
   `NakamaDuelSession` (STATE/STROKE_BATCH/RESULT/CLEAR). Tự đăng ký `NetworkServiceFactory`.
 - Assembly chính (`Assets/Scripts/Online/`): `DuelProtocol` (JSON khớp server; `DuelJson.ParseResult` đổi null → −1),
   `IDuelSession`/`INetworkService`, `DuelRules` (luật thắng TRÙNG server + chấm theo thời gian bằng CNN trên máy),
-  `OfflineBotSession` (mô phỏng match handler: 3s + 20s, bot phát nét `StreamingAssets/AI/bot_strokes`),
+  `OfflineBotSession` (mô phỏng match handler: 3s + 40s, bot phát nét `StreamingAssets/AI/bot_strokes`),
   `BotStrokeLibrary`, `DuelController` (sảnh → tìm 10s → trận → kết quả; gửi lô 100 ms, tọa độ StrokeSpace; mất mạng /
   không có server → bot offline + thông báo; `Celebrate` hook cho màn ăn mừng 3D).
 - UI: `DuelLobbyUI` (tên + Đổi tên → Hồ sơ, Tìm trận, bot offline, Bảng xếp hạng, Lịch sử, vòng đếm 10s + Hủy),
@@ -457,3 +462,57 @@ CNN tự train chấm thắng thua (phía server).
   báo "Phiên đăng nhập không dùng được cho Thách đấu — hãy đăng nhập lại" (gặp khi chạy test với FakeAccountBackend).
 - Kết quả cuối: EditMode 147/147, PlayMode 9/9, Nakama 17/17, ai-service 15/15, simulate_accounts 30 bước, simulate_match 3 trận,
   simulate_full 11 bước; 22 màn × 7 độ phân giải.
+- Sửa (cách ly dữ liệu test): project TẮT domain reload → static sống qua các lần Play. `LocalStore.Root` (đổi thư mục gốc; SessionStore
+  cũng qua LocalStore), `AccountBackendFactory.Override`, `OnboardingGate.Suppressed` tự reset ở SubsystemRegistration. Test PlayMode
+  gọi `UiTestUtil.IsolateData()` (temporaryCachePath/VeCuChiTayTests) → không ghi đè phiên/tiến độ thật. Backend Nakama: token đã lưu
+  không phải JWT → AccountException SESSION_EXPIRED 401 (về màn Chào mừng) thay vì bị coi là mất mạng rồi vào menu như khách.
+- Thời gian vẽ cho cử chỉ tay: Thách đấu `DRAWING_SEC` = 40 (server/nakama/src/config.ts) = `GameConfig.DuelDrawSeconds` (bot offline);
+  AI đoán hình `AiRoundSeconds` = 40, sao theo `AiStar3Seconds/AiStar2Seconds` = 12/25 s. Bot kéo dài thời gian vẽ ×3.4/2.8/2.2
+  (Dễ/Vừa/Khó: ai-service `DIFFICULTY`, client `GameConfig.BotPace*`) và nén cho xong trong `max_ms` = 85% thời gian trận
+  (Nakama gửi `max_ms` khi gọi /bot/strokes). Mô phỏng chờ kết quả tối đa 90 s.
+
+- Tài khoản mô phỏng tách khỏi tài khoản thật: script sim dùng device "sim-…" + email @sim.vecuchitay.test và TỰ XÓA tài khoản đã tạo
+  (cả khi lỗi; `KEEP=1` để giữ). App luôn dùng device "airdraw-…". `server/sim/cleanup_sim_accounts.mjs` (`make clean-sim`, thêm
+  `CONFIRM=1` để xóa) liệt kê/xóa tài khoản mô phỏng qua Nakama Console API, không bao giờ đụng tài khoản có device "airdraw-…".
+  `DeviceIds.Override` (reset mỗi lần Play): LiveServerTests dùng khách "sim-…" thay vì khách thật của Editor (trước đây test này
+  liên kết rồi XÓA đúng tài khoản khách của máy dev).
+- Chơi nhiều máy: `server/scripts/set_app_server.sh [host] [scheme] [port]` ghi `Assets/Resources/ServerConfig.json` + thử /healthcheck;
+  `make lan-config` (IP Wi-Fi hiện tại) / `make local-config` (127.0.0.1). docs/deploy.md mục B2 (cùng Wi-Fi, Tailscale).
+  ServerConfig.json đang trỏ IP LAN của máy dev (192.168.1.71) — đổi lại khi đổi mạng.
+
+## Hoàn thiện AR + Deep learning
+- Nhận diện bàn tay TRONG APP (không cần plugin): `Assets/Scripts/Input/HandTracking/` — `BlazeHandMath` (affine, letterbox,
+  giải mã khung lòng bàn tay ×2.6, vùng bám theo từ 21 điểm ×2.0, lấy mẫu song tuyến CPU giống shader ImageTransform của Unity,
+  ngoài ảnh = đen, 0..1), `BlazeHandTracker` (Inference Engine, GPUCompute nếu có compute shader, không thì CPU; bản Async cho
+  game + bản Blocking cho test; output detector "Identity"/"Identity_1", landmarker "Identity" (63) / "Identity_1" (xác suất có tay)),
+  `InferenceHandSource` (IMobileCameraSource: camera trước 640x480, mỗi lúc xử lý 1 khung, GestureClassifier + Stabilizer,
+  CameraCoords mirror). Mô hình `Assets/Resources/AI/Hand/` (Apache-2.0, docs/third-party.md).
+  `MobileCameraSourceFactory`: plugin MediaPipe (nếu define) → InferenceHandSource (nếu có mô hình) → stub.
+  GameBootstrap: điện thoại bật camera khi chế độ ≠ Chạm; máy tính chỉ khi chọn "Camera" (Tự động vẫn dùng UDP Python).
+- Quy ước góc: không gian tensor y XUỐNG → bàn tay thẳng đứng có Rotation = π (RoiMatrix lật y). Đừng "sửa" thành 0.
+- `Tools/hand_reference.py` (onnxruntime) = pipeline tham chiếu, sinh `Assets/Tests/EditMode/Data/hand_golden.txt`
+  (ảnh hand_sample.jpg). `BlazeHandTests`: 7 test toán (khớp Python ≤ 1e-3) + 1 `UnityOnly` chạy hai mạng thật (lệch < 4 px,
+  khung 2 bám theo không chạy detector).
+- AR: SỬA LỖI `UIHitTest.Register(_ui)` (lớp phủ toàn màn hình) làm `IsBlocked` luôn đúng → chạm không bao giờ đặt được bức vẽ.
+  Mỗi bức đặt xuống có nhãn nổi "AI nhận ra: … %" (CNN `ClassifyBlocking`), bám theo bằng `_arCam.WorldToScreenPoint`.
+- perf.csv thêm cột `hand_ai_ms`. Công cụ biên dịch ngoài Editor: scratchpad `ucsc.py` (tự quét asmdef, 8 cấu hình).
+
+## Vẽ hai tay (Tự do)
+- Nguồn nhiều tay: `IMultiHandSource` {Hands: `HandSample` (Id, ViewportPos, Gesture), RequestedHands} — `InferenceHandSource`
+  (BlazeHandTracker `MaxHands` 1/2) và `UdpHandSource` (trường `hands` của gói). Plugin MediaPipe / chuột-chạm vẫn một tay.
+- `BlazeHandTracker`: danh sách track {Roi, Id ổn định}; detector chạy khi chưa có tay hoặc thiếu tay mỗi `RedetectInterval`
+  (6) khung; `BlazeHandMath.SelectPalms` (điểm giảm dần, bỏ ứng viên `SameHand` = tâm cách &lt; 0.5·cạnh nhỏ hơn, bỏ vùng tay
+  đang bám); landmarker chạy lần lượt từng track; hai track trùng tay → bỏ track sau. API cũ `ProcessBlocking(…, Vector2[])`
+  giữ cho test một tay. `Tools/hand_reference.py run_multi/select_palms` = tham chiếu → `hand_golden_multi.txt`.
+- `HandInput.Hands[0..1]` (`HandPointer`: Visible, Fresh, Id, Gesture, World/ScreenPosition, bộ làm mượt riêng), gán khe bằng
+  `HandSlotAssigner` (theo mã → gần nhất &lt; MaxJump 0.3 viewport → khe trống, Fresh). `PrimarySlot` "dính" (chỉ đổi khi tay
+  chính mất mà tay kia còn); thuộc tính cũ (Gesture, WorldPosition, PointerVisible…) = tay chính → chế độ một tay, dwell, con
+  trỏ không đổi. `HandInput.WantTwoHands` (static, reset mỗi Play) — FreeDrawMode bật theo `GameSettings.twoHands` (nút
+  "TwoHands" trên thanh công cụ); `TwoHandsActive` = muốn + nguồn đang dùng là IMultiHandSource. `AddSource/RemoveSource` cho test.
+- `DrawingManager`: nét đang vẽ + chờ-thả theo từng khe; `MultiHand` (Tự do) → mọi khe vẽ, tắt → chỉ `PrimarySlot`. Khe `Fresh`
+  → kết thúc nét cũ (không nối sang tay khác). `CurrentStroke` = nét bắt đầu gần nhất (`CurrentStrokeSlot`), `EndStroke()` kết
+  thúc mọi nét, `EndStroke(slot)`, `IsActive(s)`. FreeDrawMode: giữ yên theo tay của nét gần nhất; nắn thì nét tay kia đang vẽ
+  dở chuyển sang nhóm sau. `CursorView`: con trỏ thứ hai "Cursor2" (bản sao lúc chạy, có vòng nền mờ).
+- Test: EditMode `HandSlotAssignerTests` (6), `BlazeHandTests` thêm SelectPalms/SameHand + `Tracker_TwoHands_MatchesOnnxRuntime`
+  (UnityOnly); PlayMode `TwoHandDrawingTests` (nguồn giả: 2 nét cùng lúc, đổi thứ tự tay không nối nhầm, tắt hai tay → 1 nét);
+  Python `test_packet_two_hands`, `test_hand_ids`.

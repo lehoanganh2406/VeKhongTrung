@@ -95,3 +95,17 @@ def test_rasterizer_matches_golden():
 def test_archive_disabled_by_default(client):
     r = client.post("/archive", json={"match_id": "m1", "category": "cat", "strokes": [{"x": [0, 1], "y": [0, 1]}]})
     assert r.json()["stored"] is False
+
+
+def test_bot_paced_for_hand_drawing_and_fits_round(client):
+    """Bot vẽ chậm theo nhịp tay (≥ 2.2× dữ liệu gốc) nhưng luôn xong trước max_ms (85% thời gian trận)."""
+    for diff in ("easy", "normal", "hard"):
+        for seed in range(15):
+            r = client.get("/bot/strokes", params={"category": "cat", "difficulty": diff, "seed": seed, "max_ms": 34000})
+            assert r.status_code == 200
+            d = r.json()
+            assert d["duration_ms"] <= 34000 + 1
+            assert max(s["t"][-1] for s in d["strokes"]) <= 34000 + 1
+    slow = client.get("/bot/strokes", params={"category": "cat", "difficulty": "normal", "seed": 1}).json()
+    fast = client.get("/bot/strokes", params={"category": "cat", "difficulty": "normal", "seed": 1, "max_ms": 3000}).json()
+    assert fast["duration_ms"] <= 3001 < slow["duration_ms"]

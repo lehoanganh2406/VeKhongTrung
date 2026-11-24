@@ -7,7 +7,7 @@
 │ Input: chạm/chuột · camera trước (MediaPipe plugin) · webcam + Python tracker (UDP, desktop)    │
 │   └─► HandInput ─► DrawingManager (LineRenderer) ─► các chế độ chơi                              │
 │                                                                                                  │
-│  Tự do (nhận dạng hình/chữ $P, "AI đoán")   Bé tập vẽ (108 màn JSON)   AI đoán hình (20s)       │
+│  Tự do (nhận dạng hình/chữ $P, "AI đoán")   Bé tập vẽ (108 màn JSON)   AI đoán hình (40s)       │
 │  Thách đấu (Nakama / bot offline)           Bộ sưu tập 3D              Triển lãm AR (ARCore/ARKit)│
 │                                                                                                  │
 │  AI trên máy: DrawingRasterizer (28x28) ─► Unity Inference Engine (model.sentis, CPU) ─► top-3   │
@@ -20,7 +20,7 @@
 │  caddy :80/:443 (HTTPS tự động khi có tên miền) ──► nakama :7350                                   │
 │  nakama 3.42 (Go) + module TypeScript (JS runtime):                                                 │
 │     matchmaker 1v1 ─► match "drawduel" (authoritative, 10 tick/s):                                  │
-│        WAITING → COUNTDOWN 3s → DRAWING 20s → SCORING → RESULT                                      │
+│        WAITING → COUNTDOWN 3s → DRAWING 40s → SCORING → RESULT                                      │
 │        STROKE_BATCH (~100 ms/lô) chuyển tiếp giữa 2 người; BOT: phát nét người thật theo thời gian  │
 │     RPC find_bot_match / match_history / ping · leaderboard rank_points · storage match_history      │
 │        │ HTTP nội bộ                                                                                │
@@ -60,7 +60,7 @@ Client A                       Nakama (authoritative)                     ai-ser
  │ RemoveMatchmaker           │                                             │
  │ RPC find_bot_match ───────►│ matchCreate(bot=true) ── GET /bot/strokes ─►│ chọn bức vẽ theo độ khó
  │ JoinMatch ────────────────►│ WAITING → COUNTDOWN(3s) ── STATE ──► A      │
- │                            │ DRAWING(20s): bot phát nét theo t ─► A      │
+ │                            │ DRAWING(40s): bot phát nét theo t ─► A      │
  │ STROKE_BATCH (100 ms) ────►│ kiểm tra định dạng/giới hạn, lưu, chuyển tiếp│
  │                            │ hết giờ → POST /score (A), POST /score (bot)►│ CNN đoán lại mỗi 250 ms
  │                            │ ◄──── {first_recognized_ms, final_prob, top3}│

@@ -23,6 +23,20 @@ make test-accounts            # đăng ký → đăng nhập → đồng bộ �
 Nakama console: http://127.0.0.1:7351 (admin / mật khẩu trong .env). Hộp thư dev (Mailpit): http://localhost:8025 —
 email mã quên mật khẩu hiện ở đây (`COMPOSE_PROFILES=dev`).
 
+## B2. Chơi nhiều máy cùng mạng Wi-Fi (miễn phí, không cần cloud)
+
+Laptop chạy máy chủ, điện thoại / laptop khác vào CÙNG Wi-Fi.
+1. `cd server && make up` (macOS hỏi cho Docker nhận kết nối mạng → Cho phép).
+2. `make lan-config` → ghi IP Wi-Fi hiện tại của laptop vào `Assets/Resources/ServerConfig.json` và thử gọi máy chủ.
+   (IP đổi khi đổi mạng → chạy lại lệnh này rồi build lại. `make local-config` để về 127.0.0.1.)
+3. Build app (mục D) và cài lên các máy. Bản Development / Editor còn đổi được trong Cài đặt → Máy chủ (bản thử) mà không cần build lại.
+4. Thử từ điện thoại: trình duyệt mở `http://<IP laptop>:7350/healthcheck` → thấy `{}` là thông mạng.
+5. Mỗi máy đăng nhập TÀI KHOẢN KHÁC NHAU → Thách đấu → Tìm trận cùng lúc → hai người được ghép (10 s không có ai → bot).
+   Hai bản app trên CÙNG một máy tính mà cùng bấm "Chơi ngay" sẽ là cùng một tài khoản khách (cùng mã thiết bị) → một bên đăng nhập email.
+
+Wi-Fi trường học / quán cà phê thường chặn các máy nói chuyện với nhau → dùng điểm phát Wi-Fi từ điện thoại, hoặc Tailscale
+(miễn phí: cài trên laptop + điện thoại, dùng IP Tailscale của laptop thay cho IP Wi-Fi), hoặc deploy cloud (mục C).
+
 ## C. AWS EC2
 1. Tạo EC2 **Ubuntu 24.04**, `t3.small` (2 GB RAM) trở lên, ổ 20 GB.
 2. **Security group** (inbound):
@@ -57,7 +71,9 @@ email mã quên mật khẩu hiện ở đây (`COMPOSE_PROFILES=dev`).
 5. Điện thoại: Tùy chọn nhà phát triển → Gỡ lỗi USB; cắm cáp.
 6. File → **Build Profiles** → Android → Switch Platform → **Build And Run** (APK). Google Play: menu
    **AirDraw → Android: Build AAB** rồi Build.
-7. Trong app: Cài đặt → **Máy chủ Thách đấu** = `IP_EC2:7350` (hoặc tên miền:443 nếu dùng HTTPS — khi đó đổi scheme).
+7. Địa chỉ máy chủ nằm trong `Assets/Resources/ServerConfig.json` — đặt TRƯỚC khi build: `make lan-config` (cùng Wi-Fi),
+   `./server/scripts/set_app_server.sh IP_EC2` (cloud, cổng 7350) hoặc `./server/scripts/set_app_server.sh game.example.com https 443`.
+   Bản Development còn đổi được trong Cài đặt → Máy chủ (bản thử).
 
 ## E. Build iOS (cần máy Mac + Xcode)
 1. Add module **iOS Build Support**; chạy **AirDraw → Configure Mobile Build** (mô tả quyền camera tiếng Việt, ARKit optional).

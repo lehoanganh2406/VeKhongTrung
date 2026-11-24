@@ -12,12 +12,17 @@ const OP = { STATE: 1, STROKE_BATCH: 2, RESULT: 3 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const dec = (d) => JSON.parse(typeof d === "string" ? d : new TextDecoder().decode(d));
 
-const RUN = Math.floor(Math.random() * 900 + 100);   // tên hiển thị không được trùng → thêm số lần chạy
+const RUN = Math.floor(Math.random() * 900 + 100);
+const created = [];   // mọi tài khoản mô phỏng → xóa khi xong (kể cả khi lỗi)
+async function cleanup() {
+  for (const p of created.splice(0)) await p.client.rpc(p.session, "delete_account", { confirm: "XOA" }).catch(() => {});
+}   // tên hiển thị không được trùng → thêm số lần chạy
 
 async function makePlayer(baseName) {
   const name = `${baseName} ${RUN}`;
   const client = new Client(KEY, HOST, PORT, false);
-  const session = await client.authenticateDevice(randomUUID(), true, name + "_" + Math.floor(Math.random() * 1e6));
+  const session = await client.authenticateDevice("sim-" + randomUUID(), true, name + "_" + Math.floor(Math.random() * 1e6));
+  created.push({ client, session });
   await client.updateAccount(session, { display_name: name });
   const socket = client.createSocket(false, false);
   await socket.connect(session, true);
@@ -67,7 +72,7 @@ function wire(p, onDrawing) {
   };
 }
 
-async function waitResult(players, timeoutMs = 45000) {
+async function waitResult(players, timeoutMs = 90000) {
   const t0 = Date.now();
   while (players.some((p) => !p.result)) {
     if (Date.now() - t0 > timeoutMs) throw new Error("Hết thời gian chờ kết quả");
@@ -138,9 +143,11 @@ try {
   await pvp();
   await vsBot();
   await leaveMidMatch();
-  console.log("OK — mô phỏng hoàn tất");
+  if (!process.env.KEEP) await cleanup();
+  console.log("OK — mô phỏng hoàn tất (đã xóa tài khoản mô phỏng)");
   process.exit(0);
 } catch (e) {
   console.error("LỖI:", e);
+  if (!process.env.KEEP) await cleanup();
   process.exit(1);
 }

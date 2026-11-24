@@ -142,5 +142,8 @@ namespace VeCuChiTay.Account
     public static class OnboardingGate
     {
         public static bool Suppressed;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void Reset() => Suppressed = false;
     }
 }

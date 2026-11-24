@@ -1,5 +1,6 @@
 using UnityEditor;
 using UnityEditor.Build;
+using UnityEditor.Build.Reporting;
 using UnityEngine;
 
 namespace VeCuChiTay.EditorTools
@@ -62,6 +63,62 @@ namespace VeCuChiTay.EditorTools
             EditorUtility.DisplayDialog("AirDraw",
                 "Đã cấu hình Player Settings cho Android/iOS.\n\nAndroid: min API 25, IL2CPP, ARM64, xoay ngang, quyền camera.\n" +
                 "iOS: mô tả quyền camera tiếng Việt.\n\nGame không tự build — hãy dùng File > Build Profiles.", "OK");
+        }
+    }
+
+    /// <summary>
+    /// Kiểm tra trước MỌI bản build (callbackOrder âm → chạy trước bước kiểm tra của ARKit):
+    /// - Mô tả quyền camera iOS trống → điền câu tiếng Việt (ARKit bắt buộc: "ARKit requires a Camera Usage Description").
+    /// - Máy chủ trong Resources/ServerConfig.json dùng http:// (máy chủ trong mạng nhà / EC2 chưa HTTPS) mà Player Settings đang
+    ///   cấm HTTP → cho phép (iOS chặn http:// theo App Transport Security, Android chặn cleartext → app treo "đang kết nối").
+    /// Không cần nhớ chạy AirDraw → Configure Mobile Build trước khi build.
+    /// </summary>
+    public class MobileBuildPreprocessor : IPreprocessBuildWithReport
+    {
+        public int callbackOrder => -100;
+
+        public void OnPreprocessBuild(BuildReport report)
+        {
+            bool changed = false;
+            if (string.IsNullOrWhiteSpace(PlayerSettings.iOS.cameraUsageDescription))
+            {
+                PlayerSettings.iOS.cameraUsageDescription = MobileBuildConfigurator.CameraUsageVi;
+                Debug.Log("[AirDraw] Đã điền Camera Usage Description (iOS) — ARKit yêu cầu.");
+                changed = true;
+            }
+            var cfg = Resources.Load<TextAsset>("ServerConfig");
+            bool http = cfg == null || cfg.text.Replace(" ", "").Contains("\"scheme\":\"http\"");
+            if (http && PlayerSettings.insecureHttpOption != InsecureHttpOption.AlwaysAllowed)
+            {
+                PlayerSettings.insecureHttpOption = InsecureHttpOption.AlwaysAllowed;
+                Debug.Log("[AirDraw] Máy chủ dùng http:// → đã cho phép HTTP (Player Settings > Allow downloads over HTTP).");
+                changed = true;
+            }
+            if (changed) AssetDatabase.SaveAssets();
+        }
+    }
+
+    /// <summary>
+    /// iOS 14+: kết nối tới máy khác trong cùng Wi-Fi (máy chủ trên laptop, vd. 192.168.1.71) cần quyền "Mạng cục bộ" —
+    /// thêm NSLocalNetworkUsageDescription vào Info.plist để iOS hiện hộp thoại xin quyền với lý do tiếng Việt.
+    /// </summary>
+    public class IosInfoPlistPostprocessor : IPostprocessBuildWithReport
+    {
+        public const string LocalNetworkUsageVi =
+            "Ứng dụng kết nối tới máy chủ trò chơi trong mạng Wi-Fi của bạn để thi vẽ (Thách đấu) và lưu tài khoản.";
+
+        public int callbackOrder => 100;
+
+        public void OnPostprocessBuild(BuildReport report)
+        {
+            if (report.summary.platform != BuildTarget.iOS) return;
+            string plistPath = System.IO.Path.Combine(report.summary.outputPath, "Info.plist");
+            if (!System.IO.File.Exists(plistPath)) return;
+            var plist = new UnityEditor.iOS.Xcode.PlistDocument();
+            plist.ReadFromFile(plistPath);
+            plist.root.SetString("NSLocalNetworkUsageDescription", LocalNetworkUsageVi);
+            plist.WriteToFile(plistPath);
+            Debug.Log("[AirDraw] Info.plist: đã thêm NSLocalNetworkUsageDescription (quyền Mạng cục bộ).");
         }
     }
 }

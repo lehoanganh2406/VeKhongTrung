@@ -13,6 +13,8 @@ namespace VeCuChiTay.Drawing
     /// - Thêm điểm khi con trỏ di chuyển xa hơn GameConfig.MinPointDistance so với điểm cuối
     ///   (lọc bớt điểm thừa khi tay gần như đứng yên).
     /// - Kết thúc nét khi cử chỉ đổi khác Draw hoặc mất bàn tay.
+    /// - HAI TAY (MultiHand, chế độ Tự do): mỗi khe tay của HandInput có nét đang vẽ riêng → hai tay vẽ cùng lúc.
+    ///   Tắt MultiHand (các chế độ khác) → chỉ tay chính vẽ, như trước.
     /// </summary>
     public class DrawingManager : MonoBehaviour
     {
@@ -23,19 +25,21 @@ namespace VeCuChiTay.Drawing
             get => _inputEnabled;
             set
             {
-                if (value && !_inputEnabled) _waitRelease = true;
+                if (value && !_inputEnabled) _waitRelease[0] = _waitRelease[1] = true;
                 _inputEnabled = value;
             }
         }
         public Color CurrentColor = Color.white;
         public float CurrentWidth = 0.12f;
         public int SortingOrder = 10;
+        /// <summary>Cho phép mỗi bàn tay vẽ một nét cùng lúc (Tự do). Tắt → chỉ tay chính.</summary>
+        public bool MultiHand;
 
         /// <summary>Bật vẽ mà không cần thả cử chỉ trước (dùng khi hết đếm ngược).</summary>
         public void EnableInputImmediately()
         {
             _inputEnabled = true;
-            _waitRelease = false;
+            _waitRelease[0] = _waitRelease[1] = false;
         }
 
         public event Action<Stroke> StrokeStarted;
@@ -59,14 +63,21 @@ namespace VeCuChiTay.Drawing
 
         int _lastSignature;
 
+        const int Slots = HandInput.MaxHands;
         readonly List<Stroke> _strokes = new List<Stroke>();
-        Stroke _current;
-        bool _waitRelease;   // phải thả cử chỉ Draw rồi mới được bắt đầu nét mới
+        readonly Stroke[] _active = new Stroke[Slots];      // nét đang vẽ của từng khe tay
+        readonly bool[] _waitRelease = new bool[Slots];     // phải thả cử chỉ Draw rồi mới được bắt đầu nét mới
+        int _lastSlot;                                      // khe bắt đầu nét gần nhất
         Transform _root;
 
         public IReadOnlyList<Stroke> Strokes => _strokes;
-        public Stroke CurrentStroke => _current;
-        public bool IsDrawing => _current != null;
+        /// <summary>Nét đang vẽ bắt đầu gần nhất (một tay: nét đang vẽ duy nhất).</summary>
+        public Stroke CurrentStroke => _active[_lastSlot] ?? _active[1 - _lastSlot];
+        /// <summary>Khe tay của CurrentStroke.</summary>
+        public int CurrentStrokeSlot => _active[_lastSlot] != null ? _lastSlot : 1 - _lastSlot;
+        public bool IsDrawing => _active[0] != null || _active[1] != null;
+        public bool IsActive(Stroke s) => s != null && (_active[0] == s || _active[1] == s);
+        public Stroke ActiveStroke(int slot) => _active[slot];
 
         void Awake()
         {
@@ -80,69 +91,92 @@ namespace VeCuChiTay.Drawing
             if (input == null) return;
             if (!InputEnabled)
             {
-                if (_current != null) EndStroke();
+                if (IsDrawing) EndStroke();
                 return;
             }
-
-            bool drawGesture = input.Gesture == GestureType.Draw && input.PointerVisible;
-            Vector2 pos = input.WorldPosition;
-            if (!drawGesture) _waitRelease = false;
-
-            if (_current == null)
+            bool multi = MultiHand && input.TwoHandsActive;
+            for (int slot = 0; slot < Slots; slot++)
             {
-                if (!drawGesture || _waitRelease) return;
-                if (UIHitTest.IsBlocked(input.ScreenPosition))
+                var hand = input.Hands[slot];
+                bool allowed = multi || slot == input.PrimarySlot;
+                UpdateSlot(slot, allowed && hand.Drawing, hand.Fresh, hand.WorldPosition, hand.ScreenPosition);
+            }
+        }
+
+        void UpdateSlot(int slot, bool drawGesture, bool freshHand, Vector2 pos, Vector2 screen)
+        {
+            if (!drawGesture) _waitRelease[slot] = false;
+            // Khe vừa nhận một bàn tay khác → không nối nét của tay cũ sang tay mới
+            if (freshHand && _active[slot] != null) EndStroke(slot);
+
+            var current = _active[slot];
+            if (current == null)
+            {
+                if (!drawGesture || _waitRelease[slot]) return;
+                if (UIHitTest.IsBlocked(screen))
                 {
                     // Bắt đầu "vẽ" trên giao diện → bỏ qua tới khi thả cử chỉ
-                    _waitRelease = true;
+                    _waitRelease[slot] = true;
                     return;
                 }
-                BeginStroke(pos);
+                BeginStroke(slot, pos);
                 return;
             }
 
             if (!drawGesture)
             {
-                EndStroke();
+                EndStroke(slot);
                 return;
             }
-            if (UIHitTest.IsBlocked(input.ScreenPosition))
+            if (UIHitTest.IsBlocked(screen))
             {
-                EndStroke(true);
+                EndStroke(slot, true);
                 return;
             }
-            if ((pos - _current.Last).sqrMagnitude > GameConfig.MinPointDistance * GameConfig.MinPointDistance)
+            if ((pos - current.Last).sqrMagnitude > GameConfig.MinPointDistance * GameConfig.MinPointDistance)
             {
-                _current.AddPoint(pos);
-                StrokePointAdded?.Invoke(_current);
+                current.AddPoint(pos);
+                StrokePointAdded?.Invoke(current);
             }
         }
 
-        public Stroke BeginStroke(Vector2 pos)
+        /// <summary>Bắt đầu nét cho tay chính.</summary>
+        public Stroke BeginStroke(Vector2 pos) => BeginStroke(HandInput.Instance != null ? HandInput.Instance.PrimarySlot : 0, pos);
+
+        public Stroke BeginStroke(int slot, Vector2 pos)
         {
-            _current = new Stroke(_root, CurrentColor, CurrentWidth, SortingOrder, $"Stroke_{_strokes.Count}");
-            _current.AddPoint(pos);
-            _strokes.Add(_current);
-            StrokeStarted?.Invoke(_current);
-            return _current;
+            if (_active[slot] != null) EndStroke(slot);
+            var s = new Stroke(_root, CurrentColor, CurrentWidth, SortingOrder, $"Stroke_{_strokes.Count}");
+            s.AddPoint(pos);
+            _strokes.Add(s);
+            _active[slot] = s;
+            _lastSlot = slot;
+            StrokeStarted?.Invoke(s);
+            return s;
         }
 
-        /// <summary>Kết thúc nét đang vẽ. requireRelease = true: phải thả cử chỉ mới vẽ nét mới.</summary>
+        /// <summary>Kết thúc MỌI nét đang vẽ. requireRelease = true: phải thả cử chỉ mới vẽ nét mới.</summary>
         public void EndStroke(bool requireRelease = false)
         {
-            if (_current == null) return;
-            var s = _current;
-            _current = null;
+            for (int slot = 0; slot < Slots; slot++) EndStroke(slot, requireRelease);
+        }
+
+        /// <summary>Kết thúc nét đang vẽ của một tay.</summary>
+        public void EndStroke(int slot, bool requireRelease = false)
+        {
+            var s = _active[slot];
+            if (s == null) return;
+            if (requireRelease) _waitRelease[slot] = true;
+            _active[slot] = null;
             s.EndTime = Time.time;
-            if (requireRelease) _waitRelease = true;
             StrokeEnded?.Invoke(s);
         }
 
         /// <summary>Hoàn tác: hủy nét đang vẽ, hoặc xóa nét cuối cùng.</summary>
         public void Undo()
         {
-            Stroke s = _current;
-            if (s != null) _current = null;
+            Stroke s = CurrentStroke;
+            if (s != null) _active[CurrentStrokeSlot] = null;
             else if (_strokes.Count > 0) s = _strokes[_strokes.Count - 1];
             if (s == null) return;
             _strokes.Remove(s);
@@ -171,7 +205,7 @@ namespace VeCuChiTay.Drawing
         /// <summary>Xóa một nét cụ thể (không phải nét đang vẽ).</summary>
         public void RemoveStroke(Stroke s)
         {
-            if (s == null || s == _current) return;
+            if (s == null || IsActive(s)) return;
             if (_strokes.Remove(s))
             {
                 StrokeRemoved?.Invoke(s);
@@ -181,7 +215,7 @@ namespace VeCuChiTay.Drawing
 
         public void ClearAll()
         {
-            _current = null;
+            _active[0] = _active[1] = null;
             foreach (var s in _strokes) s.Destroy();
             _strokes.Clear();
             Cleared?.Invoke();

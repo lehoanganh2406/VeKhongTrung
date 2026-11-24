@@ -27,7 +27,8 @@ function aiBotStrokes(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkru
                       category: string, difficulty: string): BotDrawing | null {
     try {
         var url = aiServiceUrl(ctx) + '/bot/strokes?category=' + encodeURIComponent(category) +
-            '&difficulty=' + encodeURIComponent(difficulty);
+            '&difficulty=' + encodeURIComponent(difficulty) +
+            '&max_ms=' + Math.round(DRAWING_SEC * 850);   // bot vẽ xong trong 85% thời gian trận
         var res = nk.httpRequest(url, 'get', {}, '', AI_TIMEOUT_MS);
         if (res.code !== 200) {
             logger.warn('ai-service /bot/strokes trả mã %d', res.code);

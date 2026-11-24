@@ -5,7 +5,7 @@ dữ liệu qua UDP) và **điện thoại** (chạm, hoặc camera qua plugin M
 
 - **Tự do**: vẽ tự do; viết chữ hoặc vẽ hình rồi **giữ yên** ngón tay ở cuối nét → cả nhóm nét được nắn thành
   chữ / hình chuẩn kèm nhãn "Chữ A", "Số 5", "Ngôi sao"…
-- **Bé tập vẽ** (nút "Vẽ theo mẫu"): chọn **chủ đề** → chọn **màn** → tô theo từng nét → 1–3 sao, pháo giấy, sticker.
+- **Bé tập vẽ** (nút "Vẽ theo mẫu"): chọn **chủ đề** → chọn **màn** → tự vẽ theo hình mẫu mờ → bấm ✓ để chấm → 1–3 sao, pháo giấy, sticker.
 
 Không có camera? Dùng **chuột** (desktop) hoặc **chạm** (điện thoại) — game tự chuyển.
 
@@ -40,6 +40,7 @@ python hand_tracker.py
 | `--margin` | `0.1` | Lề vùng hoạt động: phần giữa khung hình được ánh xạ ra toàn màn hình game |
 | `--stable` | `4` | Số frame liên tiếp để xác nhận cử chỉ mới |
 | `--complexity` | `1` | `0` = nhanh hơn, `1` = chính xác hơn |
+| `--hands` | `2` | Số bàn tay tối đa (`2` = vẽ hai tay ở chế độ Tự do; `1` = nhẹ máy hơn) |
 | `--no-window` | | Không hiện cửa sổ debug |
 
 Cửa sổ debug: khung xương bàn tay, cử chỉ, FPS; nhấn **Q** (hoặc ESC) để thoát.
@@ -68,28 +69,32 @@ Project dùng **Active Input Handling = Both**; nếu Unity hỏi khởi động
 Không có plugin MediaPipe, game chơi hoàn toàn bằng **chạm**: chạm giữ để vẽ, chạm (thả) để bấm nút, kéo để cuộn.
 Giao diện tự co giãn mọi tỉ lệ (4:3, 16:9, 19.5:9), tránh tai thỏ (safe area), nút tối thiểu ~9 mm.
 
-### 1.4. (Tùy chọn) Camera trên điện thoại với MediaPipeUnityPlugin
+### 1.4. Vẽ bằng cử chỉ tay trên điện thoại (AI nhận diện bàn tay trong app)
 
-Code dùng plugin nằm trong `Assets/Scripts/MediaPipe/` — assembly riêng chỉ biên dịch khi có define
-`MEDIAPIPE_PLUGIN`, nên khi chưa cài plugin project vẫn biên dịch bình thường.
-
-1. Tải bản phát hành **MediaPipeUnityPlugin** (homuler) tương thích Unity 6.3 tại
-   <https://github.com/homuler/MediaPipeUnityPlugin/releases> — chọn bản mới nhất có ghi hỗ trợ Unity 6
-   (code viết theo Tasks API bản 0.16.x). Cài file `com.github.homuler.mediapipe-*.tgz` bằng
-   *Package Manager → + → Install package from tarball* (hoặc import `.unitypackage`).
-2. Chép mô hình **`hand_landmarker.bytes`** vào `Assets/StreamingAssets/` (có trong gói plugin; hoặc tải
-   `hand_landmarker.task` từ trang MediaPipe models rồi đổi đuôi thành `.bytes`).
-3. *Project Settings → Player → Android (và iOS) → Other Settings → Scripting Define Symbols*: thêm
-   **`MEDIAPIPE_PLUGIN`** → Apply.
-4. Build như mục 1.3. Lần đầu mở game, cho phép quyền **Camera**. Trong *Cài đặt → Điều khiển* chọn
-   *Tự động* hoặc *Camera*. Đặt điện thoại nằm ngang, camera trước hướng vào bé.
-5. Nếu bản plugin đổi tên lớp/hàm, chỉ cần sửa `Assets/Scripts/MediaPipe/MediaPipePluginSource.cs`.
-   Từ chối quyền camera hoặc lỗi khởi tạo → game tự dùng chạm.
+Không cần Python hay plugin: hai mạng nơ-ron **BlazeHand** (Google MediaPipe, bản ONNX do Unity phát hành, Apache-2.0 —
+`Assets/Resources/AI/Hand/`) chạy bằng **Unity Inference Engine** ngay trên máy (GPU Metal/Vulkan, không có thì CPU):
+camera trước → mạng 1 tìm lòng bàn tay (192×192) → mạng 2 lấy **21 điểm khớp tay** (224×224, ảnh đã xoay theo bàn tay)
+→ cùng bộ phân loại cử chỉ với bản Python (vẽ / di chuyển / xòe tay / nắm tay). Từ khung thứ hai chỉ chạy mạng 2
+("bám theo" vùng tay của khung trước) → nhanh gấp ~2 lần; mất tay thì chạy lại mạng 1.
+- **Điện thoại**: mở game → cho phép **Camera** → *Cài đặt → Điều khiển*: *Tự động* hoặc *Camera*. Đặt máy nằm ngang,
+  camera trước hướng vào bé. *Chạm* = tắt camera.
+- **Máy tính / Editor** (thử nhanh không cần Python): *Cài đặt → Điều khiển → Camera (bàn tay)* → dùng webcam.
+  Chế độ *Tự động* trên máy tính vẫn dùng tracker Python qua UDP (nếu đang chạy).
+- Từ chối quyền camera / máy yếu (FPS &lt; 20, `PerformanceGuard`) → game tự chuyển sang chạm.
+- Kiểm chứng: `ml/.venv/bin/python Tools/hand_reference.py` (pipeline tham chiếu onnxruntime, sinh golden) ↔
+  EditMode `BlazeHandTests` (toán C# khớp Python; test `UnityOnly` chạy hai mạng thật trên ảnh mẫu, lệch &lt; 4 px).
+  `perf.csv` có cột `hand_ai_ms` (ms suy luận mỗi khung).
+- **Hai tay** (chế độ Tự do, nút **2 tay**): mạng 1 chọn tối đa 2 lòng bàn tay khác nhau, mỗi tay được bám theo riêng
+  (mạng 2 chạy cho từng tay → tốn ~gấp đôi khi thấy 2 tay; đang bám 1 tay thì mạng 1 chỉ chạy mỗi 6 khung để tìm tay
+  thứ hai). Các chế độ khác chỉ tìm một tay. Test `Tracker_TwoHands_MatchesOnnxRuntime` (UnityOnly) so cả hai tay trên
+  ảnh mẫu với `Tools/hand_reference.py` (`hand_golden_multi.txt`).
+- (Tùy chọn) Vẫn dùng được plugin MediaPipeUnityPlugin: cài plugin + define `MEDIAPIPE_PLUGIN` → `Assets/Scripts/MediaPipe/`
+  tự thay nguồn mặc định.
 
 **iOS** (cần máy Mac): cài *iOS Build Support*, chạy *AirDraw → Configure Mobile Build*, Build Profiles → iOS →
 Build → mở project trong **Xcode** → *Signing & Capabilities* → chọn *Team* là Apple ID của bạn (Personal Team),
 đổi Bundle Identifier cho duy nhất → cắm iPhone → Run. Lần đầu: iPhone *Cài đặt → Cài đặt chung → Quản lý VPN &
-thiết bị* → tin cậy nhà phát triển. Plugin MediaPipe trên iOS cần thư viện native iOS (xem README của plugin).
+thiết bị* → tin cậy nhà phát triển. Khi app hỏi quyền **Camera** và **Mạng cục bộ** → Cho phép.
 
 ---
 
@@ -118,7 +123,7 @@ bash scripts/copy_to_targets.sh                               # chép sang Unity
 - Sau `copy_to_targets.sh`, Unity import `Assets/Resources/AI/model.onnx` và **tự** sinh `StreamingAssets/AI/model.sentis`
   (hoặc menu **AirDraw → AI → Convert Model**). Trên Android file được đọc qua UnityWebRequest.
 - Tự do: nhãn **"AI đoán: con mèo 87%"** cập nhật khi vẽ (nút "AI đoán" trên thanh công cụ để bật/tắt).
-- Menu → **AI đoán hình**: đề ngẫu nhiên, 20 giây, AI đoán trúng là thắng (1–3 sao theo tốc độ).
+- Menu → **AI đoán hình**: đề ngẫu nhiên, 40 giây (vẽ bằng cử chỉ tay chậm hơn chuột), AI đoán trúng là thắng (≤ 12 s ★★★, ≤ 25 s ★★).
 - F1 hiện thời gian suy luận trung bình (ms).
 
 ## 1.7. Backend Thách đấu (Docker, /server)
@@ -137,7 +142,7 @@ make test-sim                           # 2 client mô phỏng một trận đ�
 Cổng: 7350 (API/WebSocket), 7351 (console, chỉ localhost), 80/443 (Caddy). Mạng tới PyPI chậm: `make wheels` trước `make up`.
 
 Kết quả `make test-sim` trên máy dev: trận người–người, người–BOT và thoát giữa trận đều tới RESULT đúng giờ
-(đếm ngược 3 s, vẽ 20 s, chấm điểm ~70 ms). Server ghi log mỗi lần đổi pha kèm số tick và cảnh báo nếu một tick > 100 ms
+(đếm ngược 3 s, vẽ 40 s, chấm điểm ~70 ms). Server ghi log mỗi lần đổi pha kèm số tick và cảnh báo nếu một tick > 100 ms
 (`make logs`). Mọi lời gọi ai-service có timeout 2,5 s; ai-service lỗi thì trận kết thúc hòa (`ai_unavailable`), không treo.
 
 ### Tài khoản (server)
@@ -146,6 +151,8 @@ Khách (chơi ngay) → nâng cấp email không mất tiến độ; đăng ký 
 email (dev: xem ở Mailpit http://localhost:8025); hồ sơ (cấp độ, thống kê); đồng bộ tiến độ; xóa tài khoản.
 Chi tiết API và bảo mật: [docs/accounts.md](docs/accounts.md). Test: `make test-nakama test-accounts test-full`
 (`test-full`: 2 tài khoản email đăng ký → đấu nhau → kiểm tra hạng/XP/thống kê + bảng xếp hạng; 1 khách đấu bot).
+Các mô phỏng tự xóa tài khoản chúng tạo (device `sim-…`, email `@sim.vecuchitay.test`). Dọn tài khoản mô phỏng còn sót:
+`make clean-sim` (chỉ liệt kê) → `make clean-sim CONFIRM=1` (xóa); tài khoản tạo từ app không bị đụng tới.
 
 **Trong app:** mở app → Splash (kiểm tra kết nối + phiên bản) → đã đăng nhập thì vào thẳng Menu, chưa thì màn Chào mừng
 (Chơi ngay · Đăng nhập · Tạo tài khoản · Google · Apple). Nút avatar góc trên trái menu = Hồ sơ (đổi tên/avatar, cấp độ,
@@ -159,7 +166,7 @@ menu **AirDraw → Configure App Identity** (Configure Mobile Build tự gọi);
 
 ## 1.8. Chế độ Thách đấu
 
-Menu → **Thách đấu** → (đổi tên) → **Tìm trận**: ghép ngẫu nhiên 2 người vẽ cùng một đề trong 20 giây; 10 giây không có ai
+Menu → **Thách đấu** → (đổi tên) → **Tìm trận**: ghép ngẫu nhiên 2 người vẽ cùng một đề trong 40 giây (bot vẽ chậm lại ×2.2–3.4 theo nhịp tay người, luôn xong trong 34 s); 10 giây không có ai
 → ghép với **BOT AI** (hiển thị như người chơi). Thấy nét đối thủ realtime, thanh "AI đoán" của mình chạy trên máy;
 kết quả do **server** chấm (AI nhận ra sớm hơn thắng): thắng/thua/hòa, điểm hạng (+25/−10), hai bức vẽ cạnh nhau.
 Có **Bảng xếp hạng** và **Lịch sử trận**. Mất mạng / không có server → tự chuyển **bot offline** (chấm bằng AI trên máy).
@@ -280,7 +287,11 @@ vào log, mã thoát 0 nếu không có lỗi. Ảnh nhiều độ phân giải:
   a–z, 29 chữ cái tiếng Việt (ă â đ ê ô ơ ư), chữ số 0–9.
 - Thanh công cụ (tự xếp dọc/ngang): Màu · Độ dày · Hoàn tác · Xóa hết · Lưu ảnh (PNG đúng độ phân giải màn hình,
   `persistentDataPath/Drawings`) · Thời gian giữ yên · **Tự nhận** (bật/tắt nắn) · **Loại** (Hình / Chữ / Cả hai) ·
-  **Dạy mẫu** · Menu.
+  **Dạy mẫu** · AI đoán · **2 tay** · Menu.
+- **Vẽ hai tay** (nút **2 tay**, mặc định bật, chỉ khi điều khiển bằng camera): giơ cả hai ngón trỏ → mỗi tay vẽ một nét
+  cùng lúc (cùng màu, cùng độ dày); tay thứ hai có con trỏ riêng (có vòng tròn mờ). Tay chính (tay thấy trước) vẫn điều
+  khiển nút, xòe tay để xóa. Giữ yên để nắn áp dụng cho nét bắt đầu gần nhất. Mỗi tay giữ đúng nét của nó nhờ gán "khe"
+  theo mã tay của tracker / vị trí gần nhất (`HandSlotAssigner`) — tay mới xuất hiện không nối vào nét của tay kia.
 - **Dạy mẫu**: chọn ký tự, vẽ rồi bấm "Lưu mẫu" vài lần → game nhận nét chữ của bé chính xác hơn
   (`persistentDataPath/custom_templates.json`); có nút xóa mẫu (cũng có trong Cài đặt).
 - **F1**: bảng kiểm thử — chọn ký tự mong đợi, vẽ 20 lần, xem tỉ lệ đúng và top-3 kết quả kèm điểm mỗi lần.
@@ -296,11 +307,13 @@ vào log, mã thoát 0 nếu không có lỗi. Ảnh nhiều độ phân giải:
 | Con vật | 10 (cá, mèo, gà con, thỏ, rùa, ốc sên, bướm, chim, cua, sâu) — vẽ từng bước "Vẽ đầu → thân → …" |
 | Đồ vật & thiên nhiên | 10 (nhà, cây, mặt trời, ô tô, thuyền, hoa, táo, ô, sao trên trời, cầu vồng) |
 
-- **Tô theo từng nét**: nét cần vẽ sáng lên, có số thứ tự + mũi tên hướng; nét chưa tới mờ. Đúng → xanh + "ting",
-  sang nét tiếp; lệch nhiều → nét rung nhẹ, vẽ lại (chỉ trừ nhẹ điểm). Màn sau mở khi màn trước ≥ 1 sao.
+- **Vẽ theo hình mẫu**: hình mẫu mờ nằm bên dưới (không số thứ tự, không mũi tên); bé tự vẽ theo — bao nhiêu nét, thứ tự,
+  hướng nào cũng được. HUD hiện "Đã tô được …%" nhưng màn KHÔNG tự kết thúc: bé bấm **✓** mới chấm cả bức.
+  Chưa đạt → bức vẽ giữ nguyên, đoạn còn thiếu nhấp nháy cam, nét lạc ra ngoài rung rồi biến mất, bé vẽ tiếp (mỗi lần bấm ✓
+  chưa đạt trừ nhẹ điểm). Nút **↶** xóa nét vừa vẽ, **↻** làm lại cả màn. Màn sau mở khi màn trước ≥ 1 sao.
 - **Xem mẫu** (con mắt): bàn tay hoạt họa tự vẽ theo đúng thứ tự.
 - **Màn tự viết**: không có nét mẫu, bé tự viết rồi giữ yên hoặc bấm ✓; kiểm tra bằng $P.
-- **Độ khó** (Cài đặt): Dễ (dung sai rộng, nét mẫu đậm) · Vừa · Khó (nét mẫu mờ, ẩn số thứ tự). Không có đồng hồ.
+- **Độ khó** (Cài đặt): Dễ (dung sai rộng, hình mẫu đậm) · Vừa · Khó (dung sai hẹp, hình mẫu mờ, mảnh). Không có đồng hồ.
 - **Phần thưởng**: 1–3 sao, pháo giấy, tô màu tươi bức vẽ, câu khen ngẫu nhiên, **sticker con vật** theo tổng sao
   (nút cúp ở màn chọn chủ đề). Nút bật/tắt âm thanh ở menu và khi chơi.
 - Dữ liệu màn: JSON trong `Assets/Resources/Levels/`. Thêm màn: sửa `Tools/generate_levels.py` rồi chạy
@@ -317,6 +330,8 @@ vào log, mã thoát 0 nếu không có lỗi. Ảnh nhiều độ phân giải:
 | Nắm tay | Gập hết 4 ngón | `fist` | Dừng vẽ |
 | Không rõ | Tư thế khác / mất tay | `none` | Không làm gì |
 
+Tự do + nút **2 tay**: hai bàn tay cùng dùng các cử chỉ trên, mỗi tay vẽ nét riêng.
+
 Chuột: giữ chuột trái = vẽ, bấm để chọn. Chạm: chạm giữ = vẽ, chạm-thả trên nút = chọn, kéo để cuộn danh sách.
 Phím: `ESC` / nút Back Android = lùi màn · `F1` = bảng kiểm thử nhận dạng · `F2` = nhãn debug.
 Cài đặt (bánh răng): Điều khiển (Tự động / Camera / Chuột-Chạm), Âm thanh, Độ khó, Tiến độ, Dạy mẫu.
@@ -326,7 +341,7 @@ Cài đặt (bánh răng): Điều khiển (Tự động / Camera / Chuột-Ch�
 ## 5. Kiến trúc
 
 ```
- Desktop: PythonTracker/hand_tracker.py ── UDP JSON {detected,x,y,gesture,fps,ts} ──┐
+ Desktop: PythonTracker/hand_tracker.py ── UDP JSON {detected,x,y,gesture,fps,ts,hands[]} ──┐
  Điện thoại: WebCamTexture → MediaPipe Hand Landmarker (plugin, #if MEDIAPIPE_PLUGIN) ┐│
             → GestureClassifier (port từ Python) + chống nhấp nháy 4 frame          ││
  ┌──────────────────────────────────────── Unity ─────────────────────────────────▼▼──────┐
@@ -354,7 +369,7 @@ Cài đặt (bánh răng): Điều khiển (Tự động / Camera / Chuột-Ch�
 | Hình 1 nét | Resample $1 → thẳng / kín → so sai số khớp tròn (CV bán kính), ellipse (PCA + bình phương tối thiểu), đa giác (RDP) |
 | Chữ / hình nhiều nét | **$P Point-Cloud**: resample 32 điểm (mỗi nét ≥ 3 điểm cho dấu tiếng Việt), co theo cạnh lớn nhất, về trọng tâm, greedy cloud matching ε = 0.5 |
 | Nắn | Ghép cặp nét theo trọng tâm, resample cùng số điểm, nội suy smoothstep 0.3s |
-| Tô từng nét | Độ lệch TB ≤ tol·kích thước màn và độ phủ ≥ ngưỡng (theo độ khó); điểm = accuracy TB − 4·lần vẽ lại |
+| Vẽ theo mẫu | Chấm CẢ BỨC khi bấm ✓: mỗi nét mẫu phải được tô ≥ 88/91/94% (Dễ/Vừa/Khó) và ≥ 72/80/86% mực nằm cách mẫu ≤ tol (tol = 6/4.8/3.6% đường chéo); điểm = 50·độ phủ + 30·độ chính xác + 20·(1 − lệch TB/tol) − 4·lần bấm ✓ chưa đạt; ≥ 85 ★★★, ≥ 70 ★★ |
 | Vùng chơi | Camera ortho cao cố định; ContentRect = safe area − các thanh UI; `Fit()` co đều hình vào vùng |
 
 ### Thông số chỉnh trong `Assets/Scripts/Core/GameConfig.cs`

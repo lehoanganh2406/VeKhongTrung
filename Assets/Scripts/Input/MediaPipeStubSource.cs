@@ -11,19 +11,25 @@ namespace VeCuChiTay.Inputs
     }
 
     /// <summary>
-    /// Điểm nối với assembly tùy chọn VeCuChiTay.MediaPipe (chỉ biên dịch khi có define MEDIAPIPE_PLUGIN):
-    /// assembly đó tự gán Factory lúc khởi động. Không có plugin → Factory = null → dùng bản rỗng.
+    /// Chọn nguồn camera bàn tay:
+    /// 1) assembly tùy chọn VeCuChiTay.MediaPipe (plugin MediaPipe native, define MEDIAPIPE_PLUGIN) tự gán Factory;
+    /// 2) mặc định: InferenceHandSource — mạng BlazeHand chạy bằng Unity Inference Engine (mô hình trong Resources/AI/Hand);
+    /// 3) thiếu mô hình → bản rỗng (chỉ chạm / chuột).
     /// </summary>
     public static class MobileCameraSourceFactory
     {
         public static System.Func<GameObject, IMobileCameraSource> Factory;
 
-        public static IMobileCameraSource Create(GameObject host) =>
-            Factory != null ? Factory(host) : host.AddComponent<MediaPipeStubSource>();
+        public static IMobileCameraSource Create(GameObject host)
+        {
+            if (Factory != null) return Factory(host);
+            if (BlazeHandTracker.ModelsAvailable) return host.AddComponent<InferenceHandSource>();
+            return host.AddComponent<MediaPipeStubSource>();
+        }
     }
 
     /// <summary>
-    /// Bản rỗng khi CHƯA cài MediaPipeUnityPlugin: luôn "không khả dụng" để HandInput dùng chạm/chuột.
+    /// Bản rỗng khi không có cả plugin MediaPipe lẫn mô hình BlazeHand: luôn "không khả dụng" để HandInput dùng chạm/chuột.
     /// Bản thật: Assets/Scripts/MediaPipe/MediaPipePluginSource.cs.
     /// </summary>
     public class MediaPipeStubSource : MonoBehaviour, IMobileCameraSource

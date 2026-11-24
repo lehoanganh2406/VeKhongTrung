@@ -55,7 +55,7 @@ async function latestCodeFor(email, notBefore) {
 
 async function main() {
   console.log("== Tài khoản: đăng ký email ==");
-  const email = `be.na.${tag}@truong.vn`, pass = "matkhau123", name = `Bé Na ${tag % 1000}`;
+  const email = `be.na.${tag}@sim.vecuchitay.test`, pass = "matkhau123", name = `Bé Na ${tag % 1000}`;
   const vars = { display_name: name, avatar: "cat", parent_ok: "true" };
   const c = client();
   await expectKey(c.authenticateEmail("khong-phai-email", pass, true, undefined, vars), "EMAIL_INVALID", "Email sai định dạng");
@@ -64,10 +64,11 @@ async function main() {
   await expectKey(c.authenticateEmail(email, pass, true, undefined, { ...vars, display_name: "vcl" }), "NAME_PROFANE", "Tên tục");
   await expectKey(c.authenticateEmail(email, pass, true, undefined, { ...vars, display_name: "Na" }), "NAME_SHORT", "Tên 2 ký tự");
   const s1 = await c.authenticateEmail(email, pass, true, undefined, vars);
+  created.push([c, s1]);
   let prof = await rpc(c, s1, "get_profile", {});
   if (prof.guest || prof.displayName !== name || prof.avatar !== "cat" || prof.level !== 1) throw new Error("Hồ sơ sai: " + JSON.stringify(prof));
   ok(`Đăng ký ${email} → hồ sơ "${prof.displayName}", cấp ${prof.level}`);
-  await expectKey(client().authenticateEmail(`khac.${tag}@a.vn`, pass, true, undefined, { ...vars, display_name: name.toUpperCase() }),
+  await expectKey(client().authenticateEmail(`khac.${tag}@sim.vecuchitay.test`, pass, true, undefined, { ...vars, display_name: name.toUpperCase() }),
     "NAME_TAKEN", "Tên trùng (khác hoa/thường)");
 
   console.log("== Đăng nhập ==");
@@ -83,7 +84,8 @@ async function main() {
 
   console.log("== Khách → liên kết email (giữ tiến độ) ==");
   const g = client();
-  const gs = await g.authenticateDevice(randomUUID(), true);
+  const gs = await g.authenticateDevice("sim-" + randomUUID(), true);
+  created.push([g, gs]);
   let gp = await rpc(g, gs, "get_profile", {});
   if (!gp.guest || !/^Bé /.test(gp.displayName)) throw new Error("Hồ sơ khách sai: " + JSON.stringify(gp));
   ok(`Khách "${gp.displayName}" (guest=true)`);
@@ -91,7 +93,7 @@ async function main() {
     collection: [{ id: "d-khach", title: "Mèo", source: "free", createdAt: Date.now(), updatedAt: Date.now() }],
     drawings: { "d-khach": [{ x: [1, 500, 900], y: [1, 500, 900] }] } });
   ok("Khách lưu tiến độ (2 màn, 1 sticker, 1 bức vẽ)");
-  const gEmail = `khach.${tag}@nha.vn`;
+  const gEmail = `khach.${tag}@sim.vecuchitay.test`;
   await expectKey(g.linkEmail(gs, { email: gEmail, password: pass, vars: {} }), "PARENT_CONSENT_REQUIRED", "Liên kết thiếu phụ huynh");
   await g.linkEmail(gs, { email: gEmail, password: pass, vars: { parent_ok: "true" } });
   const gLogin = await client().authenticateEmail(gEmail, pass, false);
@@ -169,4 +171,10 @@ async function main() {
   console.log(`OK — mô phỏng tài khoản hoàn tất (${step} bước)`);
 }
 
-main().then(() => process.exit(0)).catch((e) => { console.error("LỖI:", e); process.exit(1); });
+// Lỗi giữa chừng → vẫn xóa các tài khoản đã tạo (dùng phiên đầu tiên — đổi mật khẩu không làm phiên cũ mất hiệu lực)
+const created = [];
+main().then(() => process.exit(0)).catch(async (e) => {
+  console.error("LỖI:", e);
+  for (const [c, s] of created) await c.rpc(s, "delete_account", { confirm: "XOA" }).catch(() => {});
+  process.exit(1);
+});

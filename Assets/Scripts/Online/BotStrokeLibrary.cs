@@ -30,13 +30,16 @@ namespace VeCuChiTay.Online
             float lo, hi, speed;
             switch (difficulty)
             {
-                case "easy": lo = 0f; hi = 0.45f; speed = 1.3f; break;
-                case "hard": lo = 0.75f; hi = 1f; speed = 0.85f; break;
-                default: lo = 0.35f; hi = 0.8f; speed = 1f; break;
+                case "easy": lo = 0f; hi = 0.45f; speed = Core.GameConfig.BotPaceEasy; break;
+                case "hard": lo = 0.75f; hi = 1f; speed = Core.GameConfig.BotPaceHard; break;
+                default: lo = 0.35f; hi = 0.8f; speed = Core.GameConfig.BotPaceNormal; break;
             }
             int a = Mathf.Clamp((int)(lo * list.Count), 0, list.Count - 1);
             int b = Mathf.Clamp(Mathf.Max(a + 1, (int)(hi * list.Count)), a + 1, list.Count);
             var src = list[UnityEngine.Random.Range(a, b)];
+            // Giống ai-service: bot vẽ xong trong 85% thời gian trận
+            float maxMs = Core.GameConfig.DuelDrawSeconds * 850f;
+            if (src.duration_ms > 0f) speed = Mathf.Min(speed, maxMs / src.duration_ms);
             var copy = new BotDrawing { confidence = src.confidence, duration_ms = src.duration_ms * speed };
             foreach (var s in src.strokes)
             {

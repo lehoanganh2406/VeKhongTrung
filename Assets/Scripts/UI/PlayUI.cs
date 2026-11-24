@@ -23,11 +23,9 @@ namespace VeCuChiTay.UI
         float _resultTime = -1f;
         int _starCount;
 
-        public event Action BackClicked, DemoClicked, CheckClicked, RetryClicked, NextClicked, LevelsClicked;
+        public event Action BackClicked, DemoClicked, CheckClicked, UndoClicked, RetryClicked, NextClicked, LevelsClicked;
 
         public RectTransform Hud => _hud;
-        /// <summary>Lớp chứa số thứ tự nét (nằm dưới HUD).</summary>
-        public RectTransform LabelLayer => _labelLayer;
 
         public void Build(Transform parent)
         {
@@ -68,6 +66,7 @@ namespace VeCuChiTay.UI
             float x = -10f;
             _soundBtn = AddRight("SoundButton", "sound_on", ref x, btn, ToggleSound);
             AddRight("RetryButton", "retry", ref x, btn, () => RetryClicked?.Invoke());
+            AddRight("UndoButton", "undo", ref x, btn, () => UndoClicked?.Invoke());
             _checkBtn = AddRight("CheckButton", "check", ref x, btn, () => CheckClicked?.Invoke());
             if (UIFactory.IsNew(_checkBtn)) _checkBtn.NormalColor = UITheme.Bright[3];
             _demoBtn = AddRight("DemoButton", "eye", ref x, btn, () => DemoClicked?.Invoke());
@@ -78,7 +77,8 @@ namespace VeCuChiTay.UI
         DwellButton AddRight(string name, string icon, ref float x, float size, Action onClick)
         {
             var b = UIFactory.CreateIconButton(_hud, name, icon, "", Vector2.one * size, onClick);
-            UIFactory.Place(b.Rect, new Vector2(1f, 0.5f), new Vector2(x, 0), b.Rect.sizeDelta);
+            // Hàng nút bên phải luôn xếp lại lúc chạy (thêm/bớt nút không bị chồng lên vị trí cũ trong prefab)
+            UIFactory.PlaceNow(b.Rect, new Vector2(1f, 0.5f), new Vector2(x, 0), Vector2.one * size);
             x -= size + 12f;
             return b;
         }
@@ -139,11 +139,12 @@ namespace VeCuChiTay.UI
 
         // ------------------------------------------------------------------ API
 
-        public void ShowHud(string title, bool freeCheck)
+        /// <summary>HUD màn chơi: Quay lại · tên màn + gợi ý · Xem mẫu · ✓ Xong · Hoàn tác · Làm lại · Âm thanh.</summary>
+        public void ShowHud(string title)
         {
             HideAll();
             _title.text = title;
-            _checkBtn.gameObject.SetActive(freeCheck);
+            _checkBtn.gameObject.SetActive(true);
             _hud.gameObject.SetActive(true);
             _labelLayer.gameObject.SetActive(true);
         }

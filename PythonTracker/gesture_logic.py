@@ -123,9 +123,12 @@ def remap_active_area(v, margin):
     return min(1.0, max(0.0, v))
 
 
-def build_packet(detected, x, y, gesture, fps, ts_ms):
-    """Tạo dict gói tin gửi sang Unity (khớp HandPacket.cs)."""
-    return {
+def build_packet(detected, x, y, gesture, fps, ts_ms, hands=None):
+    """
+    Tạo dict gói tin gửi sang Unity (khớp HandPacket.cs).
+    hands (tùy chọn): danh sách (id, x, y, gesture) của MỌI tay thấy được — x/y/gesture chính = tay đầu tiên.
+    """
+    packet = {
         "detected": bool(detected),
         "x": round(float(x), 4),
         "y": round(float(y), 4),
@@ -133,3 +136,25 @@ def build_packet(detected, x, y, gesture, fps, ts_ms):
         "fps": round(float(fps), 1),
         "ts": int(ts_ms),
     }
+    if hands:
+        packet["hands"] = [
+            {"id": int(i), "x": round(float(hx), 4), "y": round(float(hy), 4),
+             "gesture": g if g in GESTURES else "none"}
+            for (i, hx, hy, g) in hands
+        ]
+    return packet
+
+
+def hand_ids(labels):
+    """
+    Mã ổn định cho từng tay từ nhãn handedness của MediaPipe ("Left" → 0, "Right" → 1): thứ tự tay trong kết quả
+    MediaPipe đổi giữa các frame nên không dùng chỉ số. Hai tay cùng nhãn (nhận nhầm) → tay sau lấy mã 2, 3...
+    """
+    ids, used = [], set()
+    for k, lab in enumerate(labels):
+        i = {"Left": 0, "Right": 1}.get(lab, 2 + k)
+        while i in used:
+            i += 2
+        used.add(i)
+        ids.append(i)
+    return ids

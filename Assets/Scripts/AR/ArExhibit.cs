@@ -15,6 +15,7 @@ using UnityEngine.Rendering.Universal;
 using UnityEngine.UI;
 using UnityEngine.XR.ARFoundation;
 using UnityEngine.XR.ARSubsystems;
+using VeCuChiTay.AI;
 using VeCuChiTay.Inputs;
 using VeCuChiTay.Online;
 using VeCuChiTay.ThreeD;
@@ -27,6 +28,8 @@ namespace VeCuChiTay.AR
     /// - Phát hiện mặt phẳng ngang (ARPlaneManager), chạm lên mặt phẳng (ARRaycastManager) để ĐẶT bức vẽ.
     /// - Một ngón kéo: di chuyển bức vẽ đang chọn trên mặt phẳng; hai ngón: chụm = thu phóng, xoay = quay.
     /// - Nút: chụp ảnh (ẩn giao diện, lưu PNG vào persistentDataPath/AR), đổi bức vẽ, xóa hết, quay lại.
+    /// - AR + DEEP LEARNING: mỗi bức vừa đặt được mạng CNN của dự án (DrawingClassifier, chạy trên máy) nhận dạng lại;
+    ///   nhãn nổi "AI nhận ra: con mèo 92%" bám theo bức vẽ trong không gian thật (chữ UI đặt theo vị trí chiếu của camera AR).
     /// Trong AR chỉ dùng CHẠM: HandInput bị ép về chuột/chạm, camera trước (MediaPipe) tạm dừng.
     /// Toàn bộ rig AR (ARSession, XROrigin, camera AR) dựng bằng code, chỉ một lần.
     /// Camera AR dùng renderer "Universal" có AR Background Renderer Feature (menu AirDraw/Configure AR tạo sẵn),
@@ -49,6 +52,7 @@ namespace VeCuChiTay.AR
         Camera _arCam;
         readonly List<ARRaycastHit> _hits = new List<ARRaycastHit>();
         readonly List<Transform> _placed = new List<Transform>();
+        readonly List<(Transform target, RectTransform label)> _aiLabels = new List<(Transform, RectTransform)>();
         Transform _selected;
         CollectionItem _item;
         int _itemIndex;
@@ -106,7 +110,9 @@ namespace VeCuChiTay.AR
             UIFactory.Place(next.Rect, new Vector2(0.5f, 0f), new Vector2(size.x + 30, 30), size);
             var clear = UIFactory.CreateIconButton(_ui, "Clear", "trash", "Xóa hết", size, ClearPlaced);
             UIFactory.Place(clear.Rect, new Vector2(0.5f, 0f), new Vector2(-size.x - 30, 30), size);
-            UIHitTest.Register(_ui);
+            // KHÔNG đăng ký _ui (phủ kín màn hình) làm vùng chặn — trước đây làm UIHitTest.IsBlocked đúng ở MỌI điểm nên chạm
+            // không bao giờ đặt được bức vẽ. Các nút tự chặn chạm (DwellButton.AnyContains + raycast EventSystem).
+            _hint.raycastTarget = false;
             _ui.gameObject.SetActive(false);
         }
 
@@ -335,13 +341,54 @@ namespace VeCuChiTay.AR
             stand.transform.localPosition = new Vector3(0f, 0.012f, 0f);
             _placed.Add(root);
             _selected = root;
+            AddAiLabel(root);
             SetHint();
+        }
+
+        /// <summary>CNN nhận dạng bức vẽ vừa đặt → nhãn nổi phía trên bức vẽ (top-1 + xác suất). Model chưa sẵn sàng thì bỏ qua.</summary>
+        void AddAiLabel(Transform target)
+        {
+            var clf = DrawingClassifier.Instance;
+            if (clf == null || !clf.IsReady || _item == null || _item.strokes.Count == 0) return;
+            float[] probs;
+            try { probs = clf.ClassifyBlocking(StrokeSpace.NetToImage(DuelJson.ToPoints(_item.strokes))); }
+            catch (Exception e) { Debug.LogWarning("[AR] Không nhận dạng được bức vẽ: " + e.Message); return; }
+            var top = DrawingClassifier.TopK(probs, 1);
+            if (top.Length == 0) return;
+            var panel = UIFactory.CreateRoundedPanel(_ui, "AiLabel", new Color(0.1f, 0.12f, 0.22f, 0.85f));
+            panel.raycastTarget = false;
+            var rt = panel.rectTransform;
+            rt.sizeDelta = new Vector2(520f, 84f);
+            var text = UIFactory.CreateText(rt, "Text", $"AI nhận ra: {top[0].Vi} {top[0].Prob * 100f:0}%", 36,
+                new Color(1f, 0.92f, 0.4f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            UIFactory.Stretch(text.rectTransform);
+            text.raycastTarget = false;
+            _aiLabels.Add((target, rt));
+            _toast?.Invoke($"AI đoán bức này là \"{top[0].Vi}\" ({top[0].Prob * 100f:0}%)", 2f);
+        }
+
+        /// <summary>Nhãn AI bám theo bức vẽ: chiếu điểm phía trên bức vẽ ra màn hình; ra sau camera thì ẩn.</summary>
+        void LateUpdate()
+        {
+            if (!Active || _arCam == null) return;
+            for (int i = _aiLabels.Count - 1; i >= 0; i--)
+            {
+                var (target, label) = _aiLabels[i];
+                if (target == null || label == null) { if (label != null) Destroy(label.gameObject); _aiLabels.RemoveAt(i); continue; }
+                Vector3 top = target.position + Vector3.up * (DrawingHeight + 0.06f) * target.localScale.y;
+                Vector3 sp = _arCam.WorldToScreenPoint(top);
+                bool visible = sp.z > 0f;
+                if (label.gameObject.activeSelf != visible) label.gameObject.SetActive(visible);
+                if (visible) UIFactory.SetScreenPosition(label, sp);
+            }
         }
 
         void ClearPlaced()
         {
             foreach (var t in _placed) if (t != null) Destroy(t.gameObject);
             _placed.Clear();
+            foreach (var (_, label) in _aiLabels) if (label != null) Destroy(label.gameObject);
+            _aiLabels.Clear();
             _selected = null;
             if (Active) SetHint();
         }

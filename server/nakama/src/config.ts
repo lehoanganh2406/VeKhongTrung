@@ -5,7 +5,8 @@ const MODULE_NAME = 'drawduel';
 const TICK_RATE = 10;                       // 10 tick/giây → 100 ms/tick
 const WAIT_TIMEOUT_SEC = 15;               // chờ đủ người
 const COUNTDOWN_SEC = 3;
-const DRAWING_SEC = 20;
+/** Thời gian vẽ mỗi trận (giây) — vẽ bằng cử chỉ tay chậm hơn chuột/cảm ứng. */
+const DRAWING_SEC = 40;
 // Timeout MỌI lời gọi HTTP tới ai-service (lỗi → kết quả dự phòng, không treo trận)
 const AI_TIMEOUT_MS = 2500;
 const RESULT_LINGER_SEC = 8;               // giữ trận sau khi gửi kết quả để client nhận

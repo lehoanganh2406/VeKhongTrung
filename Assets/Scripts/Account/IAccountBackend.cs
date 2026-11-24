@@ -33,6 +33,10 @@ namespace VeCuChiTay.Account
         public static Func<IAccountBackend> Override;
 
         public static IAccountBackend Create() => Override?.Invoke() ?? Factory?.Invoke() ?? new OfflineAccountBackend();
+
+        // Project tắt domain reload: backend giả của test không được sống sang lần Play thật kế tiếp
+        [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetOverride() => Override = null;
     }
 
     /// <summary>Không có Nakama SDK: chỉ chơi khách cục bộ, mọi thao tác mạng báo NOT_AVAILABLE.</summary>

@@ -20,6 +20,8 @@ namespace VeCuChiTay.Core
         public static int UdpPort = 5052;
         /// <summary>Lề vùng hoạt động của camera điện thoại (giống --margin của tracker Python).</summary>
         public static float MobileCameraMargin = 0.1f;
+        /// <summary>Nhận diện bàn tay trong app (BlazeHand / Inference Engine): ưu tiên GPU (compute shader), không có thì CPU.</summary>
+        public static bool HandTrackingPreferGpu = true;
         /// <summary>Quá thời gian này (giây) không có gói UDP thì chuyển sang chuột.</summary>
         public static float InputTimeout = 1.0f;
         /// <summary>Hệ số làm mượt hàm mũ (0..1) quy về 60 fps. Lớn = bám nhanh, nhỏ = mượt.</summary>
@@ -97,24 +99,24 @@ namespace VeCuChiTay.Core
         // ---------------- Đồng hồ màn chơi (mặc định tắt, xem ChallengeTimerEnabled) ----------------
         public static float ChallengeTime = 30f;
 
-        // ---------------- Bé tập vẽ (tô từng nét) — chỉ số mảng theo độ khó Dễ / Vừa / Khó ----------------
-        /// <summary>Khoảng cách trung bình tối đa (tỉ lệ kích thước màn) để một nét được tính là đúng.</summary>
-        public static readonly float[] TraceTolerance = { 0.075f, 0.055f, 0.04f };
-        /// <summary>Tỉ lệ nét mẫu phải được tô qua tối thiểu.</summary>
-        public static readonly float[] TraceCoverage = { 0.62f, 0.72f, 0.82f };
+        // ---------------- Bé tập vẽ (tự vẽ theo hình mẫu, bấm ✓ để chấm) — mảng theo độ khó Dễ / Vừa / Khó ----------------
+        /// <summary>Bán kính "sát hình mẫu" (tỉ lệ đường chéo khung hình mẫu).</summary>
+        public static readonly float[] TraceTolerance = { 0.06f, 0.048f, 0.036f };
+        /// <summary>Mỗi nét mẫu phải được tô qua tối thiểu chừng này (thiếu nét / nửa nét = chưa xong).</summary>
+        public static readonly float[] TraceCoverage = { 0.88f, 0.91f, 0.94f };
+        /// <summary>Tỉ lệ mực của bé phải nằm sát hình mẫu (chặn tô nguệch ngoạc phủ kín cả vùng).</summary>
+        public static readonly float[] TracePrecision = { 0.72f, 0.8f, 0.86f };
         /// <summary>Độ đậm của nét mẫu.</summary>
         public static readonly float[] GuideAlpha = { 0.85f, 0.55f, 0.28f };
         /// <summary>Độ dày nét mẫu (world unit) — thiết kế theo màn cao ~6 đơn vị.</summary>
         public static readonly float[] GuideWidth = { 0.32f, 0.24f, 0.16f };
-        /// <summary>Có hiện số thứ tự nét không.</summary>
-        public static readonly bool[] ShowStrokeNumbers = { true, true, false };
         /// <summary>Đồng hồ đếm ngược (mặc định tắt cho trẻ em).</summary>
         public static bool ChallengeTimerEnabled = false;
         /// <summary>Kích thước nội dung màn chơi tối đa (world unit) — tránh chữ quá to trên tablet.</summary>
         public static float LevelMaxHeight = 7.2f;
-        /// <summary>Điểm (0..100) cho 3 sao / 2 sao khi tô xong (xong màn luôn được ít nhất 1 sao).</summary>
-        public static float KidStar3 = 78f, KidStar2 = 55f;
-        /// <summary>Mỗi lần vẽ lại một nét trừ chừng này điểm (phạt nhẹ).</summary>
+        /// <summary>Điểm (0..100) cho 3 sao / 2 sao khi tô đạt (đạt luôn được ít nhất 1 sao).</summary>
+        public static float KidStar3 = 85f, KidStar2 = 70f;
+        /// <summary>Mỗi lần bấm ✓ khi bức vẽ chưa đạt trừ chừng này điểm (phạt nhẹ).</summary>
         public static float RetryPenalty = 4f;
         /// <summary>Điểm $P cho 3 sao / 2 sao ở màn tự viết.</summary>
         public static float FreeStar3 = 0.86f, FreeStar2 = 0.78f;
@@ -122,7 +124,6 @@ namespace VeCuChiTay.Core
         {
             "Giỏi quá!", "Tuyệt vời!", "Xuất sắc!", "Bé làm tốt lắm!", "Siêu quá!", "Đẹp quá!", "Hoan hô!", "Cừ lắm!",
         };
-        public static readonly string[] Encourages = { "Thử lại nét này nhé!", "Gần đúng rồi, cố lên!", "Bé vẽ lại nhé!" };
         /// <summary>Tổng số sao cần để mở từng sticker con vật.</summary>
         public static readonly int[] StickerThresholds = { 3, 10, 20, 35, 50, 70, 95, 125, 160, 200 };
 
@@ -132,7 +133,14 @@ namespace VeCuChiTay.Core
         /// <summary>Xác suất tối thiểu để coi là AI "đoán ra" (đề đứng top-1).</summary>
         public static float AiRecognizeProb = 0.5f;
         /// <summary>Thời gian một lượt "AI đoán hình" / Thách đấu (giây).</summary>
-        public static float AiRoundSeconds = 20f;
+        public static float AiRoundSeconds = 40f;
+        /// <summary>AI đoán hình: AI nhận ra trước chừng này giây → 3 sao / 2 sao (còn lại 1 sao).</summary>
+        public static float AiStar3Seconds = 12f, AiStar2Seconds = 25f;
+        /// <summary>Thách đấu: thời gian vẽ (giây). Bản online lấy từ máy chủ (DRAWING_SEC trong server/nakama/src/config.ts — giữ bằng nhau);
+        /// giá trị này dùng cho trận bot offline.</summary>
+        public static float DuelDrawSeconds = 40f;
+        /// <summary>Hệ số kéo dài thời gian vẽ của BOT (Dễ / Vừa / Khó) — dữ liệu bot là người vẽ chuột, bé vẽ bằng tay chậm hơn.</summary>
+        public static float BotPaceEasy = 3.4f, BotPaceNormal = 2.8f, BotPaceHard = 2.2f;
 
         // ---------------- Thách đấu online (Nakama) ----------------
         /// <summary>Chờ tìm người chơi bao lâu trước khi ghép với BOT.</summary>

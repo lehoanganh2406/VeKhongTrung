@@ -280,7 +280,7 @@ namespace VeCuChiTay.Core
             playUI.Build(playUI.transform);
             area.RegisterOccluder(playUI.Hud);
             guide = Comp(guide, "Play");
-            guide.Init(cam, playUI.LabelLayer);
+            guide.Init(cam);
             demo = Comp(demo, "Play");
             confetti = Comp(confetti, "Play");
             burst = Comp(burst, "Play");

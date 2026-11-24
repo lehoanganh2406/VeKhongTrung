@@ -63,6 +63,10 @@ namespace VeCuChiTay.Online
         };
 
         /// <summary>Đổi lỗi SDK / mạng thành AccountException (Key từ "KEY: mô tả" của server).</summary>
+        /// <summary>Phiên Nakama cho lời gọi; token đã lưu không dùng được (hỏng / không phải JWT) → coi như phiên hết hạn (401).</summary>
+        static ISession S(AuthTokens t) =>
+            NakamaShared.SessionFrom(t) ?? throw new AccountException("SESSION_EXPIRED", 401, "invalid session token");
+
         static async Task<R> Wrap<R>(Func<Task<R>> f)
         {
             try { return await f(); }
@@ -80,8 +84,8 @@ namespace VeCuChiTay.Online
 
         public Task<AuthTokens> AuthenticateGoogleAsync(string idToken) => Wrap(async () => T(await C.AuthenticateGoogleAsync(idToken, null, true)));
         public Task<AuthTokens> AuthenticateAppleAsync(string token) => Wrap(async () => T(await C.AuthenticateAppleAsync(token, null, true)));
-        public Task LinkGoogleAsync(AuthTokens s, string idToken) => Wrap(() => C.LinkGoogleAsync(NakamaShared.SessionFrom(s), idToken));
-        public Task LinkAppleAsync(AuthTokens s, string token) => Wrap(() => C.LinkAppleAsync(NakamaShared.SessionFrom(s), token));
+        public Task LinkGoogleAsync(AuthTokens s, string idToken) => Wrap(() => C.LinkGoogleAsync(S(s), idToken));
+        public Task LinkAppleAsync(AuthTokens s, string token) => Wrap(() => C.LinkAppleAsync(S(s), token));
 
         /// <summary>
         /// Liên kết email: SDK không gửi được vars (server cần vars.parent_ok) → gọi REST POST /v2/account/link/email.
@@ -107,13 +111,13 @@ namespace VeCuChiTay.Online
             }
         }
 
-        public Task<AuthTokens> RefreshAsync(AuthTokens s) => Wrap(async () => T(await C.SessionRefreshAsync(NakamaShared.SessionFrom(s))));
+        public Task<AuthTokens> RefreshAsync(AuthTokens s) => Wrap(async () => T(await C.SessionRefreshAsync(S(s))));
 
-        public Task<string> RpcAsync(AuthTokens s, string id, string json) => Wrap(async () => (await C.RpcAsync(NakamaShared.SessionFrom(s), id, json)).Payload);
+        public Task<string> RpcAsync(AuthTokens s, string id, string json) => Wrap(async () => (await C.RpcAsync(S(s), id, json)).Payload);
 
         public Task<string> RpcHttpKeyAsync(string id, string json) => Wrap(async () => (await C.RpcAsync(ServerConfig.Current.httpKey, id, json)).Payload);
 
-        public Task LogoutAsync(AuthTokens s) => Wrap(() => C.SessionLogoutAsync(NakamaShared.SessionFrom(s)));
+        public Task LogoutAsync(AuthTokens s) => Wrap(() => C.SessionLogoutAsync(S(s)));
     }
 }
 #endif

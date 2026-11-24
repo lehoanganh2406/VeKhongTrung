@@ -154,16 +154,20 @@ def _bot_drawings(category):
     return S.bot_cache[category]
 
 
-# Độ khó BOT = chọn bức vẽ theo confidence của model (đã sắp tăng dần) + hệ số tốc độ vẽ
+# Độ khó BOT = chọn bức vẽ theo confidence của model (đã sắp tăng dần) + hệ số thời gian.
+# Dữ liệu Quick, Draw! là người vẽ bằng chuột/cảm ứng (~4.7 s/bức); bé vẽ bằng CỬ CHỈ TAY chậm hơn nhiều → bot kéo dài
+# thời gian ×2.2–3.4 cho công bằng. Không vượt quá max_ms (mặc định 85% thời gian vẽ 40 s của trận).
 DIFFICULTY = {
-    "easy": (0.0, 0.45, 1.3),     # (từ phân vị, đến phân vị, hệ số thời gian)
-    "normal": (0.35, 0.8, 1.0),
-    "hard": (0.75, 1.0, 0.85),
+    "easy": (0.0, 0.45, 3.4),     # (từ phân vị, đến phân vị, hệ số thời gian)
+    "normal": (0.35, 0.8, 2.8),
+    "hard": (0.75, 1.0, 2.2),
 }
+BOT_MAX_MS = 34000
 
 
 @app.get("/bot/strokes")
-def bot_strokes(category: str = Query(...), difficulty: str = Query("normal"), seed: Optional[int] = None):
+def bot_strokes(category: str = Query(...), difficulty: str = Query("normal"), seed: Optional[int] = None,
+                max_ms: int = Query(BOT_MAX_MS, ge=1000, le=600000)):
     _require_model()
     if difficulty not in DIFFICULTY:
         raise HTTPException(422, "difficulty phải là easy|normal|hard")
@@ -172,6 +176,8 @@ def bot_strokes(category: str = Query(...), difficulty: str = Query("normal"), s
     a, b = int(lo * len(items)), max(int(lo * len(items)) + 1, int(hi * len(items)))
     rnd = random.Random(seed)
     it = items[rnd.randrange(a, min(b, len(items)))]
+    if it["duration_ms"] > 0:
+        speed = min(speed, max_ms / it["duration_ms"])   # bức vẽ dài: nén lại cho vừa thời gian vẽ
     # Quick, Draw! dùng tọa độ 0..255 → đổi sang không gian chung 0..1000 (y xuống) của client
     k = NET_EXTENT / 255.0
     strokes = [{"x": [round(v * k, 1) for v in s[0]], "y": [round(v * k, 1) for v in s[1]],

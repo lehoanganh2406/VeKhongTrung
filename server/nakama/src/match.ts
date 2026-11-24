@@ -1,5 +1,5 @@
 // Trận Thách đấu 1v1 do SERVER điều khiển (authoritative):
-//   WAITING → COUNTDOWN (3s) → DRAWING (20s) → SCORING → RESULT
+//   WAITING → COUNTDOWN (3s) → DRAWING (DRAWING_SEC = 40s) → SCORING → RESULT
 // - Server giữ đồng hồ, chọn đề ngẫu nhiên, chuyển tiếp nét vẽ giữa 2 người (STROKE_BATCH).
 // - Trận có BOT: lấy nét người thật từ ai-service, phát dần theo thời gian của bức vẽ.
 // - Hết giờ: gửi nét mỗi bên sang ai-service chấm lại (client KHÔNG quyết định kết quả).

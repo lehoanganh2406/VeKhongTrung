@@ -2,7 +2,7 @@
 import math
 import unittest
 
-from gesture_logic import GestureStabilizer, build_packet, classify, remap_active_area
+from gesture_logic import GestureStabilizer, build_packet, classify, hand_ids, remap_active_area
 
 
 def make_hand(thumb, index, middle, ring, pinky):
@@ -82,6 +82,17 @@ class MiscTests(unittest.TestCase):
         self.assertEqual(p["gesture"], "none")
         self.assertEqual(p["x"], 0.1235)
         self.assertEqual(set(p), {"detected", "x", "y", "gesture", "fps", "ts"})
+
+    def test_packet_two_hands(self):
+        p = build_packet(True, 0.5, 0.4, "draw", 30, 1, [(1, 0.5, 0.4, "draw"), (0, 0.2, 0.3, "bad")])
+        self.assertEqual([h["id"] for h in p["hands"]], [1, 0])
+        self.assertEqual(p["hands"][1]["gesture"], "none")
+        self.assertEqual(p["hands"][0]["x"], p["x"])
+
+    def test_hand_ids(self):
+        self.assertEqual(hand_ids(["Right", "Left"]), [1, 0])
+        self.assertEqual(hand_ids(["Left", "Left"]), [0, 2])   # nhận nhầm cùng tay → mã khác nhau
+        self.assertEqual(hand_ids(["", "Right"]), [2, 1])
 
 
 if __name__ == "__main__":

@@ -18,9 +18,20 @@ namespace VeCuChiTay.Tests
         public const string Ui = "UICanvas/SafeArea/";
         public const string Overlay = "CursorCanvas/SafeArea/";
 
+        /// <summary>
+        /// Dữ liệu cục bộ của test (phiên, tiến độ, cài đặt...) nằm ở thư mục RIÊNG trong temporaryCachePath — không bao giờ
+        /// ghi đè phiên đăng nhập / tiến độ thật của người dùng Editor. Tự về thư mục thật ở lần Play kế tiếp (LocalStore.ResetRoot).
+        /// </summary>
+        public static void IsolateData()
+        {
+            string dir = System.IO.Path.Combine(Application.temporaryCachePath, "VeCuChiTayTests");
+            if (LocalStore.Root != dir) LocalStore.Root = dir;
+        }
+
         /// <summary>Backend tài khoản giả + xóa phiên đã lưu (mô phỏng cài app mới).</summary>
         public static void FreshAccounts(bool clearStore = true)
         {
+            IsolateData();
             AccountBackendFactory.Override = () => new FakeAccountBackend();
             OnboardingGate.Suppressed = true;   // test luồng menu: bỏ màn hướng dẫn lần đầu
             if (clearStore) { SessionStore.Clear(); LocalStore.Delete(AccountService.ProfileCacheFile); }

@@ -9,6 +9,7 @@ namespace VeCuChiTay.UI
     /// Hiển thị con trỏ: chấm tròn đổi màu theo cử chỉ + vòng tiến trình.
     /// Nhiều hệ thống (DwellButton, HoldDetector, xóa bằng xòe tay) cùng báo tiến trình qua
     /// ReportProgress() trong Update; LateUpdate hiển thị giá trị lớn nhất rồi đặt lại.
+    /// Vẽ hai tay: con trỏ thứ hai (bản sao của con trỏ chính, tạo khi cần, có vòng nền để phân biệt) theo tay còn lại.
     /// </summary>
     public class CursorView : MonoBehaviour
     {
@@ -17,6 +18,8 @@ namespace VeCuChiTay.UI
 
         [SerializeField] Image _dot, _ring, _ringBg;
         [SerializeField] RectTransform _root;
+        RectTransform _root2;
+        Image _dot2;
 
         public static void ReportProgress(float value, Color color)
         {
@@ -84,6 +87,35 @@ namespace VeCuChiTay.UI
                 _ring.color = _progressColor;
             }
             _progress = 0f;
+            UpdateSecondCursor(input);
+        }
+
+        void UpdateSecondCursor(HandInput input)
+        {
+            var other = input.Hands[1 - input.PrimarySlot];
+            bool show = input.TwoHandsActive && other.Visible;
+            if (!show)
+            {
+                if (_root2 != null && _root2.gameObject.activeSelf) _root2.gameObject.SetActive(false);
+                return;
+            }
+            if (_root2 == null)
+            {
+                _root2 = Instantiate(_root.gameObject, _root.parent).GetComponent<RectTransform>();
+                _root2.name = "Cursor2";
+                foreach (var img in _root2.GetComponentsInChildren<Image>(true))
+                {
+                    img.raycastTarget = false;
+                    if (img.name == "Dot") _dot2 = img;
+                    else if (img.name == "Ring") img.enabled = false;
+                    else if (img.name == "RingBg") { img.enabled = true; img.color = new Color(1f, 1f, 1f, 0.35f); }
+                }
+            }
+            if (!_root2.gameObject.activeSelf) _root2.gameObject.SetActive(true);
+            UIFactory.SetScreenPosition(_root2, other.ScreenPosition);
+            if (_dot2 == null) return;
+            _dot2.color = GestureColor(other.Gesture);
+            _dot2.rectTransform.localScale = Vector3.one * (other.Gesture == GestureType.Draw ? 0.75f : 1f);
         }
     }
 }

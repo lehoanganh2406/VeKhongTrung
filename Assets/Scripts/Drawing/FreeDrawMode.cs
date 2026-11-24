@@ -19,6 +19,9 @@ namespace VeCuChiTay.Drawing
     ///   nắn thành nét chuẩn (đúng vị trí, kích thước khung bao) + nhãn "Chữ A" trong 1.5 giây.
     /// - Nhóm hết hạn (không vẽ thêm) cũng được nhận dạng (không nắn) để thống kê / bảng kiểm thử F1.
     /// - Chế độ Dạy mẫu: tắt nắn hình, giữ nguyên các nét để lưu làm mẫu.
+    /// - HAI TAY (nút "2 tay", GameSettings.twoHands): camera thấy hai bàn tay → mỗi tay vẽ một nét cùng lúc
+    ///   (DrawingManager.MultiHand). Giữ yên để nắn áp dụng cho nét bắt đầu gần nhất; nét của tay kia đang vẽ dở
+    ///   không bị nắn theo mà chuyển sang nhóm sau.
     /// </summary>
     public class FreeDrawMode : MonoBehaviour
     {
@@ -88,7 +91,7 @@ namespace VeCuChiTay.Drawing
             _toolbar.SetVisible(false);
         }
 
-        DwellButton _autoBtn, _kindBtn, _aiBtn;
+        DwellButton _autoBtn, _kindBtn, _aiBtn, _twoHandsBtn;
 
         /// <summary>
         /// Thêm các nút nhận dạng: bật/tắt "Tự nhận dạng" (giữ yên để nắn), chọn loại nhận dạng
@@ -112,6 +115,14 @@ namespace VeCuChiTay.Drawing
             });
             if (onTeach != null) _toolbar.AddButton("Teach", "teach", "Dạy mẫu", onTeach);
             if (onToggleAi != null) _aiBtn = _toolbar.AddButton("AiGuess", "ai", "AI đoán", onToggleAi);
+            _twoHandsBtn = _toolbar.AddButton("TwoHands", "hand", "2 tay", () =>
+            {
+                var st = GameSettings.Current;
+                st.twoHands = !st.twoHands;
+                st.Save();
+                ApplyTwoHands();
+                _toast.Show(st.twoHands ? "Đã BẬT vẽ hai tay: giơ cả hai ngón trỏ trước camera" : "Đã TẮT vẽ hai tay", 2f);
+            });
             _toolbar.AddMenuButton();
             GameSettings.Changed += RefreshRecognitionButtons;
             RefreshRecognitionButtons();
@@ -128,6 +139,7 @@ namespace VeCuChiTay.Drawing
             var st = GameSettings.Current;
             _autoBtn.Selected = st.autoRecognize;
             if (_aiBtn != null) _aiBtn.Selected = st.aiGuess;
+            if (_twoHandsBtn != null) _twoHandsBtn.Selected = st.twoHands;
             UIFactory.SetIcon(_kindBtn, st.recognizeKind == RecognizeKind.Shapes ? "shape"
                 : st.recognizeKind == RecognizeKind.Letters ? "letter" : "both");
             _kindBtn.SetLabel(KindName(st.recognizeKind));
@@ -140,6 +152,7 @@ namespace VeCuChiTay.Drawing
             _drawing.CurrentColor = GameConfig.Palette[GameConfig.DefaultColorIndex];
             _toolbar.SetSelectedColor(GameConfig.DefaultColorIndex);
             _drawing.InputEnabled = true;
+            ApplyTwoHands();
             _toolbar.SetVisible(true);
             _toast.Show(Application.isMobilePlatform
                 ? $"Chạm để vẽ — viết chữ hoặc vẽ hình rồi giữ yên {GameConfig.HoldDuration:0.#}s để nắn"
@@ -151,8 +164,18 @@ namespace VeCuChiTay.Drawing
             Active = false;
             TeachMode = false;
             _drawing.InputEnabled = false;
+            _drawing.MultiHand = false;
+            HandInput.WantTwoHands = false;
             _drawing.ClearAll();
             _toolbar.SetVisible(false);
+        }
+
+        /// <summary>Bật/tắt vẽ hai tay theo cài đặt (nguồn camera chỉ tìm tay thứ hai khi bật).</summary>
+        void ApplyTwoHands()
+        {
+            bool on = Active && GameSettings.Current.twoHands;
+            _drawing.MultiHand = on;
+            HandInput.WantTwoHands = on;
         }
 
         void Update()
@@ -211,14 +234,16 @@ namespace VeCuChiTay.Drawing
         {
             var input = HandInput.Instance;
             var stroke = _drawing.CurrentStroke;
-            if (TeachMode || !GameSettings.Current.autoRecognize || input == null || stroke == null || input.Gesture != GestureType.Draw)
+            // Tay đang vẽ nét gần nhất (hai tay: có thể không phải tay chính)
+            var hand = input != null && stroke != null ? input.Hands[_drawing.CurrentStrokeSlot] : null;
+            if (TeachMode || !GameSettings.Current.autoRecognize || hand == null || !hand.Drawing)
             {
                 _hold.Reset();
                 return;
             }
             _hold.Radius = GameConfig.HoldRadius;
             _hold.Duration = GameConfig.HoldDuration;
-            bool fired = _hold.Update(input.WorldPosition, stroke.Count, Time.deltaTime);
+            bool fired = _hold.Update(hand.WorldPosition, stroke.Count, Time.deltaTime);
 
             // Chỉ nắn khi nhóm đủ dài (tránh vừa đặt tay xuống đã bị nắn)
             float length = 0f;
@@ -233,16 +258,21 @@ namespace VeCuChiTay.Drawing
         void BeautifyGroup()
         {
             var stroke = _drawing.CurrentStroke;
+            int slot = _drawing.CurrentStrokeSlot;
             // Cắt bỏ các điểm rung từ lúc bắt đầu giữ yên
             stroke.TrimTo(_hold.HoldStartIndex + 1);
             _endingByHold = true;
-            _drawing.EndStroke(requireRelease: true);   // phải thả ngón tay mới vẽ nét mới
+            _drawing.EndStroke(slot, requireRelease: true);   // phải thả ngón tay mới vẽ nét mới
             _endingByHold = false;
             _hold.Reset();
 
+            // Nét tay kia đang vẽ dở → không nắn, để sang nhóm sau
+            var pending = _group.FindAll(_drawing.IsActive);
+            _group.RemoveAll(_drawing.IsActive);
             var result = RecognizeGroup();
             var members = new List<Stroke>(_group);
             _group.Clear();
+            _group.AddRange(pending);
             if (result == null) return;
 
             Rect bounds = RecognitionPipeline.BoundsOf(result.IsRecognized ? result.Canonical : CollectPoints(members));

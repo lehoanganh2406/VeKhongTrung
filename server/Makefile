@@ -1,7 +1,7 @@
 # Lệnh tiện dụng cho backend (chạy trong thư mục server/)
 COMPOSE = docker compose
 
-.PHONY: up down logs ps build test test-ai test-nakama test-sim test-accounts test-full mail models typecheck clean
+.PHONY: up down logs ps build test test-ai test-nakama test-sim test-accounts test-full clean-sim lan-config local-config mail models typecheck clean
 
 up: models          ## Khởi động toàn bộ stack (build nếu cần)
 	@[ -f .env ] || cp .env.example .env
@@ -35,6 +35,15 @@ test-accounts:      ## Mô phỏng tài khoản: đăng ký → đăng nhập �
 
 test-full:          ## Mô phỏng đầy đủ: 2 tài khoản email đấu nhau → hạng/XP/thống kê; khách đấu bot (stack đang chạy)
 	cd sim && npm install --silent && node simulate_full.mjs
+
+clean-sim:          ## Liệt kê tài khoản do mô phỏng/test tạo (không đụng tài khoản thật từ app); CONFIRM=1 để xóa
+	cd sim && node cleanup_sim_accounts.mjs $(if $(CONFIRM),--yes,)
+
+lan-config:         ## Cấu hình app kết nối tới máy này qua Wi-Fi/LAN (chơi nhiều máy cùng mạng) — build lại app sau đó
+	./scripts/set_app_server.sh
+
+local-config:       ## Cấu hình app về 127.0.0.1 (chỉ chơi trên chính máy này)
+	./scripts/set_app_server.sh localhost
 
 mail:               ## Mở hộp thư Mailpit (dev) để xem email mã đặt lại mật khẩu
 	@echo "http://localhost:8025"

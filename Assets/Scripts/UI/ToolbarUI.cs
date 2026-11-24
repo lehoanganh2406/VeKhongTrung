@@ -72,6 +72,7 @@ namespace VeCuChiTay.UI
             AddButton("RecognizeKind", "both", "Cả hai", null);
             AddButton("Teach", "teach", "Dạy mẫu", null);
             AddButton("AiGuess", "ai", "AI đoán", null);
+            AddButton("TwoHands", "hand", "2 tay", null);
             AddMenuButton();
             BuildPalette(parent);
         }

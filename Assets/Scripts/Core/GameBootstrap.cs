@@ -105,16 +105,20 @@ namespace VeCuChiTay.Core
                 receiver = go.AddComponent<UDPReceiver>();
                 receiver.StartListening(GameConfig.UdpPort);
             }
-            // Nguồn camera trên điện thoại (cần MediaPipeUnityPlugin + define MEDIAPIPE_PLUGIN)
+            // Nguồn camera + AI nhận diện bàn tay trong app (BlazeHand / Inference Engine; hoặc plugin MediaPipe nếu cài)
             var mp = MobileCameraSourceFactory.Create(go);
             MobileCamera = mp as IMobileCameraSource;
             Hand = go.AddComponent<HandInput>();
             Hand.Init(null, receiver, mp);   // camera đặt sau bởi GameScene (camera nằm trong scene Main)
-            // Điện thoại: bật camera khi chế độ điều khiển không phải "Chạm" (kể cả khi đổi trong Cài đặt)
+            // Bật camera (kể cả khi đổi trong Cài đặt):
+            //  • điện thoại: chế độ điều khiển khác "Chạm";
+            //  • máy tính / Editor: chỉ khi chọn hẳn "Camera (bàn tay)" — chế độ Tự động vẫn dùng tracker Python qua UDP
+            //    (tránh hai chương trình cùng giữ webcam). Có cả hai thì UDP được ưu tiên (HandInput.ChooseSource).
             void MaybeStartCamera()
             {
-                if (Application.isMobilePlatform && mp.IsAvailable && GameSettings.Current.inputMode != InputMode.Pointer)
-                    mp.StartCamera();
+                var mode = GameSettings.Current.inputMode;
+                bool want = Application.isMobilePlatform ? mode != InputMode.Pointer : mode == InputMode.Camera;
+                if (want && mp.IsAvailable) mp.StartCamera();
             }
             MaybeStartCamera();
             GameSettings.Changed += MaybeStartCamera;

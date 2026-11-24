@@ -30,6 +30,8 @@ namespace VeCuChiTay.Tests
         [UnityTest]
         public IEnumerator Guest_Link_Profile_Sync_Logout_Login_Delete()
         {
+            UiTestUtil.IsolateData();   // không đụng phiên / tiến độ thật trên máy
+            DeviceIds.Override = "sim-" + System.Guid.NewGuid();   // khách riêng — không dùng (và xóa) tài khoản khách thật của Editor
             AccountBackendFactory.Override = null;
             SessionStore.Clear();
             yield return UiTestUtil.LoadMain();
@@ -52,7 +54,7 @@ namespace VeCuChiTay.Tests
             Assert.AreEqual(SyncStatus.Synced, ProgressSync.Instance.Status, "Đồng bộ tiến độ khách");
 
             string tag = UnityEngine.Random.Range(100000, 999999).ToString();
-            string email = $"unity.{tag}@test.vn";
+            string email = $"unity.{tag}@sim.vecuchitay.test";
             yield return Await(acc.LinkEmailAsync(email, "matkhau123", "Bé Unity " + tag.Substring(0, 3)));
             Assert.AreEqual(AccountState.Member, acc.State);
             Assert.AreEqual(uid, acc.Session.userId, "Liên kết giữ nguyên user id");

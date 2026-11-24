@@ -6,12 +6,32 @@ namespace VeCuChiTay.Core
 {
     /// <summary>
     /// MỘT chỗ duy nhất đọc/ghi dữ liệu cục bộ (persistentDataPath): settings.json, progress.json, collection.json,
-    /// custom_templates.json, profile_cache.json. Đọc an toàn (file hỏng → giá trị mặc định), ghi NGUYÊN TỬ (ghi file tạm
-    /// rồi đổi tên — tắt app giữa chừng không làm hỏng dữ liệu). Phiên đăng nhập mã hóa riêng (Account/SessionStore).
+    /// custom_templates.json, profile_cache.json, session.dat (SessionStore). Đọc an toàn (file hỏng → giá trị mặc định), ghi NGUYÊN TỬ (ghi file tạm
+    /// rồi đổi tên — tắt app giữa chừng không làm hỏng dữ liệu). Phiên đăng nhập: SessionStore tự mã hóa, chỉ lấy đường dẫn ở đây.
     /// </summary>
     public static class LocalStore
     {
-        public static string PathOf(string name) => Path.Combine(Application.persistentDataPath, name);
+        static string _root;
+
+        /// <summary>
+        /// Thư mục gốc (mặc định persistentDataPath). Test PlayMode đặt thư mục riêng để KHÔNG ghi đè phiên / tiến độ thật
+        /// của người chơi trên máy; null = về mặc định.
+        /// </summary>
+        public static string Root
+        {
+            get => _root ?? Application.persistentDataPath;
+            set
+            {
+                _root = value;
+                if (value != null) Directory.CreateDirectory(value);
+            }
+        }
+
+        public static string PathOf(string name) => Path.Combine(Root, name);
+
+        // Project tắt domain reload: mỗi lần Play phải về thư mục thật (test PlayMode đặt lại sau khi vào Play)
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetRoot() => _root = null;
 
         public static bool Exists(string name) => File.Exists(PathOf(name));
 

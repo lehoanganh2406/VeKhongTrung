@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using VeCuChiTay.Core;
 
@@ -7,9 +8,15 @@ namespace VeCuChiTay.Inputs
     /// <summary>
     /// Nguồn bàn tay từ tracker Python qua UDP (desktop). Dùng UDPReceiver (thread nền);
     /// parse JSON trên main thread. HasData = có gói trong GameConfig.InputTimeout giây gần nhất.
+    /// Nhiều tay: trường "hands" của gói (tracker mới, --hands 2); gói cũ chỉ có x/y → một tay.
     /// </summary>
-    public class UdpHandSource : IHandInputSource
+    public class UdpHandSource : IMultiHandSource
     {
+        readonly List<HandSample> _hands = new List<HandSample>(2);
+        public IReadOnlyList<HandSample> Hands => _hands;
+        /// <summary>Tracker Python tự quyết số tay (tham số --hands); game chỉ dùng tay thứ hai khi cần.</summary>
+        public int RequestedHands { get; set; } = 1;
+
         readonly UDPReceiver _receiver;
         HandPacket _last;
         float _lastTime = -999f;
@@ -39,6 +46,17 @@ namespace VeCuChiTay.Inputs
             if (p == null) return;
             _last = p;
             _lastTime = Time.unscaledTime;
+            _hands.Clear();
+            if (p.detected)
+            {
+                if (p.hands != null && p.hands.Length > 0)
+                {
+                    foreach (var h in p.hands)
+                        if (h != null)
+                            _hands.Add(new HandSample(h.id, new Vector2(Mathf.Clamp01(h.x), Mathf.Clamp01(h.y)), GestureTypeExt.Parse(h.gesture)));
+                }
+                else _hands.Add(new HandSample(-1, ViewportPos, Gesture));
+            }
             Fps = p.fps;
             if (p.ts > 0) LatencyMs = Mathf.Max(0f, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - p.ts);
             PacketProcessed?.Invoke(p, LatencyMs);

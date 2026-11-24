@@ -12,7 +12,7 @@ namespace VeCuChiTay.Account
     /// </summary>
     public static class SessionStore
     {
-        static string FilePath => Path.Combine(Application.persistentDataPath, "session.dat");
+        static string FilePath => Core.LocalStore.PathOf("session.dat");
 
         static byte[] Key()
         {
@@ -75,8 +75,18 @@ namespace VeCuChiTay.Account
     /// <summary>Định danh thiết bị ổn định (dùng cho đăng nhập khách).</summary>
     public static class DeviceIds
     {
+        /// <summary>
+        /// Test với máy chủ thật đặt id riêng ("sim-…") để KHÔNG đăng nhập / xóa nhầm tài khoản khách thật của máy này.
+        /// Tự về null mỗi lần Play (project tắt domain reload).
+        /// </summary>
+        public static string Override;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetOverride() => Override = null;
+
         public static string Get()
         {
+            if (!string.IsNullOrEmpty(Override)) return Override;
             string id = SystemInfo.deviceUniqueIdentifier;
             if (string.IsNullOrEmpty(id) || id == SystemInfo.unsupportedIdentifier)
             {

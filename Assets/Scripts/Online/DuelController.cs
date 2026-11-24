@@ -11,11 +11,11 @@ using VeCuChiTay.UI;
 namespace VeCuChiTay.Online
 {
     /// <summary>
-    /// Chế độ "THÁCH ĐẤU": ghép ngẫu nhiên 2 người vẽ thi cùng một đề trong 20 giây; không tìm thấy người
+    /// Chế độ "THÁCH ĐẤU": ghép ngẫu nhiên 2 người vẽ thi cùng một đề trong 40 giây; không tìm thấy người
     /// trong 10 giây thì ghép với BOT AI (server). Mất mạng / không có server → trận với BOT OFFLINE trên máy.
     ///
     /// Luồng: Sảnh (tên, Tìm trận, Bảng xếp hạng, Lịch sử) → "Đang tìm đối thủ..." (10s, Hủy) → trận:
-    /// đề lớn, đồng hồ 20s, bảng vẽ của mình + khung nhỏ hiện nét đối thủ realtime, thanh "AI đoán" (trên máy)
+    /// đề lớn, đồng hồ 40s, bảng vẽ của mình + khung nhỏ hiện nét đối thủ realtime, thanh "AI đoán" (trên máy)
     /// → kết quả do SERVER chấm: thắng/thua/hòa, điểm hạng, hai bức vẽ cạnh nhau, AI nhận ra lúc mấy giây.
     /// Nét của mình gửi theo lô ~100 ms (StrokeBatchInterval), tọa độ StrokeSpace 0..1000 (y xuống), t (ms).
     /// </summary>

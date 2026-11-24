@@ -2,7 +2,8 @@
 //   (1) 2 người đăng ký tài khoản EMAIL (cổng phụ huynh, avatar) → đăng nhập lại bằng email/mật khẩu
 //       → matchmaker ghép 2 người → vẽ thi (nét thật từ ai-service) → kiểm tra hồ sơ: điểm hạng, XP, thống kê, bảng xếp hạng.
 //   (2) 1 KHÁCH (device id, tên "Bé …" do server đặt) → find_bot_match → đấu với BOT → hồ sơ vsBot +1.
-//   Dọn: xóa 3 tài khoản bằng delete_account (không để rác trong DB).
+//   Dọn: xóa mọi tài khoản đã tạo bằng delete_account, kể cả khi lỗi giữa chừng (KEEP=1 để giữ lại).
+//   Tài khoản mô phỏng có dấu hiệu riêng: device "sim-…", email @sim.vecuchitay.test (cleanup_sim_accounts.mjs nhận ra).
 // Chạy: cd server/sim && npm install && node simulate_full.mjs
 import { Client } from "@heroiclabs/nakama-js";
 import { randomUUID } from "node:crypto";
@@ -28,14 +29,15 @@ async function connect(p) {
   return p;
 }
 
-async function registerEmail(name, avatar) {
-  const email = `${name.toLowerCase().replace(/[^a-z]/g, "")}.${tag}@truong.vn`, password = "matkhau123";
+async function registerEmail(name, avatar, created) {
+  const email = `${name.toLowerCase().replace(/[^a-z]/g, "")}.${tag}@sim.vecuchitay.test`, password = "matkhau123";
   const display = `${name} ${tag % 1000}`;
   const client = new Client(KEY, HOST, PORT, false);
   await client.authenticateEmail(email, password, true, undefined, { display_name: display, avatar, parent_ok: "true" });
   // Đăng nhập lại như mở app trên máy khác (create = false)
   const session = await client.authenticateEmail(email, password, false);
   const p = { client, session, email };
+  created.push(p);
   const prof = await rpc(p, "get_profile");
   assert(!prof.guest && prof.email === email && prof.displayName === display && prof.avatar === avatar, "hồ sơ sau đăng ký");
   p.name = prof.displayName;
@@ -77,7 +79,7 @@ function wire(p, difficulty) {
   };
 }
 
-async function waitResult(players, timeoutMs = 45000) {
+async function waitResult(players, timeoutMs = 90000) {
   const t0 = Date.now();
   while (players.some((p) => !p.result)) {
     if (Date.now() - t0 > timeoutMs) throw new Error("Hết thời gian chờ kết quả");
@@ -105,10 +107,10 @@ async function checkProfile(p, vsBot) {
   return after;
 }
 
-async function emailDuel() {
+async function emailDuel(created) {
   console.log("== 1. Hai tài khoản email đấu nhau ==");
-  const a = await connect(await registerEmail("An", "cat"));
-  const b = await connect(await registerEmail("Binh", "fish"));
+  const a = await connect(await registerEmail("An", "cat", created));
+  const b = await connect(await registerEmail("Binh", "fish", created));
   for (const [p, diff] of [[a, "hard"], [b, "easy"]]) {
     wire(p, diff);
     p.socket.onmatchmakermatched = async (mm) => { p.matchId = (await p.socket.joinMatch(mm.match_id)).match_id; };
@@ -132,11 +134,12 @@ async function emailDuel() {
   return [a, b];
 }
 
-async function guestVsBot() {
+async function guestVsBot(created) {
   console.log("== 2. Khách đấu với BOT ==");
   const client = new Client(KEY, HOST, PORT, false);
-  const session = await client.authenticateDevice(randomUUID(), true);
+  const session = await client.authenticateDevice("sim-" + randomUUID(), true);
   const g = { client, session };
+  created.push(g);
   g.before = await rpc(g, "get_profile");
   g.name = g.before.displayName;
   assert(g.before.guest && /^Bé /.test(g.name), "khách có tên 'Bé …' do server đặt");
@@ -159,14 +162,16 @@ async function cleanup(players) {
   ok(`Dọn: đã xóa ${players.length} tài khoản mô phỏng`);
 }
 
+const created = [];   // mọi tài khoản đã tạo → xóa cả khi lỗi giữa chừng
 try {
-  const [a, b] = await emailDuel();
-  const g = await guestVsBot();
-  if (!process.env.KEEP) await cleanup([a, b, g]);
+  const [a, b] = await emailDuel(created);
+  const g = await guestVsBot(created);
+  if (!process.env.KEEP) await cleanup(created.splice(0));
   console.log(`OK — mô phỏng đầy đủ hoàn tất (${step} bước)`);
   process.exit(0);
 } catch (e) {
   console.error("LỖI:", e && e.message ? e.message : e);
   if (e && typeof e.json === "function") console.error(await e.json().catch(() => ""));
+  if (!process.env.KEEP) for (const p of created) await rpc(p, "delete_account", { confirm: "XOA" }).catch(() => {});
   process.exit(1);
 }

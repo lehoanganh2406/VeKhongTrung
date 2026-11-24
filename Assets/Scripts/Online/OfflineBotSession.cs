@@ -7,13 +7,14 @@ namespace VeCuChiTay.Online
 {
     /// <summary>
     /// Trận Thách đấu OFFLINE với BOT (khi mất mạng / không kết nối được server):
-    /// mô phỏng y hệt match handler của server trên máy — COUNTDOWN 3s → DRAWING 20s → chấm điểm → RESULT.
+    /// mô phỏng y hệt match handler của server trên máy — COUNTDOWN 3s → DRAWING (GameConfig.DuelDrawSeconds) → chấm điểm → RESULT.
     /// BOT phát dần nét người thật (bot_strokes trong StreamingAssets) theo thời gian; chấm bằng CNN trên máy
     /// (DuelRules.ScoreTimeline + DuelRules.Decide — cùng luật với server).
     /// </summary>
     public class OfflineBotSession : IDuelSession
     {
-        const float CountdownSec = 3f, DrawingSec = 20f;
+        const float CountdownSec = 3f;
+        static float DrawingSec => Core.GameConfig.DuelDrawSeconds;
 
         public string MyUserId => "me";
         public bool IsOffline => true;

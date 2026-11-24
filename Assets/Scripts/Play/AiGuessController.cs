@@ -11,7 +11,7 @@ using VeCuChiTay.UI;
 namespace VeCuChiTay.Play
 {
     /// <summary>
-    /// Chế độ chơi đơn "AI đoán hình": đề ngẫu nhiên, 20 giây; CNN trên máy đoán liên tục (≤ 5 lần/giây)
+    /// Chế độ chơi đơn "AI đoán hình": đề ngẫu nhiên, GameConfig.AiRoundSeconds (40 giây); CNN trên máy đoán liên tục (≤ 5 lần/giây)
     /// trong lúc bé vẽ. AI đoán trúng (đề đứng top-1, xác suất ≥ AiRecognizeProb) là THẮNG.
     /// Sao: đoán ra trước 7 giây → 3 sao, trước 13 giây → 2 sao, còn lại 1 sao.
     /// </summary>
@@ -129,7 +129,7 @@ namespace VeCuChiTay.Play
             var mine = StrokeSpace.ToNet(FreeDrawMode.CollectPoints(_drawing.Strokes), PlayArea.Instance != null ? PlayArea.Instance.ContentRect : new Rect(-8, -5, 16, 10));
             if (won)
             {
-                int stars = ms < 7000 ? 3 : ms < 13000 ? 2 : 1;
+                int stars = ms < GameConfig.AiStar3Seconds * 1000f ? 3 : ms < GameConfig.AiStar2Seconds * 1000f ? 2 : 1;
                 SoundFX.Instance?.Stars(stars);
                 _confetti.Play();
                 _ui.ShowResult(GameConfig.Praises[UnityEngine.Random.Range(0, GameConfig.Praises.Length)], UITheme.Accent,

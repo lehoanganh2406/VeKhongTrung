@@ -2,12 +2,15 @@
 hand_tracker.py — Theo dõi bàn tay bằng MediaPipe Hands và gửi sang Unity qua UDP.
 
 Mỗi frame gửi một gói JSON tới 127.0.0.1:5052:
-  {"detected": true, "x": 0.52, "y": 0.31, "gesture": "draw", "fps": 28.5, "ts": <unix ms>}
-  - x, y: đầu ngón trỏ (landmark 8) chuẩn hóa 0..1, ảnh đã lật gương, y đã lật (0 = dưới).
+  {"detected": true, "x": 0.52, "y": 0.31, "gesture": "draw", "fps": 28.5, "ts": <unix ms>,
+   "hands": [{"id": 1, "x": 0.52, "y": 0.31, "gesture": "draw"}, {"id": 0, ...}]}
+  - x, y: đầu ngón trỏ (landmark 8) chuẩn hóa 0..1, ảnh đã lật gương, y đã lật (0 = dưới) — của tay đầu tiên.
+  - hands: mọi tay (tối đa --hands, mặc định 2), id 0 = tay trái / 1 = tay phải (handedness MediaPipe).
+    Unity dùng tay thứ hai để vẽ bằng HAI TAY ở chế độ Tự do.
   - gesture: draw | hover | palm | fist | none (chỉ đổi khi ổn định 4 frame).
   - ts: thời điểm chụp frame (unix ms) để Unity đo độ trễ.
 
-Chạy:  python hand_tracker.py [--camera 0] [--port 5052] [--margin 0.1] [--no-window]
+Chạy:  python hand_tracker.py [--camera 0] [--port 5052] [--margin 0.1] [--hands 2] [--no-window]
 Cửa sổ debug: nhấn Q (hoặc ESC) để thoát.
 """
 import argparse
@@ -18,7 +21,7 @@ import time
 import cv2
 import mediapipe as mp
 
-from gesture_logic import GestureStabilizer, build_packet, classify, remap_active_area
+from gesture_logic import GestureStabilizer, build_packet, classify, hand_ids, remap_active_area
 
 # Màu BGR để hiển thị cử chỉ trên cửa sổ debug
 GESTURE_COLORS = {
@@ -42,6 +45,8 @@ def parse_args():
     ap.add_argument("--stable", type=int, default=4, help="số frame để xác nhận cử chỉ mới")
     ap.add_argument("--complexity", type=int, default=1, choices=(0, 1),
                     help="0 = nhanh hơn, 1 = chính xác hơn")
+    ap.add_argument("--hands", type=int, default=2, choices=(1, 2),
+                    help="số bàn tay tối đa (2 = vẽ hai tay ở chế độ Tự do)")
     ap.add_argument("--no-window", action="store_true", help="không hiện cửa sổ debug")
     return ap.parse_args()
 
@@ -55,10 +60,10 @@ def open_camera(index, width, height):
     return cap
 
 
-def draw_debug(frame, hand_landmarks, gesture, raw_gesture, fps, margin, tip_px, sent):
-    """Vẽ khung xương tay, vùng hoạt động, cử chỉ, FPS lên frame."""
+def draw_debug(frame, all_landmarks, gesture, raw_gesture, fps, margin, tips, sent):
+    """Vẽ khung xương các tay, vùng hoạt động, cử chỉ, FPS lên frame. tips = [(điểm px, cử chỉ)]."""
     h, w = frame.shape[:2]
-    if hand_landmarks is not None:
+    for hand_landmarks in all_landmarks:
         mp.solutions.drawing_utils.draw_landmarks(
             frame, hand_landmarks, mp.solutions.hands.HAND_CONNECTIONS,
             mp.solutions.drawing_styles.get_default_hand_landmarks_style(),
@@ -68,8 +73,9 @@ def draw_debug(frame, hand_landmarks, gesture, raw_gesture, fps, margin, tip_px,
         x0, y0 = int(w * margin), int(h * margin)
         cv2.rectangle(frame, (x0, y0), (w - x0, h - y0), (120, 120, 120), 1)
     color = GESTURE_COLORS.get(gesture, (255, 255, 255))
-    if tip_px is not None:
-        cv2.circle(frame, tip_px, 12, color, -1 if gesture == "draw" else 2)
+    for tip_px, g in tips:
+        c = GESTURE_COLORS.get(g, (255, 255, 255))
+        cv2.circle(frame, tip_px, 12, c, -1 if g == "draw" else 2)
     cv2.rectangle(frame, (0, 0), (w, 70), (30, 30, 30), -1)
     cv2.putText(frame, f"Gesture: {gesture}  (raw: {raw_gesture})", (12, 28),
                 cv2.FONT_HERSHEY_SIMPLEX, 0.8, color, 2)
@@ -85,11 +91,11 @@ def main():
 
     hands = mp.solutions.hands.Hands(
         static_image_mode=False,
-        max_num_hands=1,
+        max_num_hands=args.hands,
         model_complexity=args.complexity,
         min_detection_confidence=0.7,
         min_tracking_confidence=0.5)
-    stabilizer = GestureStabilizer(required=args.stable)
+    stabilizers = {}   # mã tay -> GestureStabilizer (mỗi tay chống nhấp nháy riêng)
 
     fps = 0.0
     last_time = time.perf_counter()
@@ -114,23 +120,35 @@ def main():
             last_time = now
             fps = 1.0 / dt if fps == 0 else fps * 0.9 + (1.0 / dt) * 0.1
 
-            hand_lm = None
+            all_lm = list(result.multi_hand_landmarks or [])
             raw_gesture = "none"
-            tip_px = None
-            if result.multi_hand_landmarks:
-                hand_lm = result.multi_hand_landmarks[0]
-                lm = hand_lm.landmark
-                raw_gesture = classify(lm)
-                gesture = stabilizer.update(raw_gesture)
-                tip = lm[8]
-                x = remap_active_area(tip.x, args.margin)
-                y = 1.0 - remap_active_area(tip.y, args.margin)   # lật y: 0 = dưới
+            gesture = "none"
+            tips = []
+            hands_out = []
+            if all_lm:
+                labels = [hd.classification[0].label for hd in (result.multi_handedness or [])]
+                labels += [""] * (len(all_lm) - len(labels))
+                ids = hand_ids(labels)
                 h, w = frame.shape[:2]
-                tip_px = (int(tip.x * w), int(tip.y * h))
-                packet = build_packet(True, x, y, gesture, fps, ts_ms)
+                for k, (hand_lm, hid) in enumerate(zip(all_lm, ids)):
+                    lm = hand_lm.landmark
+                    raw = classify(lm)
+                    stab = stabilizers.setdefault(hid, GestureStabilizer(required=args.stable))
+                    g = stab.update(raw)
+                    tip = lm[8]
+                    x = remap_active_area(tip.x, args.margin)
+                    y = 1.0 - remap_active_area(tip.y, args.margin)   # lật y: 0 = dưới
+                    tips.append(((int(tip.x * w), int(tip.y * h)), g))
+                    hands_out.append((hid, x, y, g))
+                    if k == 0:
+                        raw_gesture, gesture = raw, g
+                # Tay đã mất → quên bộ chống nhấp nháy
+                for hid in [i for i in stabilizers if i not in ids]:
+                    del stabilizers[hid]
+                _, x0, y0, g0 = hands_out[0]
+                packet = build_packet(True, x0, y0, g0, fps, ts_ms, hands_out)
             else:
-                stabilizer.reset("none")
-                gesture = "none"
+                stabilizers.clear()
                 packet = build_packet(False, 0.0, 0.0, "none", fps, ts_ms)
 
             try:
@@ -140,7 +158,7 @@ def main():
                 print("Lỗi gửi UDP:", e)
 
             if not args.no_window:
-                draw_debug(frame, hand_lm, gesture, raw_gesture, fps, args.margin, tip_px, sent)
+                draw_debug(frame, all_lm, gesture, raw_gesture, fps, args.margin, tips, sent)
                 cv2.imshow("Hand Tracker (Q de thoat)", frame)
                 key = cv2.waitKey(1) & 0xFF
                 if key in (ord("q"), ord("Q"), 27):

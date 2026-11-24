@@ -12,7 +12,8 @@ namespace VeCuChiTay.Evaluation
     /// <summary>
     /// Ghi dữ liệu đánh giá ra CSV (để làm báo cáo), mỗi lần chạy một thư mục:
     ///   persistentDataPath/Evaluation/session_yyyyMMdd_HHmmss/
-    ///     perf.csv        – mỗi giây: FPS game, FPS tracker, độ trễ (trung bình/lớn nhất theo "ts"), gói/giây
+    ///     perf.csv        – mỗi giây: FPS game, FPS tracker, độ trễ (trung bình/lớn nhất theo "ts"), gói/giây, ms CNN, ping,
+    ///                       ms suy luận AI bàn tay (BlazeHand)
     ///     recognition.csv – mỗi lần nhận dạng hình: chế độ, hình mong đợi, kết quả, độ tin cậy, đúng/sai
     ///     challenge.csv   – mỗi màn vẽ theo mẫu: accuracy, coverage, score, sao, thời gian
     /// Số được ghi theo InvariantCulture (dấu chấm thập phân) để Excel/Python đọc thống nhất.
@@ -49,7 +50,7 @@ namespace VeCuChiTay.Evaluation
                     "session_" + DateTime.Now.ToString("yyyyMMdd_HHmmss", Inv));
                 Directory.CreateDirectory(SessionDir);
                 _perf = Open("perf.csv",
-                    "time,elapsed_s,source,game_fps,tracker_fps,latency_avg_ms,latency_max_ms,packets_per_s,gesture,cnn_avg_ms,cnn_last_ms,ping_ms");
+                    "time,elapsed_s,source,game_fps,tracker_fps,latency_avg_ms,latency_max_ms,packets_per_s,gesture,cnn_avg_ms,cnn_last_ms,ping_ms,hand_ai_ms");
                 _recog = Open("recognition.csv",
                     "time,context,via_hold,expected,recognized,confidence,correct,details");
                 _challenge = Open("challenge.csv",
@@ -96,7 +97,9 @@ namespace VeCuChiTay.Evaluation
                 Now(), F(Time.realtimeSinceStartup - _startTime), hand ? "hand" : "mouse", F(fps),
                 hand ? F(_input.TrackerFps) : "", lat, latMax, F(_packets / _windowTime), _input.Gesture.ToString(),
                 Cnn != null && Cnn.InferenceCount > 0 ? F(Cnn.AverageMs) : "", Cnn != null && Cnn.InferenceCount > 0 ? F(Cnn.LastMs) : "",
-                PingProvider != null && PingProvider() >= 0 ? F(PingProvider()) : ""));
+                PingProvider != null && PingProvider() >= 0 ? F(PingProvider()) : "",
+                // Thời gian suy luận TB của 2 mạng BlazeHand (camera + AI bàn tay trong app), trống nếu không dùng
+                HandInput.Instance != null && HandInput.Instance.MobileCamera is InferenceHandSource ih && ih.InferenceMs > 0f ? F(ih.InferenceMs) : ""));
 
             _windowTime = 0f;
             _windowFrames = 0;

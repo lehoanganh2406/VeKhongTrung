@@ -17,9 +17,11 @@ namespace VeCuChiTay.Play
     /// <summary>
     /// Điều khiển một màn chơi cho trẻ em.
     ///
-    /// Màn "Trace" (tô theo nét): hiện các nét mẫu, nét đang cần vẽ sáng lên. Bé vẽ một nét →
-    /// StrokeJudge chấm với dung sai rộng → ĐÚNG: nét được nắn gọn theo mẫu, chuyển xanh, âm "ting", sang nét tiếp;
-    /// SAI: nét rung nhẹ rồi biến mất, bé vẽ lại nét đó (chỉ trừ nhẹ điểm). Hết nét → kết quả.
+    /// Màn "Trace" (vẽ theo hình mẫu): hình mẫu mờ nằm bên dưới, bé TỰ VẼ theo — bao nhiêu nét, thứ tự, hướng nào cũng
+    /// được, không chấm từng nét. Gợi ý trên HUD cho biết đã tô được bao nhiêu %. Bé bấm ✓ (Xong) → StrokeJudge chấm CẢ
+    /// BỨC: mọi nét mẫu phải được tô đủ (độ phủ) và mực phải nằm sát mẫu (độ chính xác).
+    /// CHƯA ĐẠT: không xóa bức vẽ — các đoạn còn thiếu nhấp nháy màu cam, nét vẽ lạc ra ngoài rung rồi biến mất,
+    /// bé vẽ tiếp rồi bấm ✓ lại (mỗi lần trừ nhẹ điểm). ĐẠT → kết quả 1–3 sao. Nút ↶ xóa nét vừa vẽ.
     ///
     /// Màn "FreeCheck" (tự viết): không có nét mẫu, bé tự viết ký tự được yêu cầu rồi giữ yên hoặc bấm ✓;
     /// RecognitionPipeline ($P) kiểm tra có đúng chữ không.
@@ -33,7 +35,8 @@ namespace VeCuChiTay.Play
         public State Current { get; private set; } = State.Inactive;
         public LevelDefinition Level { get; private set; }
 
-        public event Action StrokePassed, StrokeFailed;
+        /// <summary>Bấm ✓ ở màn vẽ theo mẫu: đạt / chưa đạt.</summary>
+        public event Action DrawingPassed, DrawingFailed;
         /// <summary>(màn, số sao, điểm 0..100, số lần vẽ lại, thời gian giây)</summary>
         public event Action<LevelDefinition, int, float, int, float> LevelCompleted;
 
@@ -49,9 +52,8 @@ namespace VeCuChiTay.Play
 
         Placement _placement = Placement.Identity;
         readonly List<List<Vector2>> _targets = new List<List<Vector2>>();
-        readonly List<float> _accuracies = new List<float>();
-        int _currentStroke, _retries;
-        float _tolerance, _coverage, _startTime, _timer;
+        int _retries;
+        float _size, _startTime, _timer;
         State _stateBeforeDemo;
         readonly HoldDetector _hold = new HoldDetector(GameConfig.HoldRadius, 1.5f);
         Color _brushColor;
@@ -78,7 +80,18 @@ namespace VeCuChiTay.Play
                 if (next != null && ProgressData.IsUnlocked(next)) StartLevel(next);
             };
             _ui.DemoClicked += PlayDemo;
-            _ui.CheckClicked += () => { if (Current == State.Writing) SubmitWriting(); };
+            _ui.CheckClicked += () =>
+            {
+                if (Current == State.Writing) SubmitWriting();
+                else if (Current == State.Tracing) SubmitTrace();
+            };
+            _ui.UndoClicked += () =>
+            {
+                if (Current != State.Tracing && Current != State.Writing) return;
+                if (_drawing.IsDrawing) _drawing.EndStroke(requireRelease: true);
+                _drawing.Undo();
+                UpdateProgress();
+            };
             _drawing.StrokeEnded += OnStrokeEnded;
             if (PlayArea.Instance != null) PlayArea.Instance.Changed += Relayout;
         }
@@ -93,14 +106,12 @@ namespace VeCuChiTay.Play
             _drawing.InputEnabled = false;
             _drawing.ClearAll();
             Level = level;
-            _currentStroke = 0;
             _retries = 0;
-            _accuracies.Clear();
             _startTime = Time.time;
             _timer = GameConfig.ChallengeTime;
 
             bool free = level.Type == LevelType.FreeCheck;
-            _ui.ShowHud($"{level.Index + 1}. {level.Name}", free);
+            _ui.ShowHud($"{level.Index + 1}. {level.Name}");
             _ui.SetDemoEnabled(true);
             _ui.SetTimer(GameConfig.ChallengeTimerEnabled ? _timer : -1f);
             _brushColor = level.Theme != null ? Color.Lerp(level.Theme.Color, Color.white, 0.25f) : UITheme.Bright[4];
@@ -119,8 +130,8 @@ namespace VeCuChiTay.Play
             {
                 _guide.Show(_targets, GameSettings.Current.difficulty);
                 _ui.SetPrompt("");
-                UpdateHint();
                 Current = State.Tracing;
+                UpdateProgress();
             }
             _drawing.EnableInputImmediately();
         }
@@ -146,10 +157,8 @@ namespace VeCuChiTay.Play
             _targets.Clear();
             foreach (var s in Level.Strokes) _targets.Add(StrokeMath.Densify(_placement.Apply(s)));
             Rect placed = RecognitionPipeline.BoundsOf(_targets);
-            float size = Mathf.Max(1f, placed.size.magnitude);
+            _size = Mathf.Max(1f, placed.size.magnitude);
             int d = (int)GameSettings.Current.difficulty;
-            _tolerance = GameConfig.TraceTolerance[d] * size;
-            _coverage = GameConfig.TraceCoverage[d];
             _drawing.CurrentWidth = Mathf.Max(0.12f, GameConfig.GuideWidth[d] * 0.75f);
         }
 
@@ -166,16 +175,7 @@ namespace VeCuChiTay.Play
                 s.SetPoints(pts);
             }
             if (Current == State.Tracing || Current == State.Result && Level.Type == LevelType.Trace)
-            {
                 _guide.Show(_targets, GameSettings.Current.difficulty);
-                _guide.SetCurrent(_currentStroke);
-            }
-        }
-
-        void UpdateHint()
-        {
-            if (Level == null || _currentStroke >= Level.StrokeHints.Count) return;
-            _ui.SetHint($"Nét {_currentStroke + 1}/{_targets.Count}: {Level.StrokeHints[_currentStroke]}");
         }
 
         // ------------------------------------------------------------------ cập nhật
@@ -187,47 +187,82 @@ namespace VeCuChiTay.Play
             {
                 _timer -= Time.deltaTime;
                 _ui.SetTimer(_timer);
-                if (_timer <= 0f) Complete(Mathf.Max(1, _accuracies.Count * 3 / Mathf.Max(1, _targets.Count)), 0f);
+                if (_timer <= 0f)
+                {
+                    if (Current == State.Tracing) { var (score, stars) = StrokeJudge.LevelScore(Judge(), _retries); Complete(stars, score); }
+                    else Complete(1, 0f);
+                }
             }
         }
 
-        // ------------------------------------------------------------------ tô từng nét
+        // ------------------------------------------------------------------ vẽ theo hình mẫu
+
+        /// <summary>Chấm các nét hiện có; `judged` = các nét theo đúng thứ tự chỉ số trong verdict.StrayStrokes.</summary>
+        DrawingVerdict Judge(List<Stroke> judged = null)
+        {
+            judged ??= new List<Stroke>();
+            judged.Clear();
+            var pts = new List<List<Vector2>>();
+            foreach (var s in _drawing.Strokes)
+                if (s != null && s.IsAlive && s.Count > 0) { judged.Add(s); pts.Add(s.Points); }
+            return StrokeJudge.JudgeDrawing(pts, _targets, _size, (int)GameSettings.Current.difficulty);
+        }
 
         void OnStrokeEnded(Stroke stroke)
         {
-            if (Current != State.Tracing || _currentStroke >= _targets.Count) return;
-            var target = _targets[_currentStroke];
-            var v = StrokeJudge.Judge(stroke.Points, target, _tolerance, _coverage);
-            if (v.TooShort)
+            if (Current != State.Tracing) return;
+            _guide.ClearMissing();
+            UpdateProgress();
+        }
+
+        /// <summary>Gợi ý trên HUD: đã tô được bao nhiêu % hình mẫu (KHÔNG tự kết thúc màn).</summary>
+        void UpdateProgress()
+        {
+            if (Current != State.Tracing) return;
+            if (_drawing.Strokes.Count == 0) { _ui.SetHint("Bé vẽ theo hình mờ bên dưới, vẽ xong bấm ✓"); return; }
+            var v = Judge();
+            _ui.SetHint($"Đã tô được {Mathf.RoundToInt(v.Coverage * 100f)}% hình — vẽ xong bấm ✓");
+        }
+
+        void SubmitTrace()
+        {
+            if (_drawing.IsDrawing) _drawing.EndStroke(requireRelease: true);
+            if (_drawing.Strokes.Count == 0)
             {
-                _drawing.RemoveStroke(stroke);
+                _toast.Show("Bé hãy vẽ theo hình mẫu trước nhé!", 1.5f);
                 return;
             }
+            var judged = new List<Stroke>();
+            var v = Judge(judged);
             if (v.Passed)
             {
-                _accuracies.Add(v.Accuracy);
-                // Nắn nét bé vẽ cho khớp mẫu và tô xanh
-                stroke.SetColor(new Color(0.35f, 0.92f, 0.45f));
-                _beautifier.Morph(stroke, new ShapeResult { Type = ShapeType.Line, CleanPoints = new List<Vector2>(target) });
                 SoundFX.Instance?.Ding();
-                StrokePassed?.Invoke();
-                _currentStroke++;
-                _guide.SetCurrent(_currentStroke);
-                if (_currentStroke >= _targets.Count)
-                {
-                    var (score, stars) = StrokeJudge.LevelScore(_accuracies, _retries);
-                    Complete(stars, score);
-                }
-                else UpdateHint();
+                DrawingPassed?.Invoke();
+                var (score, stars) = StrokeJudge.LevelScore(v, _retries);
+                Complete(stars, score, v);
+                return;
             }
-            else
+
+            _retries++;
+            DrawingFailed?.Invoke();
+            SoundFX.Instance?.Fail();
+            int d = (int)GameSettings.Current.difficulty;
+            string msg;
+            if (v.Precision < GameConfig.TracePrecision[d] && v.StrayStrokes.Count > 0)
             {
-                _retries++;
-                StrokeFailed?.Invoke();
-                SoundFX.Instance?.Fail();
-                _toast.Show(GameConfig.Encourages[UnityEngine.Random.Range(0, GameConfig.Encourages.Length)], 1.5f, new Color(1f, 0.85f, 0.5f));
-                StartCoroutine(ShakeAndRemove(new List<Stroke> { stroke }));
+                // Nét lạc ra ngoài hình mẫu: rung rồi xóa, phần còn lại giữ nguyên
+                var stray = new List<Stroke>();
+                foreach (int i in v.StrayStrokes) stray.Add(judged[i]);
+                StartCoroutine(ShakeAndRemove(stray));
+                msg = "Có nét vẽ ra ngoài hình mẫu rồi — bé vẽ lại sát theo hình nhé!";
             }
+            else if (v.Precision < GameConfig.TracePrecision[d])
+                msg = "Bé vẽ lệch khỏi hình mẫu nhiều quá — bấm ↶ xóa nét lệch rồi vẽ lại nhé!";
+            else
+                msg = $"Bé mới tô được {Mathf.RoundToInt(v.Coverage * 100f)}% — tô tiếp phần màu cam nhé!";
+            if (v.MinStrokeCoverage < GameConfig.TraceCoverage[d]) _guide.HighlightMissing(v.Missing);
+            _toast.Show(msg, 2.5f, new Color(1f, 0.85f, 0.5f));
+            UpdateProgress();
         }
 
         /// <summary>Rung nhẹ: lệch ngang x = sin(40t)·0.15·(1−t) trong 0.45s, rồi mờ dần và xóa.</summary>
@@ -264,6 +299,7 @@ namespace VeCuChiTay.Play
                 yield return null;
             }
             foreach (var s in strokes) _drawing.RemoveStroke(s);
+            UpdateProgress();
         }
 
         // ------------------------------------------------------------------ màn tự viết
@@ -337,7 +373,7 @@ namespace VeCuChiTay.Play
 
         // ------------------------------------------------------------------ kết quả
 
-        void Complete(int stars, float score)
+        void Complete(int stars, float score, DrawingVerdict verdict = null)
         {
             Current = State.Result;
             _drawing.InputEnabled = false;
@@ -349,7 +385,9 @@ namespace VeCuChiTay.Play
 
             string praise = GameConfig.Praises[UnityEngine.Random.Range(0, GameConfig.Praises.Length)];
             string detail = Level.Type == LevelType.Trace
-                ? $"Điểm: {score:0}   ·   Vẽ lại: {_retries} lần"
+                ? (verdict != null
+                    ? $"Điểm: {score:0}   ·   Tô đủ {verdict.Coverage * 100f:0}%   ·   Sát mẫu {verdict.Precision * 100f:0}%   ·   Bấm ✓ lại: {_retries} lần"
+                    : $"Điểm: {score:0}")
                 : $"Đúng {RecognitionPipeline.DisplayOf(Level.TargetId).ToLower()}!   ·   Độ giống: {score:0}%";
             if (record) detail += "   ·   <color=#FFD633>Kỷ lục mới!</color>";
             if (newStickers.Count > 0) detail += $"\n<color=#7CF08A>Bé được sticker mới: {newStickers[0].Name}!</color>";
