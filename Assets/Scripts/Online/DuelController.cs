@@ -202,7 +202,7 @@ namespace VeCuChiTay.Online
             _lobby.Hide();
             _drawing.ClearAll();
             _drawing.InputEnabled = false;
-            _drawing.CurrentColor = UITheme.Bright[4];
+            _drawing.CurrentColor = KidPalette.Blue;
             _drawing.CurrentWidth = 0.14f;
             _sent.Clear();
             _pings.Clear();
@@ -326,19 +326,21 @@ namespace VeCuChiTay.Online
             var me = r.Find(_session.MyUserId) ?? (r.players.Count > 0 ? r.players[0] : null);
             var opp = me != null ? r.Other(me.userId) : null;
             bool won = !r.draw && me != null && r.winner == me.userId;
-            string title = r.draw ? "HÒA!" : won ? "BÉ THẮNG!" : "THUA RỒI!";
-            Color color = r.draw ? UITheme.Bright[2] : won ? UITheme.Bright[3] : UITheme.Bright[0];
+            // Lời với trẻ: luôn động viên, không bao giờ "Thua"
+            string title = r.draw ? "Hòa nhau rồi!" : won ? "Bé thắng rồi!" : "Gần được rồi! Thử lại nhé!";
+            Color color = r.draw ? KidPalette.Yellow : won ? KidPalette.Green : KidPalette.Orange;
             string Recog(DuelResultPlayer p) => p == null ? "—" : p.recognized ? $"AI nhận ra lúc {p.firstRecognizedMs / 1000f:0.0}s" : "AI chưa nhận ra";
             string detail = r.reason == "opponent_left" ? "Đối thủ đã rời trận.\n" : r.reason == "ai_unavailable" ? "Máy chủ AI gặp sự cố — tính hòa.\n" : "";
             detail += $"Đề: {r.prompt?.vi}   ·   Bé: {Recog(me)} ({(me?.finalProb ?? 0) * 100f:0}%)   ·   {opp?.name}: {Recog(opp)} ({(opp?.finalProb ?? 0) * 100f:0}%)";
             if (me != null && !r.offline)
-                detail += $"\nĐiểm hạng: {me.rankBefore} → <b>{me.rankAfter}</b> ({(me.delta >= 0 ? "+" : "")}{me.delta})";
+                detail += $"\nĐiểm hạng: {me.rankBefore} thành <b>{me.rankAfter}</b> ({(me.delta >= 0 ? "+" : "")}{me.delta})";
             if (r.offline) detail += "\n<size=26>(Trận offline với bot — không tính điểm hạng)</size>";
 
             var mine = me != null && me.strokes.Count > 0 ? DuelJson.ToPoints(me.strokes) : StrokeSpace.ToNet(FreeDrawMode.CollectPoints(_drawing.Strokes), _area);
             var theirs = opp != null ? DuelJson.ToPoints(opp.strokes) : new List<List<Vector2>>();
             _ui.SetStatus("");
-            void ShowUi() => _ui.ShowResult(title, color, detail, mine, me?.name ?? "Bé", theirs, opp != null ? opp.name : "Đối thủ", "Đấu tiếp", "Sảnh");
+            int winner = r.draw ? -1 : won ? 0 : 1;   // bục + vương miện cho người thắng
+            void ShowUi() => _ui.ShowResult(title, color, detail, mine, me?.name ?? "Bé", theirs, opp != null ? opp.name : "Đối thủ", "Đấu tiếp", "Sảnh", winner);
             if (Celebrate == null || !Celebrate(r, me?.userId, ShowUi)) ShowUi();
             if (won) { _confetti.Play(); SoundFX.Instance?.Stars(3); }
             else if (r.draw) SoundFX.Instance?.Stars(1);

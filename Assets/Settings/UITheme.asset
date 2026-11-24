@@ -12,29 +12,32 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e93d9a54e541349388f71e4d365e1974, type: 3}
   m_Name: UITheme
   m_EditorClassIdentifier: VeCuChiTay::VeCuChiTay.UI.UIThemeAsset
-  panel: {r: 0.15, g: 0.19, b: 0.32, a: 0.95}
-  overlay: {r: 0, g: 0, b: 0, a: 0.6}
-  buttonNormal: {r: 0.24, g: 0.52, b: 0.96, a: 1}
-  buttonHover: {r: 0.42, g: 0.68, b: 1, a: 1}
-  buttonSelected: {r: 0.25, g: 0.78, b: 0.42, a: 1}
-  buttonDisabled: {r: 0.35, g: 0.38, b: 0.45, a: 0.75}
-  text: {r: 1, g: 1, b: 1, a: 1}
-  textDim: {r: 0.78, g: 0.82, b: 0.92, a: 1}
-  accent: {r: 1, g: 0.82, b: 0.22, a: 1}
-  dwellRing: {r: 0.4, g: 0.95, b: 1, a: 1}
+  panel: {r: 1, g: 1, b: 1, a: 1}
+  overlay: {r: 0.17, g: 0.2, b: 0.32, a: 0.55}
+  buttonNormal: {r: 0.23921569, g: 0.6627451, b: 0.9882353, a: 1}
+  buttonHover: {r: 0.39137256, g: 0.7301961, b: 0.99058825, a: 1}
+  buttonSelected: {r: 0.29803923, g: 0.8156863, b: 0.49019608, a: 1}
+  buttonDisabled: {r: 0.72156864, g: 0.7529412, b: 0.8, a: 1}
+  text: {r: 0.16862746, g: 0.1764706, b: 0.25882354, a: 1}
+  textDim: {r: 0.2901961, g: 0.30588236, b: 0.4117647, a: 1}
+  accent: {r: 1, g: 0.5411765, b: 0.23921569, a: 1}
+  dwellRing: {r: 1, g: 0.5411765, b: 0.23921569, a: 1}
+  primary: {r: 1, g: 0.5411765, b: 0.23921569, a: 1}
+  buttonText: {r: 1, g: 1, b: 1, a: 1}
   bright:
-  - {r: 1, g: 0.36, b: 0.42, a: 1}
-  - {r: 1, g: 0.6, b: 0.2, a: 1}
-  - {r: 1, g: 0.83, b: 0.2, a: 1}
-  - {r: 0.36, g: 0.85, b: 0.42, a: 1}
-  - {r: 0.25, g: 0.72, b: 1, a: 1}
-  - {r: 0.62, g: 0.45, b: 1, a: 1}
-  - {r: 1, g: 0.45, b: 0.8, a: 1}
-  font: {fileID: 10102, guid: 0000000000000000e000000000000000, type: 0}
+  - {r: 1, g: 0.5411765, b: 0.23921569, a: 1}
+  - {r: 0.23921569, g: 0.6627451, b: 0.9882353, a: 1}
+  - {r: 0.29803923, g: 0.8156863, b: 0.49019608, a: 1}
+  - {r: 1, g: 0.8235294, b: 0.24705882, a: 1}
+  - {r: 1, g: 0.43529412, b: 0.64705884, a: 1}
+  - {r: 0.60784316, g: 0.41960785, b: 1, a: 1}
+  - {r: 1, g: 0.41960785, b: 0.41960785, a: 1}
+  font: {fileID: 12800000, guid: b8b323c97e4ec4c8a9bd1469483b2967, type: 3}
+  titleFont: {fileID: 12800000, guid: eeef7f4ed318f490a9e90a2cc282108a, type: 3}
   fontScale: 1
-  fontSmall: 22
-  fontNormal: 30
-  fontLarge: 48
+  fontSmall: 26
+  fontNormal: 34
+  fontLarge: 52
   fontHuge: 160
   white: {fileID: 21300000, guid: f14c46f302ec84e859b542c5108702e0, type: 3}
   roundedRect: {fileID: 21300000, guid: b2d8e3b6295784e2e809b73e9c9bced9, type: 3}
@@ -43,6 +46,112 @@ MonoBehaviour:
   star: {fileID: 21300000, guid: cb008d9cfb6aa4635a242f9ec2f876a0, type: 3}
   triangle: {fileID: 21300000, guid: 37f1be3669f76476daca4e8833652fdc, type: 3}
   icons:
+  - name: Candy
+    sprite: {fileID: 21300000, guid: 8fb84fcc0f9ff44999fe00b36d1f86e8, type: 3}
+  - name: CandyCircle
+    sprite: {fileID: 21300000, guid: 3fc8c18428c7c4409813c79d1a5d76dd, type: 3}
+  - name: Card
+    sprite: {fileID: 21300000, guid: 3739a3a956c594bfdb90be3fe0f6e5f9, type: 3}
+  - name: CardRim
+    sprite: {fileID: 21300000, guid: 006bc2d44abdb4efdb9f0cd26cf49a31, type: 3}
+  - name: Panel
+    sprite: {fileID: 21300000, guid: 36f0758124cfd4afaa37f17c4eb6a767, type: 3}
+  - name: Bubble
+    sprite: {fileID: 21300000, guid: 822e20745f8e34c6c93a2ae4decf8182, type: 3}
+  - name: BubbleTail
+    sprite: {fileID: 21300000, guid: 45f3ddbc8a4664bd0b4654ae0d419e1f, type: 3}
+  - name: Pill
+    sprite: {fileID: 21300000, guid: 0155e489494254466aedb68457edb3bf, type: 3}
+  - name: PillOutlined
+    sprite: {fileID: 21300000, guid: bbd2fdab7fe9248049ef85a5c2c65ee9, type: 3}
+  - name: StarGold
+    sprite: {fileID: 21300000, guid: 34fff9ac664964e1fb459869bb3e43b0, type: 3}
+  - name: StarEmpty
+    sprite: {fileID: 21300000, guid: 12f5bd044d6bc4dd2a567903405d501b, type: 3}
+  - name: LockBadge
+    sprite: {fileID: 21300000, guid: 831ff262e2cd745cea2c4e147eec4501, type: 3}
+  - name: Crown
+    sprite: {fileID: 21300000, guid: 289c1a7af159a4edf9e086964fd60426, type: 3}
+  - name: Cloud
+    sprite: {fileID: 21300000, guid: 7d6bcfb86656447b499a61de59a72128, type: 3}
+  - name: Sky
+    sprite: {fileID: 21300000, guid: 181c1e88b08a040f1b665640d3cbee1a, type: 3}
+  - name: Balloon
+    sprite: {fileID: 21300000, guid: 5589daa78c2544defa0d47796cf65a06, type: 3}
+  - name: Shine
+    sprite: {fileID: 21300000, guid: 09273ac02d549498ba1d2e082dfd327d, type: 3}
+  - name: Basket
+    sprite: {fileID: 21300000, guid: 26e584bb8ed604458a745844cb121058, type: 3}
+  - name: Paper
+    sprite: {fileID: 21300000, guid: 267d6e1cf62664040804a398cd4f464a, type: 3}
+  - name: Tape
+    sprite: {fileID: 21300000, guid: ffd3c5279523744c5b190a0d2c67d5bf, type: 3}
+  - name: Crayon
+    sprite: {fileID: 21300000, guid: 84221048cb4794a45965d316f698f5b0, type: 3}
+  - name: PathDot
+    sprite: {fileID: 21300000, guid: 3f1a241d231eb43ac89aa5f0315aa74a, type: 3}
+  - name: RadarRings
+    sprite: {fileID: 21300000, guid: 3326dfe93d0f74b63b5475535388fdf3, type: 3}
+  - name: RadarSweep
+    sprite: {fileID: 21300000, guid: 653dce6902895406391c3b48a2b19898, type: 3}
+  - name: SwitchKnob
+    sprite: {fileID: 21300000, guid: 32c0b68303a9344e48a2c7bfc59ff30f, type: 3}
+  - name: RingTrack
+    sprite: {fileID: 21300000, guid: 74812ce8bf9474572b8fa0a4b1b5edd9, type: 3}
+  - name: RingFill
+    sprite: {fileID: 21300000, guid: 46adeae899d5b480b98afe63f0f9fe74, type: 3}
+  - name: Island
+    sprite: {fileID: 21300000, guid: 6865aa4c3254e44bd8ef0a59b7fc414b, type: 3}
+  - name: Podium
+    sprite: {fileID: 21300000, guid: 52b5afa80fa9f4ff4ba8c431a71a3521, type: 3}
+  - name: Bi_Body
+    sprite: {fileID: 21300000, guid: fea9b7ff2e27b457e96e0a742ec22a2f, type: 3}
+  - name: Bi_Arms_Down
+    sprite: {fileID: 21300000, guid: 252d2c36a3204496388f8ad9cf092f8f, type: 3}
+  - name: Bi_Arms_Up
+    sprite: {fileID: 21300000, guid: 4eb401280d97d40acae6436d95bfbecd, type: 3}
+  - name: Bi_Arms_Out
+    sprite: {fileID: 21300000, guid: 184072b1eead54ef08accb9c1874452a, type: 3}
+  - name: Bi_Arms_Droop
+    sprite: {fileID: 21300000, guid: d57ae3f4b0736463cb2a0e3ffcd2e335, type: 3}
+  - name: Bi_Arms_Wave
+    sprite: {fileID: 21300000, guid: f9d8bdad3909e4cf7a52a9e01585d21b, type: 3}
+  - name: Bi_Eyes_Open
+    sprite: {fileID: 21300000, guid: ca12740146f77452886be2483120f5e6, type: 3}
+  - name: Bi_Eyes_Closed
+    sprite: {fileID: 21300000, guid: 68ecad8dc4adc47dda38d838279814f6, type: 3}
+  - name: Bi_Eyes_Wide
+    sprite: {fileID: 21300000, guid: a38d7731031764a97bcd19b01889974a, type: 3}
+  - name: Bi_Eyes_Sad
+    sprite: {fileID: 21300000, guid: 39a9691553e7e4e558e352847e8a7f9f, type: 3}
+  - name: Bi_Mouth_Smile
+    sprite: {fileID: 21300000, guid: c0b6a3862c15f4b519af09742c7cc4af, type: 3}
+  - name: Bi_Mouth_Open
+    sprite: {fileID: 21300000, guid: f92d189400692439189981ae357235b9, type: 3}
+  - name: Bi_Mouth_O
+    sprite: {fileID: 21300000, guid: 98783635d71b945399f1a676714b62dd, type: 3}
+  - name: Bi_Mouth_Frown
+    sprite: {fileID: 21300000, guid: cff8fb2095d1c4434b28b8a0ce67284b, type: 3}
+  - name: avatar_cat
+    sprite: {fileID: 21300000, guid: d39379690587f42e08d6f114ce2c7e2d, type: 3}
+  - name: avatar_fish
+    sprite: {fileID: 21300000, guid: bf218bc98d8af4963b753cfa3719d2e0, type: 3}
+  - name: avatar_chick
+    sprite: {fileID: 21300000, guid: f263d419e37404d72bc680afed956c9d, type: 3}
+  - name: avatar_rabbit
+    sprite: {fileID: 21300000, guid: ff3168249eba44d9e9f9ff7befc4c716, type: 3}
+  - name: avatar_turtle
+    sprite: {fileID: 21300000, guid: e02c5f2dc9af240c88ba84ba33ebdf93, type: 3}
+  - name: avatar_snail
+    sprite: {fileID: 21300000, guid: 18ab0862984ac4eb2be855ade0786781, type: 3}
+  - name: avatar_butterfly
+    sprite: {fileID: 21300000, guid: 9bac0f13800d042619d63355cf75b933, type: 3}
+  - name: avatar_bird
+    sprite: {fileID: 21300000, guid: 95eb49198e8b14690a771adeb85996e2, type: 3}
+  - name: avatar_crab
+    sprite: {fileID: 21300000, guid: 9a8a49fd6ba0d43d5871bf2a85f63fc0, type: 3}
+  - name: avatar_caterpillar
+    sprite: {fileID: 21300000, guid: 078354e725d3c469daa8ff7b8174c930, type: 3}
   - name: undo
     sprite: {fileID: 21300000, guid: 984f10b88b9f54be88579a049ebc29c8, type: 3}
   - name: trash
@@ -107,6 +216,28 @@ MonoBehaviour:
     sprite: {fileID: 21300000, guid: 0124dc980618b4659b22c8cc07b3b930, type: 3}
   - name: user
     sprite: {fileID: 21300000, guid: 72ffd11a9914d4483b85902c561b4847, type: 3}
+  - name: pencil
+    sprite: {fileID: 21300000, guid: 9d815f2a5980c45658ac44db22194065, type: 3}
+  - name: eraser
+    sprite: {fileID: 21300000, guid: 35f8f13e8be6743fcbd06827a2a78144, type: 3}
+  - name: save
+    sprite: {fileID: 21300000, guid: 28f4d537c23a54eee9e4e5e24b41cbda, type: 3}
+  - name: bolt
+    sprite: {fileID: 21300000, guid: 6f744e3273adf40da9535bb945022cab, type: 3}
+  - name: gift
+    sprite: {fileID: 21300000, guid: d9cf455676fd146fdbe2115270ade544, type: 3}
+  - name: music_on
+    sprite: {fileID: 21300000, guid: d27fa844094a341d2b1b0f721e9157d6, type: 3}
+  - name: music_off
+    sprite: {fileID: 21300000, guid: f2fe22803f05e4307bcb31813f1fa906, type: 3}
+  - name: motion
+    sprite: {fileID: 21300000, guid: 9c499e5bb78d843ca999d7a12bb14dbc, type: 3}
+  - name: vibrate
+    sprite: {fileID: 21300000, guid: e271c4b027cc34afbb3d937fa35c3cad, type: 3}
+  - name: more
+    sprite: {fileID: 21300000, guid: f710cdd1a3a754a6a85ee3b142bb83e5, type: 3}
+  - name: map
+    sprite: {fileID: 21300000, guid: 2cf62b582cc204e2aad0cbafce3a4e5a, type: 3}
   - name: theme_upper
     sprite: {fileID: 21300000, guid: 92b46b5fba9394c2ab70de134ee791d8, type: 3}
   - name: theme_vietnamese

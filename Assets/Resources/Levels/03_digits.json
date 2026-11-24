@@ -1,7 +1,7 @@
 {
  "id": "digits",
  "name": "Chữ số",
- "color": "#FFC928",
+ "color": "#FFD23F",
  "icon": "glyph:D:5",
  "order": 3,
  "levels": [

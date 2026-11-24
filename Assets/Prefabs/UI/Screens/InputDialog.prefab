@@ -60,7 +60,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0, g: 0, b: 0, a: 0.75}
+  m_Color: {r: 0.17, g: 0.2, b: 0.32, a: 0.55}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -161,7 +161,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Text
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 0.55, b: 0.5, a: 1}
+  m_Color: {r: 0.77254903, g: 0.1882353, b: 0.1882353, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -169,12 +169,12 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_FontData:
-    m_Font: {fileID: 10102, guid: 0000000000000000e000000000000000, type: 0}
-    m_FontSize: 30
+    m_Font: {fileID: 12800000, guid: eeef7f4ed318f490a9e90a2cc282108a, type: 3}
+    m_FontSize: 32
     m_FontStyle: 0
     m_BestFit: 1
-    m_MinSize: 15
-    m_MaxSize: 30
+    m_MinSize: 16
+    m_MaxSize: 32
     m_Alignment: 4
     m_AlignByGeometry: 0
     m_RichText: 1
@@ -196,8 +196,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: VeCuChiTay::VeCuChiTay.UI.ThemedGraphic
   color: 0
   themeFont: 1
-  fontSize: 2
-  baseSize: 30
+  fontSize: 5
+  fontRole: 1
+  baseSize: 32
 --- !u!114 &4305038714020393041
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -218,6 +219,99 @@ MonoBehaviour:
   m_FlexibleWidth: -1
   m_FlexibleHeight: -1
   m_LayoutPriority: 1
+--- !u!1 &3333880863213299158
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2587086141584900829}
+  - component: {fileID: 314771198807092340}
+  - component: {fileID: 5259937386529843463}
+  - component: {fileID: 4509722862135984806}
+  m_Layer: 0
+  m_Name: LockBadge
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &2587086141584900829
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3333880863213299158}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 3252918849281328737}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 1}
+  m_AnchorMax: {x: 0.5, y: 1}
+  m_AnchoredPosition: {x: 0, y: 46}
+  m_SizeDelta: {x: 110, y: 110}
+  m_Pivot: {x: 0.5, y: 1}
+--- !u!222 &314771198807092340
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3333880863213299158}
+  m_CullTransparentMesh: 1
+--- !u!114 &5259937386529843463
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3333880863213299158}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
+  m_Material: {fileID: 0}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 0
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Sprite: {fileID: 21300000, guid: 831ff262e2cd745cea2c4e147eec4501, type: 3}
+  m_Type: 0
+  m_PreserveAspect: 1
+  m_FillCenter: 1
+  m_FillMethod: 4
+  m_FillAmount: 1
+  m_FillClockwise: 1
+  m_FillOrigin: 0
+  m_UseSpriteMesh: 0
+  m_PixelsPerUnitMultiplier: 1
+--- !u!114 &4509722862135984806
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3333880863213299158}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f3ba985ec7fe84af38cd73f99536c92b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: VeCuChiTay::VeCuChiTay.UI.ThemedGraphic
+  color: 0
+  themeFont: 1
+  fontSize: 0
+  fontRole: 0
+  baseSize: 0
 --- !u!1 &4144404576301395785
 GameObject:
   m_ObjectHideFlags: 0
@@ -406,7 +500,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: -48, y: -12}
+  m_SizeDelta: {x: -68, y: -12}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &2049132438096078051
 CanvasRenderer:
@@ -429,7 +523,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Text
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 0.16862746, g: 0.1764706, b: 0.25882354, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -437,12 +531,12 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_FontData:
-    m_Font: {fileID: 10102, guid: 0000000000000000e000000000000000, type: 0}
-    m_FontSize: 36
+    m_Font: {fileID: 12800000, guid: b8b323c97e4ec4c8a9bd1469483b2967, type: 3}
+    m_FontSize: 38
     m_FontStyle: 0
     m_BestFit: 0
-    m_MinSize: 18
-    m_MaxSize: 36
+    m_MinSize: 19
+    m_MaxSize: 38
     m_Alignment: 3
     m_AlignByGeometry: 0
     m_RichText: 0
@@ -465,7 +559,8 @@ MonoBehaviour:
   color: 7
   themeFont: 1
   fontSize: 5
-  baseSize: 36
+  fontRole: 2
+  baseSize: 38
 --- !u!1 &5099947488601657119
 GameObject:
   m_ObjectHideFlags: 0
@@ -478,6 +573,7 @@ GameObject:
   - component: {fileID: 8356808862448990133}
   - component: {fileID: 928236817293207185}
   - component: {fileID: 1961328615926113073}
+  - component: {fileID: 122784518785455806}
   - component: {fileID: 1325511014470111757}
   m_Layer: 0
   m_Name: TitleText
@@ -526,7 +622,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Text
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 0.82, b: 0.22, a: 1}
+  m_Color: {r: 0.16862746, g: 0.1764706, b: 0.25882354, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -534,12 +630,12 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_FontData:
-    m_Font: {fileID: 10102, guid: 0000000000000000e000000000000000, type: 0}
-    m_FontSize: 52
-    m_FontStyle: 1
+    m_Font: {fileID: 12800000, guid: eeef7f4ed318f490a9e90a2cc282108a, type: 3}
+    m_FontSize: 56
+    m_FontStyle: 0
     m_BestFit: 1
-    m_MinSize: 26
-    m_MaxSize: 52
+    m_MinSize: 28
+    m_MaxSize: 56
     m_Alignment: 4
     m_AlignByGeometry: 0
     m_RichText: 1
@@ -559,10 +655,26 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f3ba985ec7fe84af38cd73f99536c92b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: VeCuChiTay::VeCuChiTay.UI.ThemedGraphic
-  color: 9
+  color: 7
   themeFont: 1
   fontSize: 5
-  baseSize: 52
+  fontRole: 1
+  baseSize: 56
+--- !u!114 &122784518785455806
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5099947488601657119}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cfabb0440166ab443bba8876756fdfa9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Shadow
+  m_EffectColor: {r: 1, g: 1, b: 1, a: 0.75}
+  m_EffectDistance: {x: 0, y: -3}
+  m_UseGraphicAlpha: 1
 --- !u!114 &1325511014470111757
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -656,7 +768,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: -48, y: -12}
+  m_SizeDelta: {x: -68, y: -12}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &1750876164539829905
 CanvasRenderer:
@@ -679,7 +791,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Text
   m_Material: {fileID: 0}
-  m_Color: {r: 0.78, g: 0.82, b: 0.92, a: 1}
+  m_Color: {r: 0.2901961, g: 0.30588236, b: 0.4117647, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -687,9 +799,9 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_FontData:
-    m_Font: {fileID: 10102, guid: 0000000000000000e000000000000000, type: 0}
+    m_Font: {fileID: 12800000, guid: b8b323c97e4ec4c8a9bd1469483b2967, type: 3}
     m_FontSize: 34
-    m_FontStyle: 2
+    m_FontStyle: 0
     m_BestFit: 0
     m_MinSize: 17
     m_MaxSize: 34
@@ -715,6 +827,7 @@ MonoBehaviour:
   color: 8
   themeFont: 1
   fontSize: 5
+  fontRole: 2
   baseSize: 34
 --- !u!1 &6754594237959151555
 GameObject:
@@ -779,14 +892,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 0.12}
+  m_Color: {r: 0.93333334, g: 0.95686275, b: 0.98039216, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: b2d8e3b6295784e2e809b73e9c9bced9, type: 3}
+  m_Sprite: {fileID: 21300000, guid: bbd2fdab7fe9248049ef85a5c2c65ee9, type: 3}
   m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -811,6 +924,7 @@ MonoBehaviour:
   color: 0
   themeFont: 1
   fontSize: 0
+  fontRole: 0
   baseSize: 0
 --- !u!114 &5363571476726647636
 MonoBehaviour:
@@ -912,7 +1026,7 @@ GameObject:
   - component: {fileID: 2897365295043379175}
   - component: {fileID: 231181087333608176}
   - component: {fileID: 6443619351287692452}
-  - component: {fileID: 7423957336365935356}
+  - component: {fileID: 4628453181485925988}
   m_Layer: 0
   m_Name: Panel
   m_TagString: Untagged
@@ -932,6 +1046,7 @@ RectTransform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
+  - {fileID: 2587086141584900829}
   - {fileID: 950997277137697023}
   m_Father: {fileID: 1537702136607054931}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -961,14 +1076,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.15, g: 0.19, b: 0.32, a: 0.95}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: b2d8e3b6295784e2e809b73e9c9bced9, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 36f0758124cfd4afaa37f17c4eb6a767, type: 3}
   m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -993,8 +1108,9 @@ MonoBehaviour:
   color: 1
   themeFont: 1
   fontSize: 0
+  fontRole: 0
   baseSize: 0
---- !u!114 &7423957336365935356
+--- !u!114 &4628453181485925988
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -1056,6 +1172,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: VeCuChiTay::VeCuChiTay.UI.InputDialog
   _root: {fileID: 1537702136607054931}
+  _panel: {fileID: 3252918849281328737}
   _title: {fileID: 928236817293207185}
   _message: {fileID: 5577954455709636405}
   _error: {fileID: 476771309328182259}
@@ -1120,7 +1237,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Text
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 0.16862746, g: 0.1764706, b: 0.25882354, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -1128,12 +1245,12 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_FontData:
-    m_Font: {fileID: 10102, guid: 0000000000000000e000000000000000, type: 0}
-    m_FontSize: 38
+    m_Font: {fileID: 12800000, guid: eeef7f4ed318f490a9e90a2cc282108a, type: 3}
+    m_FontSize: 40
     m_FontStyle: 0
     m_BestFit: 1
-    m_MinSize: 19
-    m_MaxSize: 38
+    m_MinSize: 20
+    m_MaxSize: 40
     m_Alignment: 4
     m_AlignByGeometry: 0
     m_RichText: 1
@@ -1156,7 +1273,8 @@ MonoBehaviour:
   color: 7
   themeFont: 1
   fontSize: 5
-  baseSize: 38
+  fontRole: 1
+  baseSize: 40
 --- !u!114 &1817767998628931248
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1271,19 +1389,19 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2718797753588779935, guid: 1942b111c916e41418a0dd84bb44a092, type: 3}
       propertyPath: m_Color.b
-      value: 0.42
+      value: 0.49019608
       objectReference: {fileID: 0}
     - target: {fileID: 2718797753588779935, guid: 1942b111c916e41418a0dd84bb44a092, type: 3}
       propertyPath: m_Color.g
-      value: 0.85
+      value: 0.8156863
       objectReference: {fileID: 0}
     - target: {fileID: 2718797753588779935, guid: 1942b111c916e41418a0dd84bb44a092, type: 3}
       propertyPath: m_Color.r
-      value: 0.36
+      value: 0.29803923
       objectReference: {fileID: 0}
     - target: {fileID: 4773028325485408834, guid: 1942b111c916e41418a0dd84bb44a092, type: 3}
       propertyPath: _normalRole
-      value: 103
+      value: 5
       objectReference: {fileID: 0}
     - target: {fileID: 4773028325485408834, guid: 1942b111c916e41418a0dd84bb44a092, type: 3}
       propertyPath: _customNormal
@@ -1291,15 +1409,15 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4773028325485408834, guid: 1942b111c916e41418a0dd84bb44a092, type: 3}
       propertyPath: _normalColor.b
-      value: 0.42
+      value: 0.49019608
       objectReference: {fileID: 0}
     - target: {fileID: 4773028325485408834, guid: 1942b111c916e41418a0dd84bb44a092, type: 3}
       propertyPath: _normalColor.g
-      value: 0.85
+      value: 0.8156863
       objectReference: {fileID: 0}
     - target: {fileID: 4773028325485408834, guid: 1942b111c916e41418a0dd84bb44a092, type: 3}
       propertyPath: _normalColor.r
-      value: 0.36
+      value: 0.29803923
       objectReference: {fileID: 0}
     - target: {fileID: 5563713139079048356, guid: 1942b111c916e41418a0dd84bb44a092, type: 3}
       propertyPath: baseSize

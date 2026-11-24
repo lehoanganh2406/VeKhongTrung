@@ -516,3 +516,75 @@ CNN tự train chấm thắng thua (phía server).
 - Test: EditMode `HandSlotAssignerTests` (6), `BlazeHandTests` thêm SelectPalms/SameHand + `Tracker_TwoHands_MatchesOnnxRuntime`
   (UnityOnly); PlayMode `TwoHandDrawingTests` (nguồn giả: 2 nét cùng lúc, đổi thứ tự tay không nối nhầm, tắt hai tay → 1 nét);
   Python `test_packet_two_hands`, `test_hand_ids`.
+
+---
+
+# Nâng cấp v6: Giao diện trẻ em "Thế giới bút màu trên bầu trời" (UI: kid-friendly redesign)
+
+Chỉ đổi lớp UI/visual, logic game giữ nguyên. UI vẫn là prefab sinh bởi SceneGenerator, dùng UITheme, responsive.
+
+## Thành phần mới — `Assets/Scripts/UI/Kid/`
+- `KidCanvas`: bộ vẽ MÀU bằng SDF (khoảng cách có dấu, d<0 trong; độ phủ = clamp(0.5−d)), viền "bút sáp" = nhiễu giá trị
+  (C# thuần, KHÔNG Mathf.PerlinNoise — chạy được ngoài Unity), FillOutlined, SoftShadow, hình: Circle/Ellipse/RoundRect/Capsule/
+  Polygon/RoundPolygon/Star/Arc + Union/Subtract/Intersect/Grow/Move. Gốc dưới-trái, pixel.
+- `KidArt`: sprite giao diện (Specs: tên, cỡ, PPU 200 = vẽ ×2, border 9-slice). Sprite tô màu được vẽ THANG XÁM (mặt 0.93,
+  đáy 0.78, viền 0.62) → Image.color nhân vào: Candy (nút kẹo dẻo: đáy lệch 8 đv, bo 28, viền 5), CandyCircle, Card/CardRim/
+  Panel (bóng mềm baked), Bubble/BubbleTail, Pill/PillOutlined, StarGold/StarEmpty, LockBadge, Crown, Cloud, Sky, Balloon/Shine/
+  Basket, Island, Paper/Tape, Crayon (9-slice ngang), PathDot, RadarRings/Sweep, SwitchKnob, RingTrack/RingFill, Podium.
+  `KidArt.Get(name)` = PNG trong theme (icons theo tên) nếu có, không thì vẽ code. `KidArt.CandyLip/Radius/Outline` dùng để
+  căn chữ/biểu tượng lên MẶT nút.
+- `MascotArt` (Bi Bút Chì, 256×384, lớp chồng khít: Bi_Body, Bi_Arms_{Down,Up,Out,Droop,Wave}, Bi_Eyes_{Open,Closed,Wide,Sad},
+  Bi_Mouth_{Smile,Open,O,Frown}; `Layers(mood)`), `MascotView` (Create(parent,name,height,bubbleSide,width): Rig gốc ở chân,
+  SetMood/Say/Jump, chớp mắt 2.5–5s, thở ±2%, Cheer nhún liên tục; Giảm chuyển động → đứng yên). `AvatarArt` (10 avatar
+  con vật trùng AVATARS máy chủ, "avatar_<id>"); `AvatarIcons.Get` ưu tiên AvatarArt.
+- `KidPalette` (màu đặc tả + Luminance/Contrast WCAG, NeedsDarkText), `KidUI` (Title chữ mực + bóng trắng, Rainbow/RainbowTitle
+  chữ nhiều màu viền mực, RoundButton, PillButton icon+chữ, StarCounter, StarRow/SetStars, EmptyState Bi + 1 nút), `KidToggle`.
+- `UITween` (runner ẩn, dt theo realtimeSinceStartup; Run/Loop/Stop; PopIn easeOutBack 0.3s, StaggerIn 0.05s, SlideFadeIn
+  (nhớ vị trí nhà lần đầu), Squash/Bounce, Float(rt, amp, period, phase, home)). `Ease` (OutBack, InOutSine, OutBounce...).
+  `UITween.ReduceMotion` = GameSettings.reduceMotion.
+- `SkyBackdrop` (world, con camera chính: trời −1000, mây −990 trôi), `PaperSheet` (world, −50: hiện khi DrawingManager
+  InputEnabled / còn nét / GuideRenderer.HasGuide; phủ PlayArea.ContentRect + băng dính).
+
+## Thay đổi hệ thống
+- Theme: `UIThemeDefaults` = bảng màu trẻ em (Panel trắng, Text #2B2D42, ButtonNormal xanh dương, Primary cam, Selected xanh lá,
+  Disabled #B8C0CC, Bright = [Cam, Xanh dương, Xanh lá, Vàng, Hồng, Tím, Đỏ dịu] — THỨ TỰ KHÁC trước, đừng dùng chỉ số Bright
+  để chọn ý nghĩa, dùng KidPalette). Thêm `primary`, `buttonText`, `titleFont`; cỡ chữ 26/34/52/160.
+  ThemedGraphic `fontRole` (Auto: đậm hoặc ≥40 → tiêu đề Baloo 2, còn lại Nunito; font thật → bỏ FontStyle.Bold giả).
+- Font: `Assets/Fonts/Baloo2-ExtraBold.ttf`, `Nunito-Bold.ttf` (OFL, tách từ font biến thiên bằng fontTools). KHÔNG có ✓ ★ ☆
+  (Nunito không có →): chuỗi hiển thị dùng chữ thay ký hiệu.
+- `UIFactory.BuildButton` = nút kẹo dẻo (sprite Candy, chữ Baloo trắng viền mực, offset theo CandyLip); `CreateRoundedPanel` =
+  sprite Panel; `CreateCard(parent,name,rim)`; `AddShadow` = viền mực 3 đv; `AddSoftShadow`. `TitleFont`, `HasCustomFonts`.
+- `DwellButton`: AutoContrast (chữ/biểu tượng trắng+viền hoặc mực theo độ sáng nền; ContrastIcon=false cho ảnh màu), lún/nảy
+  kẹo dẻo + HoverScale, `HoldSeconds` (giữ để kích hoạt, vòng HoldRing; click nhanh bị bỏ qua) — Xóa hết, Làm lại, Thoát, AR xóa.
+- Cổng phụ huynh trước Cài đặt (`InputDialog.ShowParentGate` trong GameScene; test trả lời `InputDialog.ExpectedAnswer`).
+- `PlayArea`: dải phủ ≥90% bề ngang chỉ khoét mép trên/dưới, cột ≥90% chiều cao chỉ khoét trái/phải (sửa lỗi HUD bị coi là cột trái).
+- `ScrollArea.Create` chỉ đặt ContentSizeFitter khi tạo mới (giữ cấu hình cuộn ngang `ConfigureHorizontal` của prefab).
+- Màu nét/thế giới: GameConfig.Palette = 8 bút sáp trên giấy trắng (mặc định xanh dương), Guide = xanh xám
+  (`GuideRenderer.GuideColor`), nền camera xanh nhạt, Stage3D nền trời. Màu chủ đề JSON theo đặc tả (generate_levels.py).
+- Lời với trẻ: không bao giờ "Thua" — "Gần được rồi! Thử lại nhé!", lịch sử "Cố lên".
+- SoundFX: Pop (click), Ting (Ding), StarNote(i) Đô–Mi–Son, nhạc nền Music() lặp (GameSettings.musicOn); Haptics khi đạt ≥1 sao.
+- GameSettings: `musicOn`, `reduceMotion`.
+
+## Màn hình (giữ tên object test/tìm theo tên)
+- Menu: logo nhiều màu, viên hồ sơ (avatar + tên + sao; `SetStars`), âm thanh + ⚙ (tròn), đảo nổi: "Bé tập vẽ" to giữa trên,
+  Vẽ tự do / Thách đấu / AR hàng dưới (giữa cột Bi và cột nút phụ), mục phụ tròn nhỏ phải (Bộ sưu tập, AI đoán, Thoát giữ 1s),
+  Bi + bong bóng TopRight. Entries có cờ primary; StyleIsland KHÔNG đổi cha con của prefab khuôn (Unity cấm) → chỉ anchor +
+  thứ tự sibling của con mới thêm.
+- Chọn chủ đề: khinh khí cầu (ThemeCard: Balloon tô màu, Shine, Icon, Basket, StarIcon/Stars, LabelPill), cuộn NGANG, trôi nhẹ.
+- Chọn màn: bản đồ trạm lượn sin (LevelCard = CandyCircle + Preview + NumberBadge + Star0..2 + Lock), chấm đường đi, Bi ở trạm hiện tại.
+- Màn chơi: HUD trong suốt (Về · Bi + PromptBubble đề bài · Xem mẫu/✓/Hoàn tác/Làm lại(giữ)/Âm thanh), kết quả thẻ 1240×800:
+  sao bay vào (OutBounce + nốt), lời khen Rainbow, Bi, "Chơi tiếp" (to) / "Chơi lại" / "Bản đồ".
+- Tự do: hộp bút sáp trái (Menu, "…" ngăn MoreTools, Crayon0..7 bút chọn nhô ra, Undo, Clear giữ 1s).
+- AI đoán / Thách đấu: viên đề bài, đồng hồ vòng (xanh → vàng ≤10s → đỏ ≤5s, nhịp đập), thẻ AI đoán trắng, khung đối thủ;
+  kết quả hai bục + vương miện (`ShowResult(..., winner)`). Sảnh: thẻ nút viên kẹo, tìm bạn = radar quét + avatar bay vòng.
+- Cài đặt: hàng biểu tượng tròn + KidToggle / nút chọn. Tài khoản: nền trời, bảng trắng, Bi cạnh bảng; Splash: Bi vẽ ra logo
+  (RectMask2D mở theo bút, realtime) rồi nhảy mừng; Hướng dẫn: Bi đổi biểu cảm từng trang; Cần cập nhật: Bi + 1 nút;
+  Hồ sơ: avatar con vật, thanh XP, ô thống kê biểu tượng; Bộ sưu tập trống: EmptyState; Sổ sticker: thẻ trắng viền màu.
+
+## Kiểm chứng (máy dev)
+- Unity đang mở project → chạy batchmode trên BẢN SAO (clone APFS `cp -Rc` cả Library) trong scratchpad: rsync Assets →
+  RegenerateBatch → test → chụp ảnh → chép Assets/Art, Prefabs, Scenes, Settings, docs/screenshots về project thật.
+  Đồng bộ code mà KHÔNG sinh lại prefab → lỗi gắn prefab (InvalidCast DwellButton.Rect).
+- Xem trước sprite ngoài Unity: chương trình scratchpad `artprev` gọi KidArt/MascotArt/AvatarArt.Paint → PNG.
+- ScreenshotRunner chờ ~1 s/màn (Splash 2.4 s, kết quả 2.2 s) cho hiệu ứng xong; `AIRDRAW_SHOT_DEVICES` lọc độ phân giải;
+  test ScreenshotCapture có `[Timeout(1200000)]`.

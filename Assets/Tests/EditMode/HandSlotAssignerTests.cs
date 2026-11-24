@@ -12,6 +12,15 @@ namespace VeCuChiTay.Tests
         readonly Vector2[] _pos = new Vector2[2];
         readonly int[] _id = { -1, -1 }, _slot = new int[4];
 
+        // NUnit (Unity) dùng CHUNG một instance cho mọi test của lớp → đặt lại trạng thái trước mỗi test
+        [SetUp]
+        public void ResetState()
+        {
+            for (int s = 0; s < 2; s++) Prev(s, false, 0.5f, 0.5f);
+            System.Array.Clear(_fresh, 0, 2);
+            System.Array.Clear(_slot, 0, _slot.Length);
+        }
+
         void Prev(int s, bool visible, float x, float y, int id = -1)
         {
             _vis[s] = visible;

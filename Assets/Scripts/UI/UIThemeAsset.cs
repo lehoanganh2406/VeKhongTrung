@@ -34,15 +34,21 @@ namespace VeCuChiTay.UI
         public Color textDim = UIThemeDefaults.TextDim;
         public Color accent = UIThemeDefaults.Accent;
         public Color dwellRing = UIThemeDefaults.DwellRing;
+        [Tooltip("Nút chính (Chơi tiếp, Bé tập vẽ...)")]
+        public Color primary = UIThemeDefaults.Primary;
+        [Tooltip("Chữ trên nút màu (có viền tối); nút màu sáng tự dùng màu chữ chính")]
+        public Color buttonText = UIThemeDefaults.ButtonText;
         [Tooltip("Màu tươi: thẻ menu, thẻ chủ đề, nút nhấn mạnh, pháo giấy (7 màu)")]
         public Color[] bright = (Color[])UIThemeDefaults.Bright.Clone();
 
         [Header("Chữ")]
-        [Tooltip("Để trống = font có sẵn của Unity (LegacyRuntime.ttf)")]
+        [Tooltip("Font nội dung (Nunito, Assets/Fonts). Để trống = font có sẵn của Unity (LegacyRuntime.ttf)")]
         public Font font;
+        [Tooltip("Font tiêu đề + chữ trên nút (Baloo 2, Assets/Fonts). Để trống = dùng font nội dung")]
+        public Font titleFont;
         [Tooltip("Nhân mọi cỡ chữ không thuộc 4 cỡ chuẩn bên dưới")]
         [Range(0.5f, 2f)] public float fontScale = 1f;
-        public int fontSmall = 22, fontNormal = 30, fontLarge = 48, fontHuge = 160;
+        public int fontSmall = 26, fontNormal = 34, fontLarge = 52, fontHuge = 160;
 
         [Header("Sprite (Assets/Art/UI)")]
         public Sprite white;
@@ -117,6 +123,8 @@ namespace VeCuChiTay.UI
                 case ThemeColor.TextDim: return textDim;
                 case ThemeColor.Accent: return accent;
                 case ThemeColor.DwellRing: return dwellRing;
+                case ThemeColor.Primary: return primary;
+                case ThemeColor.ButtonText: return buttonText;
             }
             int b = role - ThemeColor.Bright0;
             if (b >= 0 && bright != null && b < bright.Length) return bright[b];
@@ -151,31 +159,31 @@ namespace VeCuChiTay.UI
     {
         None = 0,
         Panel, Overlay, ButtonNormal, ButtonHover, ButtonSelected, ButtonDisabled,
-        Text, TextDim, Accent, DwellRing,
+        Text, TextDim, Accent, DwellRing, Primary, ButtonText,
         Bright0 = 100, Bright1, Bright2, Bright3, Bright4, Bright5, Bright6,
     }
 
     /// <summary>Vai trò cỡ chữ: 4 cỡ chuẩn lấy từ theme; Custom = cỡ gốc × fontScale.</summary>
     public enum ThemeFontSize { Keep = 0, Small, Normal, Large, Huge, Custom }
 
-    /// <summary>Giá trị mặc định (khi không có UITheme.asset).</summary>
+    /// <summary>
+    /// Giá trị mặc định (khi không có UITheme.asset) = bảng màu trẻ em "Thế giới bút màu trên bầu trời" (KidPalette):
+    /// bảng/thẻ trắng, chữ #2B2D42, nút xanh dương, nút chính cam, chọn = xanh lá, khóa #B8C0CC.
+    /// </summary>
     public static class UIThemeDefaults
     {
-        public static readonly Color Panel = new Color(0.15f, 0.19f, 0.32f, 0.95f);
-        public static readonly Color Overlay = new Color(0f, 0f, 0f, 0.6f);
-        public static readonly Color ButtonNormal = new Color(0.24f, 0.52f, 0.96f, 1f);
-        public static readonly Color ButtonHover = new Color(0.42f, 0.68f, 1f, 1f);
-        public static readonly Color ButtonSelected = new Color(0.25f, 0.78f, 0.42f, 1f);
-        public static readonly Color ButtonDisabled = new Color(0.35f, 0.38f, 0.45f, 0.75f);
-        public static readonly Color Text = new Color(1f, 1f, 1f);
-        public static readonly Color TextDim = new Color(0.78f, 0.82f, 0.92f);
-        public static readonly Color Accent = new Color(1f, 0.82f, 0.22f);
-        public static readonly Color DwellRing = new Color(0.4f, 0.95f, 1f);
-        public static readonly Color[] Bright =
-        {
-            new Color(1f, 0.36f, 0.42f), new Color(1f, 0.6f, 0.2f), new Color(1f, 0.83f, 0.2f),
-            new Color(0.36f, 0.85f, 0.42f), new Color(0.25f, 0.72f, 1f), new Color(0.62f, 0.45f, 1f),
-            new Color(1f, 0.45f, 0.8f),
-        };
+        public static readonly Color Panel = Color.white;
+        public static readonly Color Overlay = new Color(0.17f, 0.2f, 0.32f, 0.55f);
+        public static readonly Color ButtonNormal = KidPalette.Blue;
+        public static readonly Color ButtonHover = KidPalette.Lighter(KidPalette.Blue, 0.2f);
+        public static readonly Color ButtonSelected = KidPalette.Green;
+        public static readonly Color ButtonDisabled = KidPalette.Locked;
+        public static readonly Color Text = KidPalette.Ink;
+        public static readonly Color TextDim = KidPalette.InkSoft;
+        public static readonly Color Accent = KidPalette.Orange;
+        public static readonly Color DwellRing = KidPalette.Orange;
+        public static readonly Color Primary = KidPalette.Orange;
+        public static readonly Color ButtonText = Color.white;
+        public static readonly Color[] Bright = (Color[])KidPalette.Bright.Clone();
     }
 }

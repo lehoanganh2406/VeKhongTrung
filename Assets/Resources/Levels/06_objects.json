@@ -1,7 +1,7 @@
 {
  "id": "objects",
  "name": "Đồ vật & thiên nhiên",
- "color": "#A77BFF",
+ "color": "#FF8A3D",
  "icon": "level:obj_house",
  "order": 6,
  "levels": [

@@ -7,15 +7,14 @@ using VeCuChiTay.Core;
 namespace VeCuChiTay.UI
 {
     /// <summary>
-    /// Thanh công cụ chế độ Tự do, dùng nút biểu tượng (vẽ bằng code).
-    ///
-    /// Bố cục tự thích ứng: cạnh nút = max(ToolbarButtonSize, ~9 mm). Thử xếp DỌC ở mép trái và
-    /// NGANG ở mép dưới; mỗi kiểu tự chia nhiều cột/hàng nếu không đủ chỗ; chọn kiểu chiếm ít diện tích
-    /// vùng vẽ nhất. Tự xếp lại khi kích thước màn hình / safe area thay đổi.
-    /// Bảng màu là popup mở cạnh nút "Màu" (prefab riêng Sections/PalettePopup).
-    /// Mọi nút (kể cả Tự nhận / Loại / Dạy mẫu / AI đoán / Menu) được dựng sẵn trong Build để có trong prefab;
-    /// FreeDrawMode chỉ gắn hành động qua AddButton (cùng id → dùng lại nút có sẵn).
-    /// [ExecuteAlways]: trong Editor tự xếp lại khi đổi tỉ lệ khung hình; tắt "Auto Layout" để tự xếp tay.
+    /// Thanh công cụ chế độ Tự do dạng HỘP BÚT MÀU bên trái:
+    /// - Trên cùng: Về nhà (Menu) + "…" (ngăn công cụ phụ).
+    /// - Giữa: các cây bút sáp thật to (GameConfig.Palette); bút đang chọn NHÔ ra bên phải.
+    /// - Dưới: Hoàn tác và Xóa hết (giữ 1 giây — thao tác nguy hiểm) — hai nút tròn lớn.
+    /// - Ngăn "…" (popup bên phải hộp): Độ dày · Lưu ảnh · Thời gian giữ · Tự nhận · Loại · Dạy mẫu · AI đoán · 2 tay.
+    /// Ít lựa chọn trên màn hình cho trẻ, công cụ nâng cao vẫn đủ. Mọi nút dựng sẵn trong Build (có trong prefab);
+    /// FreeDrawMode chỉ gắn hành động qua AddButton (cùng id → dùng lại). [ExecuteAlways]: tự xếp lại theo chiều cao màn
+    /// hình (bút co lại khi màn thấp); tắt "Auto Layout" để tự xếp tay.
     /// </summary>
     [ExecuteAlways]
     public class ToolbarUI : MonoBehaviour
@@ -25,18 +24,20 @@ namespace VeCuChiTay.UI
         public event Action<float> HoldSelected;
         public event Action UndoClicked, ClearClicked, SaveClicked, MenuClicked;
 
-        [SerializeField] RectTransform _parent, _panel, _palettePopup;
-        [SerializeField] List<DwellButton> _items = new List<DwellButton>();
-        [SerializeField] List<DwellButton> _swatches = new List<DwellButton>();
-        [SerializeField] DwellButton _colorBtn, _widthBtn, _holdBtn;
+        /// <summary>Nút nằm thẳng trong hộp bút (còn lại vào ngăn "…").</summary>
+        static readonly HashSet<string> BoxIds = new HashSet<string> { "Menu", "More", "Undo", "Clear" };
+
+        [SerializeField] RectTransform _parent, _panel, _drawer;
+        [SerializeField] List<DwellButton> _items = new List<DwellButton>();      // công cụ trong ngăn "…"
+        [SerializeField] List<DwellButton> _swatches = new List<DwellButton>();   // bút sáp
+        [SerializeField] DwellButton _menuBtn, _moreBtn, _undoBtn, _clearBtn, _widthBtn, _holdBtn;
         [SerializeField] bool autoLayout = true;
         int _widthIndex, _colorIndex;
         float _hold;
         Vector2 _lastParentSize;
-        bool _vertical = true;
 
         public RectTransform Panel => _panel;
-        public bool Vertical => _vertical;
+        public bool Vertical => true;
 
         public void Build(Transform parent)
         {
@@ -47,18 +48,26 @@ namespace VeCuChiTay.UI
             _panel = bg.rectTransform;
             UIHitTest.Register(_panel);
 
-            _colorBtn = AddButton("Color", "palette", "Màu", TogglePalette);
-            _colorBtn.TintBackground = false;
-            var ctg = _colorBtn.Label != null ? _colorBtn.Label.GetComponent<ThemedGraphic>() : null;
-            if (ctg != null && UIFactory.IsNew(_colorBtn)) ctg.color = ThemeColor.None;   // màu chữ theo màu bút đang chọn
+            _menuBtn = AddButton("Menu", "home", "", () => MenuClicked?.Invoke());
+            _moreBtn = AddButton("More", "more", "", ToggleDrawer);
+            if (UIFactory.IsNew(_moreBtn)) _moreBtn.NormalColor = KidPalette.Purple;
+            for (int i = 0; i < GameConfig.Palette.Length; i++) BuildCrayon(i);
+            _undoBtn = AddButton("Undo", "undo", "", () => UndoClicked?.Invoke());
+            _clearBtn = AddButton("Clear", "trash", "", () => ClearClicked?.Invoke());
+            if (UIFactory.IsNew(_clearBtn)) _clearBtn.NormalColor = KidPalette.TryAgain;
+            _clearBtn.HoldSeconds = 1f;   // xóa hết → phải giữ 1 giây
+
+            // Ngăn công cụ phụ
+            var drawer = UIFactory.CreateRoundedPanel(parent, "MoreTools", UITheme.PanelColor);
+            _drawer = drawer.rectTransform;
+            UIFactory.MarkSection(drawer, "MoreTools");
+            UIHitTest.Register(_drawer);
             _widthBtn = AddButton("Width", "width", GameConfig.BrushWidthNames[GameConfig.DefaultWidthIndex], () =>
             {
                 SetSelectedWidth((_widthIndex + 1) % GameConfig.BrushWidths.Length);
                 WidthSelected?.Invoke(_widthIndex);
             });
-            AddButton("Undo", "undo", "Hoàn tác", () => UndoClicked?.Invoke());
-            AddButton("Clear", "trash", "Xóa hết", () => ClearClicked?.Invoke());
-            AddButton("Save", "camera", "Lưu ảnh", () => SaveClicked?.Invoke());
+            AddButton("Save", "save", "Lưu ảnh", () => SaveClicked?.Invoke());
             _holdBtn = AddButton("Hold", "clock", "", () =>
             {
                 var opts = GameConfig.HoldDurationOptions;
@@ -73,64 +82,68 @@ namespace VeCuChiTay.UI
             AddButton("Teach", "teach", "Dạy mẫu", null);
             AddButton("AiGuess", "ai", "AI đoán", null);
             AddButton("TwoHands", "hand", "2 tay", null);
-            AddMenuButton();
-            BuildPalette(parent);
+            _drawer.gameObject.SetActive(false);
         }
 
-        /// <summary>Thêm nút vào thanh (gọi Relayout() sau khi thêm xong).</summary>
+        /// <summary>Một cây bút sáp (thân thang xám × màu bút), bấm để chọn màu.</summary>
+        void BuildCrayon(int i)
+        {
+            int idx = i;
+            Color c = GameConfig.Palette[i];
+            var b = UIFactory.CreateButton(_panel, "Crayon" + i, "", new Vector2(200, 70), () =>
+            {
+                SetSelectedColor(idx);
+                ColorSelected?.Invoke(idx);
+            });
+            if (UIFactory.IsNew(b))
+            {
+                b.Background.sprite = KidArt.Get("Crayon");
+                b.Background.type = Image.Type.Sliced;
+                b.HoverScale = 1.04f;
+            }
+            // Màu bút = logic (GameConfig.Palette) → luôn đặt
+            b.NormalColor = b.SelectedColor = c;
+            b.HoverColor = KidPalette.Lighter(c, 0.2f);
+            _swatches.Add(b);
+        }
+
+        /// <summary>Thêm/gắn nút theo id: Menu/More/Undo/Clear trong hộp bút, còn lại vào ngăn "…".</summary>
         public DwellButton AddButton(string id, string icon, string caption, Action onClick)
         {
-            // Đã có nút cùng id (dựng sẵn trong Build) → chỉ gắn hành động
-            var existing = _items.Find(x => x != null && x.name == id);
+            bool inBox = BoxIds.Contains(id);
+            var existing = inBox ? FindChild(_panel, id) : _items.Find(x => x != null && x.name == id);
             if (existing != null)
             {
                 if (onClick != null) existing.SetOnClick(onClick);
                 return existing;
             }
-            var b = UIFactory.CreateIconButton(_panel, id, icon, caption, Vector2.one * 96f, onClick);
-            _items.Add(b);
+            var parent = inBox || _drawer == null ? _panel : _drawer;
+            var b = inBox ? KidUI.RoundButton(parent, id, icon, KidPalette.Blue, 110f, onClick)
+                          : UIFactory.CreateIconButton(parent, id, icon, caption, Vector2.one * 130f, onClick);
+            if (!inBox) _items.Add(b);
             _lastParentSize = Vector2.zero;   // buộc xếp lại
             return b;
         }
 
-        /// <summary>Nút "Menu" luôn ở cuối thanh.</summary>
-        public void AddMenuButton() => AddButton("Menu", "home", "Menu", () => MenuClicked?.Invoke());
-
-        void BuildPalette(Transform parent)
+        static DwellButton FindChild(Transform parent, string name)
         {
-            var bg = UIFactory.CreateRoundedPanel(parent, "PalettePopup", UITheme.PanelColor);
-            _palettePopup = bg.rectTransform;
-            UIFactory.MarkSection(bg, "PalettePopup");
-            UIHitTest.Register(_palettePopup);
-            for (int i = 0; i < GameConfig.Palette.Length; i++)
-            {
-                int idx = i;
-                Color c = GameConfig.Palette[i];
-                var b = UIFactory.CreateButton(_palettePopup, "Swatch" + i, "", Vector2.one * 96f, () =>
-                {
-                    SetSelectedColor(idx);
-                    ColorSelected?.Invoke(idx);
-                    _palettePopup.gameObject.SetActive(false);
-                });
-                // Màu ô = màu bút (logic, GameConfig.Palette) → luôn đặt
-                b.NormalColor = b.SelectedColor = c;
-                b.HoverColor = Color.Lerp(c, Color.white, 0.35f);
-                if (b.Background.GetComponent<Outline>() == null)
-                {
-                    var o = b.Background.gameObject.AddComponent<Outline>();
-                    o.effectColor = Color.white;
-                    o.effectDistance = new Vector2(5, -5);
-                    o.enabled = false;
-                }
-                _swatches.Add(b);
-            }
-            _palettePopup.gameObject.SetActive(false);
+            var t = parent != null ? parent.Find(name) : null;
+            return t != null ? t.GetComponent<DwellButton>() : null;
         }
 
-        void TogglePalette()
+        /// <summary>Nút "Menu" (đã có sẵn trong hộp bút) — giữ API cũ.</summary>
+        public void AddMenuButton() => AddButton("Menu", "home", "", () => MenuClicked?.Invoke());
+
+        void ToggleDrawer()
         {
-            _palettePopup.gameObject.SetActive(!_palettePopup.gameObject.activeSelf);
-            if (_palettePopup.gameObject.activeSelf) LayoutPalette();
+            bool open = !_drawer.gameObject.activeSelf;
+            _drawer.gameObject.SetActive(open);
+            if (open)
+            {
+                LayoutDrawer();
+                UITween.PopIn(_drawer, 0f, UITween.Fast);
+            }
+            if (_moreBtn != null) _moreBtn.Selected = open;
         }
 
         void Update()
@@ -140,86 +153,74 @@ namespace VeCuChiTay.UI
         }
 
         /// <summary>
-        /// Chọn bố cục: với mỗi hướng tính số hàng/cột cần thiết để chứa hết nút trong không gian có sẵn,
-        /// rồi so sánh tỉ lệ diện tích bị chiếm (bề dày thanh / kích thước màn hình theo chiều vuông góc).
+        /// Hộp bút dọc bên trái cao gần hết màn hình: hàng trên (Menu, …), bút sáp chia đều phần giữa (cao 56–84 đơn vị),
+        /// hàng dưới (Hoàn tác, Xóa hết). Bút đang chọn lệch phải 34 đơn vị (nhô ra khỏi hộp).
         /// </summary>
         public void Relayout()
         {
             _lastParentSize = _parent.rect.size;
             Vector2 avail = _lastParentSize;
-            _items.RemoveAll(x => x == null);
-            if (avail.x < 10 || avail.y < 10 || _items.Count == 0 || !autoLayout) return;
-            float size = Mathf.Max(GameConfig.ToolbarButtonSize, UIMetrics.MinTouch);
-            float gap = size * 0.12f, pad = gap;
-            int n = _items.Count;
-
-            int rowsFitV = Mathf.Max(1, Mathf.FloorToInt((avail.y - 2 * pad + gap) / (size + gap)));
-            int colsV = Mathf.CeilToInt(n / (float)rowsFitV);
-            float lostV = (colsV * (size + gap) + pad) / avail.x;
-
-            int colsFitH = Mathf.Max(1, Mathf.FloorToInt((avail.x * 0.92f - 2 * pad + gap) / (size + gap)));
-            int rowsH = Mathf.CeilToInt(n / (float)colsFitH);
-            float lostH = (rowsH * (size + gap) + pad) / avail.y;
-
-            _vertical = lostV <= lostH * 1.05f;
-            int cols, rows;
-            if (_vertical) { rows = Mathf.CeilToInt(n / (float)colsV); cols = colsV; }
-            else { cols = Mathf.CeilToInt(n / (float)rowsH); rows = rowsH; }
-
-            Vector2 panelSize = new Vector2(cols * size + (cols - 1) * gap + 2 * pad, rows * size + (rows - 1) * gap + 2 * pad);
-            if (_vertical) UIFactory.PlaceNow(_panel, new Vector2(0f, 0.5f), new Vector2(8f, 0f), panelSize);
-            else UIFactory.PlaceNow(_panel, new Vector2(0.5f, 0f), new Vector2(0f, 8f), panelSize);
-
-            for (int i = 0; i < n; i++)
-            {
-                // Dọc: điền theo cột (trên→dưới); ngang: điền theo hàng (trái→phải)
-                int r = _vertical ? i % rows : i / cols;
-                int c = _vertical ? i / rows : i % cols;
-                var rt = _items[i].Rect;
-                rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0f, 1f);
-                rt.anchoredPosition = new Vector2(pad + c * (size + gap), -pad - r * (size + gap));
-                rt.sizeDelta = new Vector2(size, size);
-            }
-            if (_palettePopup.gameObject.activeSelf) LayoutPalette();
-        }
-
-        /// <summary>Popup bảng màu: cạnh phải thanh dọc, hoặc phía trên thanh ngang.</summary>
-        void LayoutPalette()
-        {
-            float size = Mathf.Max(GameConfig.ToolbarButtonSize, UIMetrics.MinTouch);
-            float gap = size * 0.15f;
+            if (avail.x < 10 || avail.y < 10 || !autoLayout) return;
+            float btn = Mathf.Max(104f, UIMetrics.MinTouch);
+            float pad = 16f, gap = 12f;
+            float w = btn * 2f + gap + pad * 2f;
+            float h = avail.y - 24f;
+            UIFactory.PlaceNow(_panel, new Vector2(0f, 0.5f), new Vector2(10f, 0f), new Vector2(w, h));
+            PlaceTL(_menuBtn, new Vector2(pad, -pad), btn);
+            PlaceTL(_moreBtn, new Vector2(pad + btn + gap, -pad), btn);
+            PlaceBL(_undoBtn, new Vector2(pad, pad + 8f), btn);
+            PlaceBL(_clearBtn, new Vector2(pad + btn + gap, pad + 8f), btn);
             int n = _swatches.Count;
-            Vector2 popup = _vertical
-                ? new Vector2(size + 2 * gap, n * size + (n + 1) * gap)
-                : new Vector2(n * size + (n + 1) * gap, size + 2 * gap);
-            if (_vertical)
-                UIFactory.PlaceNow(_palettePopup, new Vector2(0f, 0.5f), new Vector2(_panel.sizeDelta.x + 20f, 0f), popup);
-            else
-                UIFactory.PlaceNow(_palettePopup, new Vector2(0.5f, 0f), new Vector2(0f, _panel.sizeDelta.y + 20f), popup);
+            float top = pad + btn + gap * 1.5f, bottom = pad + 8f + btn + gap * 1.5f;
+            float slot = n > 0 ? (h - top - bottom) / n : 0f;
+            float ch = Mathf.Clamp(slot - 6f, 48f, 84f);
             for (int i = 0; i < n; i++)
             {
                 var rt = _swatches[i].Rect;
                 rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0f, 1f);
-                rt.anchoredPosition = _vertical
-                    ? new Vector2(gap, -gap - i * (size + gap))
-                    : new Vector2(gap + i * (size + gap), -gap);
-                rt.sizeDelta = new Vector2(size, size);
+                bool sel = i == _colorIndex;
+                rt.sizeDelta = new Vector2(w - pad * 1.2f, ch);
+                rt.anchoredPosition = new Vector2(pad * 0.4f + (sel ? 34f : 0f), -top - i * slot - (slot - ch) * 0.5f);
+            }
+            if (_drawer != null && _drawer.gameObject.activeSelf) LayoutDrawer();
+        }
+
+        static void PlaceTL(DwellButton b, Vector2 pos, float size)
+        {
+            if (b == null) return;
+            UIFactory.PlaceNow(b.Rect, new Vector2(0f, 1f), pos, Vector2.one * size);
+        }
+
+        static void PlaceBL(DwellButton b, Vector2 pos, float size)
+        {
+            if (b == null) return;
+            UIFactory.PlaceNow(b.Rect, new Vector2(0f, 0f), pos, Vector2.one * size);
+        }
+
+        /// <summary>Ngăn "…": lưới 2 cột nút biểu tượng + chữ, mở cạnh phải hộp bút.</summary>
+        void LayoutDrawer()
+        {
+            _items.RemoveAll(x => x == null);
+            var shown = _items.FindAll(x => x.gameObject.activeSelf);
+            float cell = Mathf.Max(130f, UIMetrics.MinTouch * 1.15f), gap = 14f, pad = 20f;
+            int cols = 2, rows = Mathf.CeilToInt(shown.Count / (float)cols);
+            var size = new Vector2(cols * cell + (cols - 1) * gap + 2 * pad, rows * cell + (rows - 1) * gap + 2 * pad);
+            UIFactory.PlaceNow(_drawer, new Vector2(0f, 1f), new Vector2(_panel.sizeDelta.x + 24f, -20f), size);
+            for (int i = 0; i < shown.Count; i++)
+            {
+                var rt = shown[i].Rect;
+                rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0f, 1f);
+                rt.anchoredPosition = new Vector2(pad + (i % cols) * (cell + gap), -pad - (i / cols) * (cell + gap));
+                rt.sizeDelta = new Vector2(cell, cell);
             }
         }
 
         public void SetSelectedColor(int idx)
         {
             _colorIndex = idx;
-            for (int i = 0; i < _swatches.Count; i++)
-            {
-                var o = _swatches[i].Background.GetComponent<Outline>();
-                if (o != null) o.enabled = i == idx;
-            }
-            // Nút "Màu" mang màu đang chọn
-            Color c = GameConfig.Palette[idx];
-            _colorBtn.Background.color = Color.Lerp(c, Color.black, 0.15f);
-            if (_colorBtn.Icon != null) _colorBtn.Icon.color = c.grayscale > 0.7f ? new Color(0.2f, 0.2f, 0.3f) : Color.white;
-            _colorBtn.Label.color = _colorBtn.Icon != null ? _colorBtn.Icon.color : Color.white;
+            for (int i = 0; i < _swatches.Count; i++) _swatches[i].Selected = i == idx;
+            _lastParentSize = Vector2.zero;   // bút đang chọn nhô ra → xếp lại
+            if (Application.isPlaying && idx < _swatches.Count) UITween.Bounce(_swatches[idx].transform, 0.08f);
         }
 
         public void SetSelectedWidth(int idx)
@@ -237,7 +238,7 @@ namespace VeCuChiTay.UI
         public void SetVisible(bool v)
         {
             _panel.gameObject.SetActive(v);
-            if (!v) _palettePopup.gameObject.SetActive(false);
+            if (!v && _drawer != null) _drawer.gameObject.SetActive(false);
             if (v) Relayout();
         }
     }

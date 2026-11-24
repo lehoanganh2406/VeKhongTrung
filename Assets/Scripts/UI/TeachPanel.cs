@@ -46,7 +46,7 @@ namespace VeCuChiTay.UI
             UIHitTest.Register(_panel);
             PlayArea.Instance?.RegisterOccluder(_panel);
 
-            var title = UIFactory.CreateText(_panel, "TitleText", "DẠY MẪU", 34, UITheme.Accent, TextAnchor.MiddleCenter, FontStyle.Bold);
+            var title = KidUI.Title(_panel, "TitleText", "Dạy mẫu", 40);
             UIFactory.Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -pad), new Vector2(w - 2 * pad, 46));
             var close = UIFactory.CreateIconButton(_panel, "CloseButton", "close", "", Vector2.one * Mathf.Max(70f, UIMetrics.MinTouch), Hide);
             UIFactory.Place(close.Rect, new Vector2(1f, 1f), new Vector2(-8, -8), close.Rect.sizeDelta);
@@ -56,18 +56,18 @@ namespace VeCuChiTay.UI
             _picker = GlyphPicker.Create(area);
             _picker.Picked += _ => Refresh();
 
-            _preview = UIFactory.CreateImage(_panel, "GlyphPreview", Color.white);
+            _preview = UIFactory.CreateImage(_panel, "GlyphPreview", KidPalette.Blue);   // nét mẫu màu xanh trên bảng trắng
             if (UIFactory.IsNew(_preview)) _preview.preserveAspect = true;
             UIFactory.Layout(_preview.rectTransform, new Vector2(0f, 0.45f), new Vector2(0f, 0.45f), new Vector2(0f, 1f), new Vector2(pad, -16f), new Vector2(150, 150));
-            _info = UIFactory.CreateText(_panel, "InfoText", "", 26, Color.white, TextAnchor.UpperLeft);
+            _info = UIFactory.CreateText(_panel, "InfoText", "", 26, UITheme.TextColor, TextAnchor.UpperLeft);
             UIFactory.Layout(_info.rectTransform, new Vector2(0f, 0.45f), new Vector2(0f, 0.45f), new Vector2(0f, 1f),
                 new Vector2(pad + 170f, -16f), new Vector2(w - 3 * pad - 170f, 170f));
 
             float bh = Mathf.Max(76f, UIMetrics.MinTouch), bw = (w - 3 * pad) / 2f;
-            AddButton("SaveSampleButton", "Lưu mẫu", new Vector2(pad, pad + 2 * (bh + 10)), new Vector2(bw, bh), SaveSample, UITheme.Bright[3]);
+            AddButton("SaveSampleButton", "Lưu mẫu", new Vector2(pad, pad + 2 * (bh + 10)), new Vector2(bw, bh), SaveSample, KidPalette.Green);
             AddButton("ClearStrokesButton", "Xóa nét", new Vector2(2 * pad + bw, pad + 2 * (bh + 10)), new Vector2(bw, bh), () => _free.ClearAll(), UITheme.ButtonNormal);
-            AddButton("DeleteGlyphSamplesButton", "Xóa mẫu chữ này", new Vector2(pad, pad + bh + 10), new Vector2(w - 2 * pad, bh), DeleteSelected, UITheme.Bright[1]);
-            AddButton("DeleteAllSamplesButton", "Xóa tất cả mẫu đã dạy", new Vector2(pad, pad), new Vector2(w - 2 * pad, bh), DeleteAll, UITheme.Bright[0]);
+            AddButton("DeleteGlyphSamplesButton", "Xóa mẫu chữ này", new Vector2(pad, pad + bh + 10), new Vector2(w - 2 * pad, bh), DeleteSelected, KidPalette.Orange);
+            AddButton("DeleteAllSamplesButton", "Xóa tất cả mẫu đã dạy", new Vector2(pad, pad), new Vector2(w - 2 * pad, bh), DeleteAll, KidPalette.TryAgain);
             Refresh();
         }
 
@@ -148,7 +148,7 @@ namespace VeCuChiTay.UI
             if (g != null) _preview.sprite = IconFactory.FromStrokes("glyph_" + id, g.Strokes);
             int n = CustomTemplateStore.Count(id);
             _info.text = $"<b>{RecognitionPipeline.DisplayOf(id)}</b>\nĐã dạy: {n} mẫu" +
-                         (n < GameConfig.TeachSamplesSuggested ? $" (nên {GameConfig.TeachSamplesSuggested})" : " ✓") +
+                         (n < GameConfig.TeachSamplesSuggested ? $" (nên {GameConfig.TeachSamplesSuggested})" : " (đủ rồi)") +
                          $"\nTổng: {CustomTemplateStore.TotalCount} mẫu";
         }
     }

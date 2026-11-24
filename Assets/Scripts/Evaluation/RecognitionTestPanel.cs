@@ -54,7 +54,7 @@ namespace VeCuChiTay.Evaluation
             UIHitTest.Register(_panel);
             PlayArea.Instance?.RegisterOccluder(_panel);
 
-            var title = UIFactory.CreateText(_panel, "Title", "KIỂM THỬ NHẬN DẠNG (F1)", 30, UITheme.Accent,
+            var title = UIFactory.CreateText(_panel, "Title", "KIỂM THỬ NHẬN DẠNG (F1)", 30, UITheme.TextColor,
                 TextAnchor.MiddleCenter, FontStyle.Bold);
             UIFactory.Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -pad), new Vector2(w - 2 * pad, 44));
 
@@ -64,7 +64,7 @@ namespace VeCuChiTay.Evaluation
             _picker = GlyphPicker.Create(area);
             _picker.Picked += Select;
 
-            _stats = UIFactory.CreateText(_panel, "Stats", "", 24, Color.white, TextAnchor.UpperLeft);
+            _stats = UIFactory.CreateText(_panel, "Stats", "", 24, UITheme.TextColor, TextAnchor.UpperLeft);
             UIFactory.Anchors(_stats.rectTransform, Vector2.zero, new Vector2(1f, 0.5f), new Vector2(pad, 100f), new Vector2(-pad, -10f));
             if (UIFactory.IsNew(_stats)) _stats.verticalOverflow = VerticalWrapMode.Truncate;
 

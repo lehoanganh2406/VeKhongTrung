@@ -51,6 +51,9 @@ namespace VeCuChiTay.EditorTools
         public const string SpritesDir = ArtDir + "/Sprites";
         public const string IconsDir = ArtDir + "/Icons";
         public const string GeneratedDir = ArtDir + "/Generated";
+        public const string KidDir = ArtDir + "/Kid";
+        public const string FontsDir = "Assets/Fonts";
+        public const string AtlasPath = ArtDir + "/UIAtlas.spriteatlasv2";
         public const string ThemePath = "Assets/Settings/UITheme.asset";
         public const string TemplatesPath = "Assets/Settings/UITemplates.asset";
 
@@ -95,6 +98,7 @@ namespace VeCuChiTay.EditorTools
                 EnsureBootScene(overwrite);
                 EnsureMainScene(overwrite, theme, lib);
                 EnsureBuildSettings();
+                EnsureAtlas(overwrite);
                 AssetDatabase.SaveAssets();
                 AssetDatabase.Refresh();
             }
@@ -111,7 +115,7 @@ namespace VeCuChiTay.EditorTools
 
         static void EnsureFolders()
         {
-            foreach (var d in new[] { ScenesDir, PrefabsDir, ScreensDir, SectionsDir, TemplatesDir, ArtDir, SpritesDir, IconsDir, GeneratedDir, "Assets/Settings" })
+            foreach (var d in new[] { ScenesDir, PrefabsDir, ScreensDir, SectionsDir, TemplatesDir, ArtDir, SpritesDir, IconsDir, GeneratedDir, KidDir, "Assets/Settings" })
                 EnsureFolder(d);
         }
 
@@ -145,6 +149,24 @@ namespace VeCuChiTay.EditorTools
             Base("Ring", () => RenderUtil.ProceduralRing, 128);
             Base("Star", () => RenderUtil.ProceduralStar, 128);
             Base("Triangle", () => RenderUtil.ProceduralTriangle, 64);
+            // Giao diện trẻ em: nút kẹo dẻo, thẻ, bong bóng thoại, mây, khinh khí cầu... + linh vật Bi + avatar con vật
+            foreach (var kv in KidArt.Specs)
+            {
+                var spec = kv.Value;
+                jobs.Add(new SpriteJob { path = $"{KidDir}/{spec.Name}.png", name = spec.Name, ppu = spec.Ppu, border = spec.Border,
+                    make = () => KidArt.Procedural(spec.Name) });
+            }
+            foreach (var n in MascotArt.Names)
+            {
+                string name = n;
+                jobs.Add(new SpriteJob { path = $"{KidDir}/{name}.png", name = name, ppu = 200, make = () => MascotArt.Get(name) });
+            }
+            foreach (var n in AvatarArt.Names)
+            {
+                string name = n;
+                jobs.Add(new SpriteJob { path = $"{KidDir}/{name}.png", name = name, ppu = 200,
+                    make = () => AvatarArt.Get(name.Substring("avatar_".Length)) });
+            }
             foreach (var n in IconFactory.Names)
             {
                 string name = n;
@@ -209,6 +231,33 @@ namespace VeCuChiTay.EditorTools
             Log($"• Xuất {written.Count} ảnh PNG vào {ArtDir}");
         }
 
+        /// <summary>
+        /// Gộp mọi sprite giao diện (Assets/Art/UI) vào MỘT Sprite Atlas (V2) → giảm draw call trên điện thoại.
+        /// Đóng gói hình chữ nhật (không "tight"/xoay) để 9-slice của nút/thẻ vẫn đúng.
+        /// </summary>
+        static void EnsureAtlas(bool overwrite)
+        {
+            if (File.Exists(AtlasPath) && !overwrite) return;
+            var atlas = new UnityEditor.U2D.SpriteAtlasAsset();
+            atlas.Add(new Object[] { AssetDatabase.LoadAssetAtPath<DefaultAsset>(ArtDir) });
+            UnityEditor.U2D.SpriteAtlasAsset.Save(atlas, AtlasPath);
+            AssetDatabase.ImportAsset(AtlasPath);
+            if (AssetImporter.GetAtPath(AtlasPath) is UnityEditor.U2D.SpriteAtlasImporter imp)
+            {
+                imp.packingSettings = new UnityEditor.U2D.SpriteAtlasPackingSettings
+                {
+                    enableRotation = false, enableTightPacking = false, padding = 4, blockOffset = 1,
+                };
+                imp.textureSettings = new UnityEditor.U2D.SpriteAtlasTextureSettings
+                {
+                    filterMode = FilterMode.Bilinear, generateMipMaps = false, sRGB = true, readable = false,
+                };
+                imp.includeInBuild = true;
+                imp.SaveAndReimport();
+            }
+            Log("• Sprite Atlas " + AtlasPath);
+        }
+
         // ------------------------------------------------------------------ 2) theme + thư viện khuôn
 
         static UIThemeAsset EnsureTheme(bool overwrite)
@@ -228,6 +277,12 @@ namespace VeCuChiTay.EditorTools
                 theme.name = Path.GetFileNameWithoutExtension(ThemePath);   // CopySerialized chép cả tên rỗng
                 Log("• Đặt lại " + ThemePath);
             }
+            // Font: Nunito (nội dung) + Baloo 2 (tiêu đề, nút) trong Assets/Fonts nếu có (OFL, xem README), không có thì
+            // font có sẵn của Unity
+            var body = AssetDatabase.LoadAssetAtPath<Font>($"{FontsDir}/Nunito-Bold.ttf");
+            var head = AssetDatabase.LoadAssetAtPath<Font>($"{FontsDir}/Baloo2-ExtraBold.ttf");
+            if (body != null && (theme.font == null || theme.font.name == "LegacyRuntime")) theme.font = body;
+            if (head != null && theme.titleFont == null) theme.titleFont = head;
             if (theme.font == null)
             {
                 try { theme.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"); }

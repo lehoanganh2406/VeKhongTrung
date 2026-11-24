@@ -8,6 +8,7 @@ namespace VeCuChiTay.UI
 {
     /// <summary>
     /// Hướng dẫn lần đầu (3 trang cử chỉ), có "Bỏ qua". Đã xem → GameSettings.onboardingDone (không hiện lại).
+    /// Bi Bút Chì dẫn dắt từng trang (biểu cảm đổi theo trang), biểu tượng cử chỉ lớn trong bong bóng màu.
     /// </summary>
     public class OnboardingUI : MonoBehaviour
     {
@@ -19,7 +20,10 @@ namespace VeCuChiTay.UI
         };
 
         [SerializeField] RectTransform _root;
-        [SerializeField] Image _icon;
+        [SerializeField] Image _icon, _iconBubble;
+        [SerializeField] MascotView _mascot;
+        static readonly Color[] PageColors = { KidPalette.Orange, KidPalette.Blue, KidPalette.Purple };
+        static readonly MascotMood[] PageMoods = { MascotMood.Happy, MascotMood.Surprised, MascotMood.Cheer };
         [SerializeField] Text _title, _text, _pageText;
         [SerializeField] DwellButton _next, _skip;
         int _page;
@@ -32,29 +36,36 @@ namespace VeCuChiTay.UI
         {
             _root = UIFactory.CreateRect(parent, "Onboarding");
             UIFactory.Stretch(_root);
-            UIFactory.AddBackdrop(_root, new Color(0.06f, 0.08f, 0.16f, 1f));
+            var sky = UIFactory.AddBackdrop(_root, Color.white);
+            if (UIFactory.IsNew(sky)) sky.sprite = KidArt.Get("Sky");
+            var stg = sky.GetComponent<ThemedGraphic>(); if (stg != null) stg.color = ThemeColor.None;
             var panel = UIFactory.CreateRoundedPanel(_root, "Panel", UITheme.PanelColor);
-            UIFactory.Fraction(panel.rectTransform, new Vector2(0.12f, 0.06f), new Vector2(0.88f, 0.94f));
+            UIFactory.Fraction(panel.rectTransform, new Vector2(0.1f, 0.05f), new Vector2(0.9f, 0.95f));
             UIHitTest.Register(panel.rectTransform);
             var pt = panel.rectTransform;
-            _icon = UIFactory.CreateImage(pt, "PageIcon", UITheme.Accent, IconFactory.Get("hand"));
+            _mascot = MascotView.Create(pt, "Mascot", 380f, null);
+            UIFactory.Place(_mascot.Rect, new Vector2(0f, 0.5f), new Vector2(50f, 60f), new Vector2(253f, 380f));
+            _iconBubble = UIFactory.CreateImage(pt, "IconBubble", KidPalette.Orange, KidArt.Get("CandyCircle"));
+            if (UIFactory.IsNew(_iconBubble)) _iconBubble.preserveAspect = true;
+            UIFactory.Fraction(_iconBubble.rectTransform, new Vector2(0.42f, 0.58f), new Vector2(0.64f, 0.95f));
+            var btg = _iconBubble.GetComponent<ThemedGraphic>(); if (btg != null) btg.color = ThemeColor.None;
+            _icon = UIFactory.CreateImage(_iconBubble.transform, "PageIcon", Color.white, IconFactory.Get("hand"));
             if (UIFactory.IsNew(_icon)) _icon.preserveAspect = true;
-            UIFactory.Fraction(_icon.rectTransform, new Vector2(0.38f, 0.56f), new Vector2(0.62f, 0.92f));
-            _title = UIFactory.CreateText(pt, "TitleText", "", 60, UITheme.Accent, TextAnchor.MiddleCenter, FontStyle.Bold);
-            UIFactory.Fraction(_title.rectTransform, new Vector2(0.05f, 0.44f), new Vector2(0.95f, 0.55f));
-            _text = UIFactory.CreateText(pt, "BodyText", "", 36, UITheme.TextColor);
-            UIFactory.Fraction(_text.rectTransform, new Vector2(0.08f, 0.24f), new Vector2(0.92f, 0.44f));
-            _pageText = UIFactory.CreateText(pt, "PageText", "", 30, UITheme.TextDim);
+            UIFactory.Fraction(_icon.rectTransform, new Vector2(0.22f, 0.26f), new Vector2(0.78f, 0.82f));
+            _title = KidUI.Title(pt, "TitleText", "", 64);
+            UIFactory.Fraction(_title.rectTransform, new Vector2(0.26f, 0.44f), new Vector2(0.97f, 0.57f));
+            _text = UIFactory.CreateText(pt, "BodyText", "", 38, UITheme.TextDim);
+            UIFactory.Fraction(_text.rectTransform, new Vector2(0.28f, 0.24f), new Vector2(0.95f, 0.44f));
+            _pageText = UIFactory.CreateText(pt, "PageText", "", 32, UITheme.TextDim, TextAnchor.MiddleCenter, FontStyle.Bold);
             UIFactory.Fraction(_pageText.rectTransform, new Vector2(0.3f, 0.17f), new Vector2(0.7f, 0.23f));
             float h = Mathf.Max(110f, UIMetrics.MinTouch);
             var row = UIFactory.CreateRect(pt, "Buttons");
             UIFactory.BottomStretch(row, 30f, h, 40f);
             UIFactory.Row(row, 40f);
-            _skip = UIFactory.CreateButton(row, "SkipButton", "Bỏ qua", new Vector2(320, h), Finish, 36);
+            _skip = KidUI.PillButton(row, "SkipButton", "close", "Bỏ qua", KidPalette.Blue, new Vector2(320, h), Finish, 36);
             UIFactory.Element(_skip, 320, h);
-            _next = UIFactory.CreateButton(row, "NextButton", "Tiếp", new Vector2(380, h), Next, 40);
-            if (UIFactory.IsNew(_next)) _next.NormalColor = UITheme.Bright[3];
-            UIFactory.Element(_next, 380, h);
+            _next = KidUI.PillButton(row, "NextButton", "next", "Tiếp", UITheme.Primary, new Vector2(420, h), Next, 42);
+            UIFactory.Element(_next, 420, h);
             _root.gameObject.SetActive(false);
         }
 
@@ -76,8 +87,11 @@ namespace VeCuChiTay.UI
             _title.text = p.title;
             _text.text = p.text;
             _pageText.text = $"{_page + 1} / {Pages.Length}";
-            _next.SetLabel(_page == Pages.Length - 1 ? "Bắt đầu vẽ!" : "Tiếp");
+            _next.SetLabel(_page == Pages.Length - 1 ? "Vẽ thôi!" : "Tiếp");
             _skip.gameObject.SetActive(_page < Pages.Length - 1);
+            if (_iconBubble != null) _iconBubble.color = PageColors[_page % PageColors.Length];
+            if (_mascot != null) _mascot.SetMood(PageMoods[_page % PageMoods.Length]);
+            if (_iconBubble != null) UITween.PopIn(_iconBubble.transform);
         }
 
         void Next()
@@ -97,7 +111,7 @@ namespace VeCuChiTay.UI
         }
     }
 
-    /// <summary>App cũ hơn min_version của máy chủ → bắt buộc cập nhật (nút mở cửa hàng).</summary>
+    /// <summary>App cũ hơn min_version của máy chủ → bắt buộc cập nhật: Bi ngạc nhiên + MỘT nút "Cập nhật" (mở cửa hàng).</summary>
     public class UpdateRequiredUI : MonoBehaviour
     {
         [SerializeField] RectTransform _root;
@@ -110,25 +124,26 @@ namespace VeCuChiTay.UI
         {
             _root = UIFactory.CreateRect(parent, "UpdateRequired");
             UIFactory.Stretch(_root);
-            UIFactory.AddBackdrop(_root, new Color(0.06f, 0.08f, 0.16f, 1f));
+            var sky = UIFactory.AddBackdrop(_root, Color.white);
+            if (UIFactory.IsNew(sky)) sky.sprite = KidArt.Get("Sky");
+            var stg = sky.GetComponent<ThemedGraphic>(); if (stg != null) stg.color = ThemeColor.None;
             var panel = UIFactory.CreateRoundedPanel(_root, "Panel", UITheme.PanelColor);
-            UIFactory.Fraction(panel.rectTransform, new Vector2(0.2f, 0.15f), new Vector2(0.8f, 0.85f));
+            UIFactory.Fraction(panel.rectTransform, new Vector2(0.18f, 0.12f), new Vector2(0.82f, 0.88f));
             UIHitTest.Register(panel.rectTransform);
             var pt = panel.rectTransform;
-            var icon = UIFactory.CreateImage(pt, "Icon", UITheme.Accent, IconFactory.Get("next"));
-            if (UIFactory.IsNew(icon)) icon.preserveAspect = true;
-            UIFactory.Fraction(icon.rectTransform, new Vector2(0.4f, 0.62f), new Vector2(0.6f, 0.9f));
-            var title = UIFactory.CreateText(pt, "TitleText", "CẦN CẬP NHẬT", 64, UITheme.Accent, TextAnchor.MiddleCenter, FontStyle.Bold);
-            UIFactory.Fraction(title.rectTransform, new Vector2(0.05f, 0.48f), new Vector2(0.95f, 0.6f));
-            _detail = UIFactory.CreateText(pt, "DetailText", "", 34, UITheme.TextColor);
-            UIFactory.Fraction(_detail.rectTransform, new Vector2(0.08f, 0.26f), new Vector2(0.92f, 0.47f));
-            float h = Mathf.Max(110f, UIMetrics.MinTouch);
-            var b = UIFactory.CreateButton(pt, "UpdateButton", "Cập nhật ngay", new Vector2(480, h), () =>
+            var bi = MascotView.Create(pt, "Mascot", 300f, null);
+            UIFactory.Place(bi.Rect, new Vector2(0.5f, 1f), new Vector2(0f, -30f), new Vector2(200f, 300f));
+            bi.SetMood(MascotMood.Surprised);
+            var title = KidUI.Title(pt, "TitleText", "Có bản mới rồi!", 64);
+            UIFactory.Fraction(title.rectTransform, new Vector2(0.05f, 0.42f), new Vector2(0.95f, 0.54f));
+            _detail = UIFactory.CreateText(pt, "DetailText", "", 34, UITheme.TextDim);
+            UIFactory.Fraction(_detail.rectTransform, new Vector2(0.08f, 0.22f), new Vector2(0.92f, 0.42f));
+            float h = Mathf.Max(120f, UIMetrics.MinTouch);
+            var b = KidUI.PillButton(pt, "UpdateButton", "next", "Cập nhật", UITheme.Primary, new Vector2(440, h), () =>
             {
                 if (!string.IsNullOrEmpty(_url)) Application.OpenURL(_url);
-            }, 40);
-            if (UIFactory.IsNew(b)) b.NormalColor = UITheme.Bright[3];
-            UIFactory.Place(b.Rect, new Vector2(0.5f, 0f), new Vector2(0, 40), new Vector2(480, h));
+            }, 44);
+            UIFactory.Place(b.Rect, new Vector2(0.5f, 0f), new Vector2(0, 40), new Vector2(440, h));
             _root.gameObject.SetActive(false);
         }
 

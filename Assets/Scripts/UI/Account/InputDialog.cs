@@ -13,7 +13,7 @@ namespace VeCuChiTay.UI
     public class InputDialog : MonoBehaviour
     {
         static InputDialog _instance;
-        [SerializeField] RectTransform _root;
+        [SerializeField] RectTransform _root, _panel;
         [SerializeField] Text _title, _message, _error;
         [SerializeField] InputField _input;
         Func<string, bool> _check;
@@ -33,8 +33,17 @@ namespace VeCuChiTay.UI
             _instance = this;
             _root = UIFactory.CreateRect(parent, "DialogRoot");
             UIFactory.Stretch(_root);
-            UIFactory.AddBackdrop(_root, new Color(0, 0, 0, 0.75f), Hide);
+            UIFactory.AddBackdrop(_root, UITheme.OverlayColor, Hide);
             var panel = UIFactory.CreateRoundedPanel(_root, "Panel", UITheme.PanelColor);
+            _panel = panel.rectTransform;
+            // Ổ khóa: cổng dành cho bố mẹ
+            var lockImg = UIFactory.CreateImage(panel.transform, "LockBadge", Color.white, KidArt.Get("LockBadge"));
+            if (UIFactory.IsNew(lockImg))
+            {
+                lockImg.preserveAspect = true;
+                var ltg = lockImg.GetComponent<ThemedGraphic>(); if (ltg != null) ltg.color = ThemeColor.None;
+            }
+            UIFactory.Place(lockImg.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, 46f), new Vector2(110, 110));
             UIFactory.Fraction(panel.rectTransform, new Vector2(0.24f, 0.18f), new Vector2(0.76f, 0.82f));
             UIHitTest.Register(panel.rectTransform);
             UIFactory.GetOrAdd<KeyboardAvoider>(panel.gameObject);
@@ -42,9 +51,9 @@ namespace VeCuChiTay.UI
             UIFactory.Stretch(col, new Vector2(50, 40), new Vector2(-50, -40));
             var v = UIFactory.GetOrAdd<VerticalLayoutGroup>(col.gameObject);
             if (UIFactory.IsNew(col)) { v.spacing = 20; v.childControlWidth = v.childControlHeight = true; v.childForceExpandWidth = true; v.childForceExpandHeight = false; v.childAlignment = TextAnchor.MiddleCenter; }
-            _title = UIFactory.CreateText(col, "TitleText", "Hỏi bố mẹ nhé!", 52, UITheme.Accent, TextAnchor.MiddleCenter, FontStyle.Bold);
+            _title = KidUI.Title(col, "TitleText", "Hỏi bố mẹ nhé!", 56);
             UIFactory.Element(_title, -1, 80);
-            _message = UIFactory.CreateText(col, "MessageText", "", 38, Color.white);
+            _message = UIFactory.CreateText(col, "MessageText", "", 40, UITheme.TextColor);
             UIFactory.Element(_message, -1, 110);
             _input = FormWidgets.CreateInput(col, "AnswerInput", "Câu trả lời", InputField.ContentType.Standard, 20);
             _error = FormWidgets.CreateError(col);
@@ -53,7 +62,7 @@ namespace VeCuChiTay.UI
             float h = Mathf.Max(100f, UIMetrics.MinTouch);
             UIFactory.Element(buttons, -1, h);
             var ok = UIFactory.CreateButton(buttons, "OkButton", "Đồng ý", new Vector2(320, h), Submit, 38);
-            if (UIFactory.IsNew(ok)) ok.NormalColor = UITheme.Bright[3];
+            if (UIFactory.IsNew(ok)) ok.NormalColor = KidPalette.Green;
             UIFactory.Element(ok, 320, h);
             var cancel = UIFactory.CreateButton(buttons, "CancelButton", "Hủy", new Vector2(320, h), Hide, 38);
             UIFactory.Element(cancel, 320, h);
@@ -88,6 +97,7 @@ namespace VeCuChiTay.UI
             FormWidgets.SetError(d._error, null);
             d._root.gameObject.SetActive(true);
             d.transform.SetAsLastSibling();
+            UITween.PopIn(d._panel);
         }
 
         public static bool Visible => _instance != null && _instance._root.gameObject.activeSelf;

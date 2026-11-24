@@ -26,11 +26,16 @@ namespace VeCuChiTay.AI
         /// <summary>Dựng nhãn (trình sinh scene gọi để tạo prefab AiLiveGuessScreen).</summary>
         public void BuildUI(Transform parent)
         {
-            var bg = UIFactory.CreateRoundedPanel(parent, "AiLiveGuess", new Color(0.1f, 0.13f, 0.24f, 0.85f));
+            // Viên trắng có robot nhỏ ở giữa mép trên ("AI đoán: con mèo 87%")
+            var bg = UIFactory.CreateImage(parent, "AiLiveGuess", Color.white, KidArt.Get("PillOutlined"));
+            if (UIFactory.IsNew(bg)) bg.type = Image.Type.Sliced;
             _root = bg.rectTransform;
-            UIFactory.Layout(_root, new Vector2(0.3f, 1f), new Vector2(0.7f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -12), new Vector2(0, 70));
-            _text = UIFactory.CreateText(_root, "Text", "", 32, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
-            UIFactory.Stretch(_text.rectTransform);
+            UIFactory.Layout(_root, new Vector2(0.32f, 1f), new Vector2(0.72f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -14), new Vector2(0, 84));
+            var robot = UIFactory.CreateImage(_root, "Robot", KidPalette.Purple, IconFactory.Get("ai"));
+            if (UIFactory.IsNew(robot)) robot.preserveAspect = true;
+            UIFactory.Anchors(robot.rectTransform, new Vector2(0f, 0.15f), new Vector2(0f, 0.85f), new Vector2(26, 0), new Vector2(84, 0));
+            _text = UIFactory.CreateText(_root, "Text", "", 36, UITheme.TextColor, TextAnchor.MiddleCenter, FontStyle.Bold);
+            UIFactory.Stretch(_text.rectTransform, new Vector2(90, 4), new Vector2(-30, -4));
             _root.gameObject.SetActive(false);
         }
 

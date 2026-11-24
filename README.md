@@ -265,6 +265,26 @@ Sprite Editor). Biểu tượng nào không có trong theme thì game vẽ bằn
 **Kiểm thử khói bản build:** chạy bản build với `-airdrawSmoke` → tự mở lần lượt mọi màn hình/chế độ, ghi `[SMOKE] …`
 vào log, mã thoát 0 nếu không có lỗi. Ảnh nhiều độ phân giải: `-airdrawShots <thư mục>` (ScreenshotRunner, mục 1.13).
 
+### 1.13a. Giao diện trẻ em "Thế giới bút màu trên bầu trời"
+
+- Nền trời xanh pastel có mây trôi (`SkyBackdrop`, sau mọi màn 2D), tờ giấy vẽ trắng có bóng và băng dính (`PaperSheet`) ở các
+  chế độ vẽ; nút "kẹo dẻo 3D" (đáy đậm lệch xuống, nhấn lún / thả nảy, tiếng "pop"); thẻ trắng viền màu; bong bóng thoại.
+- Linh vật gốc **Bi Bút Chì** (bút chì vàng, mắt to, má hồng, mũ tẩy hồng) vẽ bằng code, 4 biểu cảm (vui, cổ vũ, ngạc nhiên,
+  buồn nhẹ), chớp mắt, thở, nhún nhảy — có ở Splash (vẽ ra logo), menu, hướng dẫn, màn chơi, kết quả, màn trống/lỗi.
+- Bảng màu (đổi trong `Assets/Settings/UITheme.asset`): trời #BDE7FF → #EAF7FF, nút chính cam #FF8A3D, phụ #3DA9FC #4CD07D
+  #FFD23F #FF6FA5 #9B6BFF, chữ #2B2D42; mỗi chủ đề một màu (Chữ cái xanh dương, Tiếng Việt hồng, Số vàng, Hình học tím,
+  Con vật xanh lá, Đồ vật cam); đúng #4CD07D, thử lại #FF6B6B, khóa #B8C0CC. Chữ trên nút màu: trắng viền mực (nút sáng tự
+  đổi chữ tối) — đạt tương phản WCAG AA.
+- **Font:** Baloo 2 (tiêu đề, nút) + Nunito (nội dung), giấy phép OFL, đã có trong `Assets/Fonts/` (xem `docs/third-party.md`).
+  Muốn thay: tải từ fonts.google.com, chép file `.ttf` vào `Assets/Fonts/` cùng tên (`Baloo2-ExtraBold.ttf`,
+  `Nunito-Bold.ttf`) hoặc kéo font khác vào ô *Font / Title Font* của `UITheme.asset`. Không có font → tự dùng LegacyRuntime.
+- Mọi hình (nút, thẻ, mây, khinh khí cầu, đảo, bút sáp, sao, ổ khóa, vương miện, radar, Bi, 10 avatar con vật) vẽ bằng code
+  (`Assets/Scripts/UI/Kid/`), xuất PNG vào `Assets/Art/UI/Kid` khi chạy **AirDraw → Generate Scenes & Prefabs** và gộp vào
+  Sprite Atlas `Assets/Art/UI/UIAtlas.spriteatlasv2` — thay hình: ghi đè PNG cùng tên.
+- Chuyển động: hệ tween tự viết `UITween` (easeOutBack khi xuất hiện, easeInOutSine khi trôi, 0.2–0.35 s, lần lượt cách nhau
+  0.05 s, chuyển màn trượt + mờ). Cài đặt → **Giảm chuyển động** tắt mây trôi, nhún nhảy, trượt. Âm thanh sinh bằng code:
+  pop, ting, nốt cao dần khi sao bay vào, nhạc nền vui nhẹ (Cài đặt → Nhạc nền); rung nhẹ khi đạt sao.
+
 ### 1.13. Màn hình mọi thiết bị + kiểm chứng
 
 - Canvas Scale With Screen Size 1920×1080, Match tự chọn theo tỉ lệ (màn dài hơn 16:9 → theo chiều cao, tablet → theo chiều
@@ -334,7 +354,9 @@ Tự do + nút **2 tay**: hai bàn tay cùng dùng các cử chỉ trên, mỗi 
 
 Chuột: giữ chuột trái = vẽ, bấm để chọn. Chạm: chạm giữ = vẽ, chạm-thả trên nút = chọn, kéo để cuộn danh sách.
 Phím: `ESC` / nút Back Android = lùi màn · `F1` = bảng kiểm thử nhận dạng · `F2` = nhãn debug.
-Cài đặt (bánh răng): Điều khiển (Tự động / Camera / Chuột-Chạm), Âm thanh, Độ khó, Tiến độ, Dạy mẫu.
+Cài đặt (bánh răng, **qua cổng phụ huynh**: bố mẹ trả lời phép nhân a × b): Âm thanh, Nhạc nền, Rung, Giảm chuyển động,
+Điều khiển (Tự động / Camera / Chuột-Chạm), Độ khó, Độ khó bot, AI đoán khi vẽ, Tiến độ, Dạy mẫu.
+Thao tác nguy hiểm (Xóa hết, Làm lại, Thoát app, xóa trong AR) phải **giữ nút 1 giây** (vòng cam chạy quanh nút).
 
 ---
 

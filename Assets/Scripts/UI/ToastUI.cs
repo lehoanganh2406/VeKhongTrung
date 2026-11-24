@@ -7,6 +7,8 @@ namespace VeCuChiTay.UI
     /// <summary>
     /// Dòng chữ thông báo hiện trong một khoảng thời gian rồi mờ dần.
     /// Có thể đặt ở vị trí cố định (anchor) hoặc tại một điểm trên màn hình (ví dụ cạnh hình vừa nắn).
+    /// Kiểu trẻ em: thông báo chuẩn = viên kẹo trắng bo tròn, chữ mực #2B2D42, màu truyền vào tô nhạt nền (xanh = tốt,
+    /// cam/đỏ dịu = nhắc nhở) — chữ luôn đủ tương phản; nhãn nổi (không nền) = chữ trắng viền mực. Hiện ra kiểu "bật".
     /// </summary>
     public class ToastUI : MonoBehaviour
     {
@@ -37,13 +39,14 @@ namespace VeCuChiTay.UI
             if (background && UIFactory.IsNew(rt))
             {
                 toast._bg = rt.gameObject.AddComponent<Image>();
-                toast._bg.sprite = RenderUtil.White;
+                toast._bg.sprite = KidArt.Get("PillOutlined");
+                toast._bg.type = Image.Type.Sliced;
                 toast._bg.raycastTarget = false;
             }
             if (toast._bg == null) toast._bg = rt.GetComponent<Image>();
-            toast._text = UIFactory.CreateText(rt, "Text", "", fontSize, Color.white);
-            UIFactory.Stretch(toast._text.rectTransform);
-            UIFactory.AddShadow(toast._text);
+            toast._text = UIFactory.CreateText(rt, "Text", "", fontSize, background ? KidPalette.Ink : Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+            UIFactory.Stretch(toast._text.rectTransform, new Vector2(40, 8), new Vector2(-40, -8));
+            if (!background) UIFactory.AddShadow(toast._text);
             // Màu chữ do code đặt mỗi lần hiện → không theo theme
             var tg = toast._text.GetComponent<ThemedGraphic>();
             if (tg != null) tg.color = ThemeColor.None;
@@ -74,13 +77,23 @@ namespace VeCuChiTay.UI
             ShowInternal(message, duration, color);
         }
 
+        Color _tint = Color.white;
+
         void ShowInternal(string message, float duration, Color? color)
         {
             _text.text = message;
-            _text.color = color ?? Color.white;
+            if (_bg != null)
+            {
+                // Có nền: chữ mực, màu nhấn tô nhạt nền viên kẹo
+                _text.color = KidPalette.Ink;
+                _tint = color.HasValue ? Color.Lerp(Color.white, color.Value, 0.45f) : Color.white;
+            }
+            else _text.color = color ?? Color.white;
+            bool wasHidden = _remaining <= 0f;
             _duration = Mathf.Max(0.1f, duration);
             _remaining = _duration;
             SetAlpha(1f);
+            if (wasHidden) UITween.PopIn(transform, 0f, UITween.Fast);
         }
 
         public void Hide()
@@ -104,7 +117,7 @@ namespace VeCuChiTay.UI
             {
                 var c = _text.color; c.a = a; _text.color = c;
             }
-            if (_bg != null) _bg.color = new Color(0f, 0f, 0f, 0.55f * a);
+            if (_bg != null) _bg.color = new Color(_tint.r, _tint.g, _tint.b, 0.97f * a);
         }
     }
 }

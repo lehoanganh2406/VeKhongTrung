@@ -13,7 +13,9 @@ namespace VeCuChiTay.UI
     /// - Bàn tay: giữ con trỏ trên nút GameConfig.DwellTime giây thì kích hoạt (vòng tiến trình quanh con trỏ).
     /// - Chuột/chạm: qua EventSystem (IPointerClickHandler) → chỉ object TRÊN CÙNG nhận cú bấm (nút bị Cài đặt,
     ///   hộp thoại, panel khác che thì không), kéo để cuộn ScrollRect thì không kích hoạt.
-    /// - Hiệu ứng nảy (scale) khi nhấn/kích hoạt.
+    /// - Nút "kẹo dẻo": nhấn → mặt nút lún xuống (squash: rộng ra, thấp xuống), thả → nảy lên (dao động tắt dần);
+    ///   hover/chạm → phóng to 1.05. Chữ/biểu tượng tự đổi màu theo độ sáng nền (AutoContrast): nền màu vừa → trắng
+    ///   có viền mực; nền sáng (vàng, trắng) → chữ mực #2B2D42, tắt viền.
     ///
     /// Chống kích hoạt lặp: sau khi kích hoạt (hoặc khi nút vừa xuất hiện dưới con trỏ),
     /// con trỏ phải rời khỏi nút rồi quay lại mới được dwell tiếp.
@@ -43,6 +45,19 @@ namespace VeCuChiTay.UI
         public RectTransform ClipRect;
         /// <summary>Có đổi màu nền theo trạng thái không (tắt cho nút dạng ô màu).</summary>
         public bool TintBackground = true;
+        /// <summary>Tự đổi màu chữ (và biểu tượng nếu ContrastIcon) theo độ sáng nền nút.</summary>
+        public bool AutoContrast = true;
+        /// <summary>Biểu tượng là mặt nạ trắng (tô lại được). Tắt cho ảnh màu (avatar, hình xem trước).</summary>
+        public bool ContrastIcon = true;
+        /// <summary>Phóng to nhẹ khi trỏ vào (thẻ, nút lớn).</summary>
+        public float HoverScale = 1.05f;
+        /// <summary>
+        /// &gt; 0: thao tác nguy hiểm (xóa hết, làm lại, thoát) — chuột/chạm phải GIỮ đủ số giây này (vòng tiến trình chạy
+        /// quanh nút), bấm nhanh không làm gì. Bàn tay (dwell) vốn đã phải giữ.
+        /// </summary>
+        public float HoldSeconds;
+        float _holdTimer;
+        Image _holdRing;
 
         // Màu: mặc định lấy từ theme (đổi UITheme.asset là mọi nút đổi theo); đặt màu riêng → dùng màu riêng.
         [SerializeField] bool _customNormal, _customHover, _customSelected;
@@ -80,7 +95,8 @@ namespace VeCuChiTay.UI
             RefreshEditorColor();
         }
 
-        public RectTransform Rect => (RectTransform)transform;
+        /// <summary>RectTransform của nút (null nếu object không phải UI — ví dụ prefab cũ chưa sinh lại; không ném lỗi).</summary>
+        public RectTransform Rect => transform as RectTransform;
         public Text Label => _label;
         public Image Background => _background;
         public Image Icon { get => _icon; set => _icon = value; }
@@ -91,6 +107,7 @@ namespace VeCuChiTay.UI
         bool _pressed;
         bool _pointerOver;   // chuột đang ở trên nút (EventSystem)
         float _bounce;   // 0..1, giảm dần → hiệu ứng nảy
+        float _hoverAmount;   // 0..1 → phóng to HoverScale
 
         public void Setup(Image bg, Text label, Action onClick)
         {
@@ -185,22 +202,72 @@ namespace VeCuChiTay.UI
         {
             if (!Interactable) return;
             _pressed = true;
-            _bounce = 0.5f;
+            _bounce = 0f;
+            _holdTimer = 0f;
         }
 
-        public void OnPointerUp(PointerEventData e) => _pressed = false;
+        public void OnPointerUp(PointerEventData e)
+        {
+            if (_pressed) _bounce = 1f;   // thả ra → nảy lên
+            _pressed = false;
+        }
 
         public void OnPointerClick(PointerEventData e)
         {
             if (!Interactable) return;
             if (e != null && e.button != PointerEventData.InputButton.Left) return;
+            if (HoldSeconds > 0f) return;   // nút "giữ để làm": kích hoạt trong Update khi giữ đủ lâu
             Click();
+        }
+
+        /// <summary>Giữ chuột/chạm trên nút "giữ để làm": vòng tiến trình đầy → kích hoạt.</summary>
+        void UpdateHold()
+        {
+            if (HoldSeconds <= 0f) return;
+            if (_pressed && Interactable)
+            {
+                _holdTimer += Time.unscaledDeltaTime;
+                if (_holdRing == null) _holdRing = CreateHoldRing();
+                _holdRing.enabled = true;
+                _holdRing.fillAmount = Mathf.Clamp01(_holdTimer / HoldSeconds);
+                if (_holdTimer >= HoldSeconds)
+                {
+                    _pressed = false;
+                    _holdTimer = 0f;
+                    _holdRing.enabled = false;
+                    Click();
+                }
+            }
+            else
+            {
+                _holdTimer = 0f;
+                if (_holdRing != null && _holdRing.enabled) _holdRing.enabled = false;
+            }
+        }
+
+        Image CreateHoldRing()
+        {
+            var go = new GameObject("HoldRing", typeof(RectTransform));
+            go.transform.SetParent(transform, false);
+            var img = go.AddComponent<Image>();
+            img.sprite = KidArt.Get("RingFill");
+            img.type = Image.Type.Filled;
+            img.fillMethod = Image.FillMethod.Radial360;
+            img.fillOrigin = (int)Image.Origin360.Top;
+            img.color = KidPalette.Orange;
+            img.raycastTarget = false;
+            img.preserveAspect = true;
+            var rt = img.rectTransform;
+            rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
+            rt.offsetMin = new Vector2(-14, -14); rt.offsetMax = new Vector2(14, 14);
+            return img;
         }
 
         void Update()
         {
             if (!Application.isPlaying) return;
-            UpdateBounce();
+            UpdateBounce(_pointerOver || _timer > 0f);
+            UpdateHold();
             var input = HandInput.Instance;
             if (input == null || Rect == null) return;
             UpdateWithEventSystem(input);
@@ -247,14 +314,36 @@ namespace VeCuChiTay.UI
             _onClick?.Invoke();
         }
 
-        /// <summary>Nảy: scale = 1 + 0.12·sin(π·b)·b, b giảm dần về 0 trong ~0.25s.</summary>
-        void UpdateBounce()
+        /// <summary>
+        /// Lún/nảy kiểu kẹo dẻo: đang nhấn → (1.06, 0.88); thả → dao động tắt dần sin(2.5π·k)·(1−k) quanh 1 trong ~0.35s
+        /// (chiều dọc ngược pha chiều ngang → "dẻo"); trỏ vào → phóng to dần tới HoverScale. Giảm chuyển động → bỏ qua.
+        /// </summary>
+        void UpdateBounce(bool hover)
         {
-            if (_bounce <= 0f && !_pressed) return;
-            _bounce = Mathf.Max(0f, _bounce - Time.unscaledDeltaTime * 4f);
-            float s = _pressed ? 0.92f : 1f + 0.12f * Mathf.Sin(Mathf.PI * _bounce) * _bounce;
-            transform.localScale = new Vector3(s, s, 1f);
+            float dt = Time.unscaledDeltaTime;
+            _hoverAmount = Mathf.MoveTowards(_hoverAmount, hover && Interactable ? 1f : 0f, dt * 8f);
+            if (_bounce <= 0f && !_pressed && _hoverAmount <= 0f)
+            {
+                if (transform.localScale != Vector3.one && !UITween.ReduceMotion && _wasAnimating) transform.localScale = Vector3.one;
+                _wasAnimating = false;
+                return;
+            }
+            _wasAnimating = true;
+            if (UITween.ReduceMotion) { transform.localScale = Vector3.one; return; }
+            float h = 1f + (HoverScale - 1f) * _hoverAmount;
+            Vector3 s;
+            if (_pressed) s = new Vector3(1.06f, 0.88f, 1f);
+            else
+            {
+                _bounce = Mathf.Max(0f, _bounce - dt / 0.35f);
+                float k = 1f - _bounce;
+                float w = _bounce > 0f ? Mathf.Sin(k * Mathf.PI * 2.5f) * _bounce * 0.12f : 0f;
+                s = new Vector3(h - w * 0.6f, h + w, 1f);
+            }
+            transform.localScale = s;
         }
+
+        bool _wasAnimating;
 
         void ApplyColor(bool hover)
         {
@@ -267,6 +356,22 @@ namespace VeCuChiTay.UI
             if (Interactable && _timer > 0f)
                 c = Color.Lerp(c, Color.white, 0.25f * Mathf.Clamp01(_timer / GameConfig.DwellTime));
             Background.color = c;
+            ApplyContrast(Interactable ? (Selected ? SelectedColor : NormalColor) : UITheme.ButtonDisabled);
+        }
+
+        /// <summary>Chữ/biểu tượng theo độ sáng nền: nền sáng → mực #2B2D42 (không viền), còn lại → trắng có viền mực.</summary>
+        void ApplyContrast(Color bg)
+        {
+            if (!AutoContrast || !TintBackground) return;
+            bool dark = KidPalette.NeedsDarkText(bg);
+            var fg = dark ? KidPalette.Ink : UITheme.ButtonText;
+            if (_label != null)
+            {
+                if (_label.color != fg) _label.color = fg;
+                var o = _label.GetComponent<Outline>();
+                if (o != null && o.enabled == dark) o.enabled = !dark;
+            }
+            if (_icon != null && ContrastIcon && _icon.color != fg) _icon.color = fg;
         }
     }
 }

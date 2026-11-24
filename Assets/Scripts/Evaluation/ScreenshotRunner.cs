@@ -142,8 +142,8 @@ namespace VeCuChiTay.Evaluation
                     if (timed == null) return;
                     var a = new List<List<Vector2>> { Circle(new Vector2(500, 500), 300) };
                     var b = new List<List<Vector2>> { Circle(new Vector2(500, 450), 250), new List<Vector2> { new Vector2(300, 300), new Vector2(700, 700) } };
-                    timed.ShowResult("BÉ THẮNG!", new Color(0.5f, 1f, 0.6f), "AI nhận ra bức của bé sau 3.2 giây (91%)\nĐối thủ: 5.8 giây",
-                        a, "Bé — 91%", b, "Bé Na — 74%", "Chơi tiếp", "Menu");
+                    timed.ShowResult("Bé thắng rồi!", KidPalette.Green, "AI nhận ra bức của bé sau 3.2 giây (91%)\nĐối thủ: 5.8 giây",
+                        a, "Bé — 91%", b, "Bé Na — 74%", "Chơi tiếp", "Menu", 0);
                 }),
                 ("DuelLobby", () => { if (timed != null) timed.Hide(); flow.StartMode("duel"); }),
                 // Tài khoản + app (lớp phủ trên menu): hồ sơ là khách của máy chủ giả / thật đang dùng
@@ -160,6 +160,13 @@ namespace VeCuChiTay.Evaluation
                 ("UpdateRequired", () => { HideAccount(); Find<UpdateRequiredUI>()?.Show(new AppConfig { min_version = "2.0.0" }); }),
             };
 
+            // Lọc thiết bị khi xem nhanh: biến môi trường AIRDRAW_SHOT_DEVICES="1920x1080,2048x1536"
+            if (devices == null)
+            {
+                var only = Environment.GetEnvironmentVariable("AIRDRAW_SHOT_DEVICES");
+                if (!string.IsNullOrEmpty(only))
+                    devices = Array.FindAll(Devices, d => Array.IndexOf(only.Split(','), d.Name) >= 0);
+            }
             foreach (var dev in devices ?? Devices)
             {
                 ScreenInfo.Simulate(dev.W, dev.H, dev.Safe, dev.Dpi);
@@ -172,7 +179,9 @@ namespace VeCuChiTay.Evaluation
                     try { screens[s].show(); }
                     catch (Exception e) { Debug.LogException(e); }
                     // Đợi fade 2D↔3D (0.25s ×2) + layout
-                    float wait = screens[s].name == "DuelLobby" || screens[s].name == "Splash" ? 1.2f : 0.35f;
+                    // Đợi hiệu ứng xuất hiện (tween bật ra 0.3s + lần lượt 0.05s), logo Splash vẽ xong, sao bay vào
+                    string sn = screens[s].name;
+                    float wait = sn == "Splash" ? 2.4f : sn == "PlayResult" || sn == "DuelResult" ? 2.2f : sn == "DuelLobby" ? 1.4f : 1.0f;
                     float tw = Time.realtimeSinceStartup;
                     while (Time.realtimeSinceStartup - tw < wait) yield return null;
                     var cam = stage != null && stage.Cam != null && stage.Cam.enabled ? stage.Cam : gs.MainCamera;

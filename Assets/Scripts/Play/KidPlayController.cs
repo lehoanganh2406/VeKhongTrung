@@ -114,7 +114,8 @@ namespace VeCuChiTay.Play
             _ui.ShowHud($"{level.Index + 1}. {level.Name}");
             _ui.SetDemoEnabled(true);
             _ui.SetTimer(GameConfig.ChallengeTimerEnabled ? _timer : -1f);
-            _brushColor = level.Theme != null ? Color.Lerp(level.Theme.Color, Color.white, 0.25f) : UITheme.Bright[4];
+            // Bút sáp màu chủ đề, đậm hơn một chút để nổi trên giấy trắng
+            _brushColor = level.Theme != null ? KidPalette.Darker(level.Theme.Color, 0.85f) : KidPalette.Blue;
             _drawing.CurrentColor = _brushColor;
             Layout();
 
@@ -123,7 +124,7 @@ namespace VeCuChiTay.Play
                 _guide.Clear();
                 _guide.SetVisible(false);
                 _ui.SetPrompt($"Bé hãy viết {RecognitionPipeline.DisplayOf(level.TargetId).ToLower()}");
-                _ui.SetHint("Viết xong thì giữ yên ngón tay hoặc bấm ✓");
+                _ui.SetHint("Viết xong thì giữ yên ngón tay hoặc bấm nút xanh");
                 Current = State.Writing;
             }
             else
@@ -219,9 +220,9 @@ namespace VeCuChiTay.Play
         void UpdateProgress()
         {
             if (Current != State.Tracing) return;
-            if (_drawing.Strokes.Count == 0) { _ui.SetHint("Bé vẽ theo hình mờ bên dưới, vẽ xong bấm ✓"); return; }
+            if (_drawing.Strokes.Count == 0) { _ui.SetHint("Bé vẽ theo hình mờ, vẽ xong bấm nút xanh"); return; }
             var v = Judge();
-            _ui.SetHint($"Đã tô được {Mathf.RoundToInt(v.Coverage * 100f)}% hình — vẽ xong bấm ✓");
+            _ui.SetHint($"Đã tô được {Mathf.RoundToInt(v.Coverage * 100f)}% hình — vẽ xong bấm nút xanh");
         }
 
         void SubmitTrace()
@@ -386,7 +387,7 @@ namespace VeCuChiTay.Play
             string praise = GameConfig.Praises[UnityEngine.Random.Range(0, GameConfig.Praises.Length)];
             string detail = Level.Type == LevelType.Trace
                 ? (verdict != null
-                    ? $"Điểm: {score:0}   ·   Tô đủ {verdict.Coverage * 100f:0}%   ·   Sát mẫu {verdict.Precision * 100f:0}%   ·   Bấm ✓ lại: {_retries} lần"
+                    ? $"Điểm: {score:0}   ·   Tô đủ {verdict.Coverage * 100f:0}%   ·   Sát mẫu {verdict.Precision * 100f:0}%   ·   Vẽ lại: {_retries} lần"
                     : $"Điểm: {score:0}")
                 : $"Đúng {RecognitionPipeline.DisplayOf(Level.TargetId).ToLower()}!   ·   Độ giống: {score:0}%";
             if (record) detail += "   ·   <color=#FFD633>Kỷ lục mới!</color>";

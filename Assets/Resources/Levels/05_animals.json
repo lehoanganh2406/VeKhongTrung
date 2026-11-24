@@ -1,7 +1,7 @@
 {
  "id": "animals",
  "name": "Con vật",
- "color": "#4FB3FF",
+ "color": "#4CD07D",
  "icon": "level:animal_fish",
  "order": 5,
  "levels": [

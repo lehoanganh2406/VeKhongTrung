@@ -31,6 +31,7 @@ namespace VeCuChiTay.UI
             "undo", "trash", "camera", "home", "back", "next", "play", "retry", "check", "close", "lock", "star", "eye",
             "gear", "sound_on", "sound_off", "palette", "width", "clock", "magic", "shape", "letter", "both", "teach",
             "hand", "trophy", "ai", "duel", "cube", "ar", "list", "user",
+            "pencil", "eraser", "save", "bolt", "gift", "music_on", "music_off", "motion", "vibrate", "more", "map",
         };
 
         /// <summary>Vẽ biểu tượng ở kích thước bất kỳ (icon app 1024 px) — trắng trên nền trong suốt.</summary>
@@ -85,7 +86,7 @@ namespace VeCuChiTay.UI
 
         static void Draw(string name, IconCanvas c)
         {
-            const float t = 0.09f;   // độ dày nét chuẩn
+            const float t = 0.115f;   // độ dày nét chuẩn: nét dày, đầu tròn (phong cách trẻ em, đồng bộ mọi biểu tượng)
             switch (name)
             {
                 case "undo":
@@ -229,11 +230,61 @@ namespace VeCuChiTay.UI
                     c.Line(V(0.5f, 0.72f), V(0.5f, 0.86f), t * 0.8f);
                     c.Disc(V(0.5f, 0.88f), 0.06f);
                     break;
-                case "duel":  // hai bút chéo nhau
-                    c.Line(V(0.15f, 0.15f), V(0.8f, 0.8f), t * 1.3f);
-                    c.Line(V(0.85f, 0.15f), V(0.2f, 0.8f), t * 1.3f);
-                    c.Polygon(V(0.08f, 0.08f), V(0.24f, 0.13f), V(0.13f, 0.24f));
-                    c.Polygon(V(0.92f, 0.08f), V(0.87f, 0.24f), V(0.76f, 0.13f));
+                case "duel":  // tia chớp (Thách đấu)
+                case "bolt":
+                    c.Polygon(V(0.58f, 0.95f), V(0.2f, 0.45f), V(0.46f, 0.45f), V(0.36f, 0.05f), V(0.82f, 0.58f), V(0.54f, 0.58f));
+                    break;
+                case "pencil":
+                    c.Line(V(0.22f, 0.22f), V(0.74f, 0.74f), 0.22f);
+                    c.Polygon(V(0.06f, 0.06f), V(0.3f, 0.12f), V(0.12f, 0.3f));
+                    c.Line(V(0.76f, 0.76f), V(0.86f, 0.86f), 0.22f);
+                    break;
+                case "eraser":
+                    c.Polygon(V(0.12f, 0.42f), V(0.48f, 0.78f), V(0.9f, 0.36f), V(0.54f, 0f));
+                    c.Line(V(0.1f, 0.06f), V(0.9f, 0.06f), t * 0.7f);
+                    break;
+                case "save":   // đĩa mềm
+                    c.Polyline(t, V(0.16f, 0.14f), V(0.16f, 0.86f), V(0.7f, 0.86f), V(0.86f, 0.7f), V(0.86f, 0.14f), V(0.16f, 0.14f));
+                    c.RoundRectFill(V(0.32f, 0.62f), V(0.62f, 0.84f));
+                    c.RoundRectFill(V(0.3f, 0.14f), V(0.7f, 0.42f));
+                    break;
+                case "gift":
+                    c.RoundRectFill(V(0.14f, 0.1f), V(0.86f, 0.56f));
+                    c.RoundRectFill(V(0.08f, 0.56f), V(0.92f, 0.72f));
+                    c.Ring(V(0.38f, 0.8f), 0.1f, t * 0.8f);
+                    c.Ring(V(0.62f, 0.8f), 0.1f, t * 0.8f);
+                    break;
+                case "music_on":
+                case "music_off":
+                    c.Disc(V(0.3f, 0.24f), 0.13f);
+                    c.Disc(V(0.72f, 0.32f), 0.13f);
+                    c.Line(V(0.41f, 0.26f), V(0.41f, 0.82f), t);
+                    c.Line(V(0.83f, 0.34f), V(0.83f, 0.9f), t);
+                    c.Line(V(0.41f, 0.8f), V(0.83f, 0.88f), t * 1.4f);
+                    if (name == "music_off") c.Line(V(0.1f, 0.9f), V(0.9f, 0.1f), t);
+                    break;
+                case "motion":  // ba làn sóng (chuyển động)
+                    for (int k = 0; k < 3; k++)
+                        for (int seg = 0; seg < 8; seg++)
+                        {
+                            float x0 = 0.12f + seg * 0.1f, x1 = x0 + 0.1f, y = 0.75f - k * 0.25f;
+                            c.Line(V(x0, y + 0.06f * Mathf.Sin(seg * 1.6f)), V(x1, y + 0.06f * Mathf.Sin((seg + 1) * 1.6f)), t * 0.8f);
+                        }
+                    break;
+                case "vibrate":
+                    c.RoundRectOutline(V(0.32f, 0.12f), V(0.68f, 0.88f), t);
+                    c.Line(V(0.14f, 0.35f), V(0.14f, 0.65f), t * 0.8f);
+                    c.Line(V(0.86f, 0.35f), V(0.86f, 0.65f), t * 0.8f);
+                    break;
+                case "more":
+                    c.Disc(V(0.2f, 0.5f), 0.1f);
+                    c.Disc(V(0.5f, 0.5f), 0.1f);
+                    c.Disc(V(0.8f, 0.5f), 0.1f);
+                    break;
+                case "map":
+                    c.Polyline(t, V(0.1f, 0.2f), V(0.36f, 0.1f), V(0.64f, 0.22f), V(0.9f, 0.12f), V(0.9f, 0.8f), V(0.64f, 0.9f), V(0.36f, 0.78f), V(0.1f, 0.88f), V(0.1f, 0.2f));
+                    c.Line(V(0.36f, 0.12f), V(0.36f, 0.78f), t * 0.7f);
+                    c.Line(V(0.64f, 0.22f), V(0.64f, 0.88f), t * 0.7f);
                     break;
                 case "cube":  // khối 3D
                     c.Polyline(t, V(0.5f, 0.88f), V(0.86f, 0.7f), V(0.86f, 0.3f), V(0.5f, 0.12f), V(0.14f, 0.3f), V(0.14f, 0.7f), V(0.5f, 0.88f));

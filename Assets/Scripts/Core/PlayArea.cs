@@ -76,8 +76,14 @@ namespace VeCuChiTay.Core
                 if (!r.Overlaps(safePx)) continue;
                 float dl = r.xMin - safePx.xMin, dr = safePx.xMax - r.xMax, db = r.yMin - safePx.yMin, dt = safePx.yMax - r.yMax;
                 float m = Mathf.Min(Mathf.Min(dl, dr), Mathf.Min(db, dt));
+                // Dải phủ gần hết bề ngang (HUD trên / dưới) → chỉ xét mép trên/dưới; cột phủ gần hết chiều cao (hộp bút)
+                // → chỉ xét mép trái/phải. Trước đây dải ngang chạm cả mép trái nên bị coi là "cột trái" → khoét hết bề ngang.
+                if (r.width >= safePx.width * 0.9f) m = Mathf.Min(db, dt);
+                else if (r.height >= safePx.height * 0.9f) m = Mathf.Min(dl, dr);
                 // Panel "ôm" mép gần nhất → khoét phần đó khỏi vùng nội dung
-                if (m == dl) left = Mathf.Max(left, r.xMax - safePx.xMin);
+                if (m == dt && r.width >= safePx.width * 0.9f) top = Mathf.Max(top, safePx.yMax - r.yMin);
+                else if (m == db && r.width >= safePx.width * 0.9f) bottom = Mathf.Max(bottom, r.yMax - safePx.yMin);
+                else if (m == dl) left = Mathf.Max(left, r.xMax - safePx.xMin);
                 else if (m == dr) right = Mathf.Max(right, safePx.xMax - r.xMin);
                 else if (m == db) bottom = Mathf.Max(bottom, r.yMax - safePx.yMin);
                 else top = Mathf.Max(top, safePx.yMax - r.yMin);

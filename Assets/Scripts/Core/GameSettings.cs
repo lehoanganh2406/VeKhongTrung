@@ -20,6 +20,10 @@ namespace VeCuChiTay.Core
         public Difficulty difficulty = Difficulty.Easy;
         public bool soundOn = true;
         public bool vibrationOn = true;
+        /// <summary>Nhạc nền vui nhẹ (sinh bằng code).</summary>
+        public bool musicOn = true;
+        /// <summary>Giảm chuyển động: tắt mây trôi, nhún nhảy, chuyển cảnh trượt (UITween.ReduceMotion).</summary>
+        public bool reduceMotion;
         /// <summary>Đã xem hướng dẫn lần đầu (OnboardingUI).</summary>
         public bool onboardingDone;
         public bool autoRecognize = true;

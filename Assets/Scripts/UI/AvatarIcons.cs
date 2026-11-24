@@ -26,9 +26,12 @@ namespace VeCuChiTay.UI
             return b[(i < 0 ? 0 : i) % b.Length];
         }
 
+        /// <summary>Avatar con vật dễ thương vẽ bằng code (AvatarArt, ảnh màu); dự phòng: hình từ nét màn "Con vật".</summary>
         public static Sprite Get(string id)
         {
             if (System.Array.IndexOf(Ids, id) < 0) id = "cat";
+            var art = AvatarArt.Get(id);
+            if (art != null) return art;
             foreach (var t in LevelRepository.Themes)
                 foreach (var l in t.Levels)
                     if (l.Id == "animal_" + id) return IconFactory.FromStrokes("avatar_" + id, l.Strokes, 0.09f);

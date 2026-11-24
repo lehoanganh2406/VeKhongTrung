@@ -72,7 +72,7 @@ namespace VeCuChiTay.Play
             do { _target = AiCategories.Random(); } while (AiCategories.All.Count > 1 && _target.id == _lastTarget);
             _lastTarget = _target.id;
             _drawing.ClearAll();
-            _drawing.CurrentColor = UITheme.Bright[4];
+            _drawing.CurrentColor = KidPalette.Blue;
             _drawing.CurrentWidth = 0.14f;
             _ui.Show($"Vẽ: {_target.vi}", false);
             _ui.Guess.SetTitle("AI đoán:");
@@ -132,15 +132,15 @@ namespace VeCuChiTay.Play
                 int stars = ms < GameConfig.AiStar3Seconds * 1000f ? 3 : ms < GameConfig.AiStar2Seconds * 1000f ? 2 : 1;
                 SoundFX.Instance?.Stars(stars);
                 _confetti.Play();
-                _ui.ShowResult(GameConfig.Praises[UnityEngine.Random.Range(0, GameConfig.Praises.Length)], UITheme.Accent,
-                    $"AI đoán ra \"{_target.vi}\" sau {ms / 1000f:0.0} giây!   {new string('★', stars)}{new string('☆', 3 - stars)}",
+                _ui.ShowResult(GameConfig.Praises[UnityEngine.Random.Range(0, GameConfig.Praises.Length)], KidPalette.Green,
+                    $"AI đoán ra \"{_target.vi}\" sau {ms / 1000f:0.0} giây! Bé được {stars} sao!",
                     mine, "Bức vẽ của bé", null, null, "Đề mới", "Menu");
             }
             else
             {
                 SoundFX.Instance?.Fail();
                 string guess = _last != null && _last.Length > 0 ? $"AI đoán là: {_last[0].Vi} ({_last[0].Prob * 100f:0}%)" : "AI chưa đoán được";
-                _ui.ShowResult("Hết giờ!", new Color(1f, 0.6f, 0.5f), $"Đề là \"{_target.vi}\". {guess}",
+                _ui.ShowResult("Gần được rồi! Thử lại nhé!", KidPalette.Orange, $"Đề là \"{_target.vi}\". {guess}",
                     mine, "Bức vẽ của bé", null, null, "Thử đề khác", "Menu");
             }
             RoundFinished?.Invoke(_target.id, won, ms, FreeDrawMode.CollectPoints(_drawing.Strokes));

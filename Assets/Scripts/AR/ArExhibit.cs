@@ -97,18 +97,18 @@ namespace VeCuChiTay.AR
             _ui = UIFactory.CreateRect(uiParent, "ArUI");
             UIFactory.Stretch(_ui);
             float btn = Mathf.Max(110f, UIMetrics.MinTouch);
-            var back = UIFactory.CreateIconButton(_ui, "Back", "back", "", Vector2.one * btn, () => _onExit?.Invoke());
-            UIFactory.Place(back.Rect, new Vector2(0f, 1f), new Vector2(20, -20), back.Rect.sizeDelta);
+            var back = KidUI.RoundButton(_ui, "Back", "back", KidPalette.Blue, btn, () => _onExit?.Invoke());
+            UIFactory.Place(back.Rect, new Vector2(0f, 1f), new Vector2(20, -20), Vector2.one * btn);
             _hint = UIFactory.CreateText(_ui, "Hint", "", 34, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
             UIFactory.Place(_hint.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -40), new Vector2(1300, 120));
             UIFactory.AddShadow(_hint);
             var size = new Vector2(btn * 1.9f, btn);
-            var capture = UIFactory.CreateIconButton(_ui, "Capture", "camera", "Chụp ảnh", size, () => StartCoroutine(Capture()));
-            capture.NormalColor = UITheme.Bright[0];
+            var capture = KidUI.PillButton(_ui, "Capture", "camera", "Chụp ảnh", UITheme.Primary, size, () => StartCoroutine(Capture()), 32);
             UIFactory.Place(capture.Rect, new Vector2(0.5f, 0f), new Vector2(0, 30), size);
-            var next = UIFactory.CreateIconButton(_ui, "Next", "next", "Bức khác", size, NextDrawing);
+            var next = KidUI.PillButton(_ui, "Next", "next", "Bức khác", KidPalette.Blue, size, NextDrawing, 32);
             UIFactory.Place(next.Rect, new Vector2(0.5f, 0f), new Vector2(size.x + 30, 30), size);
-            var clear = UIFactory.CreateIconButton(_ui, "Clear", "trash", "Xóa hết", size, ClearPlaced);
+            var clear = KidUI.PillButton(_ui, "Clear", "trash", "Xóa hết", KidPalette.TryAgain, size, ClearPlaced, 32);
+            clear.HoldSeconds = 1f;   // thao tác nguy hiểm → giữ 1 giây
             UIFactory.Place(clear.Rect, new Vector2(0.5f, 0f), new Vector2(-size.x - 30, 30), size);
             // KHÔNG đăng ký _ui (phủ kín màn hình) làm vùng chặn — trước đây làm UIHitTest.IsBlocked đúng ở MỌI điểm nên chạm
             // không bao giờ đặt được bức vẽ. Các nút tự chặn chạm (DwellButton.AnyContains + raycast EventSystem).
@@ -355,12 +355,14 @@ namespace VeCuChiTay.AR
             catch (Exception e) { Debug.LogWarning("[AR] Không nhận dạng được bức vẽ: " + e.Message); return; }
             var top = DrawingClassifier.TopK(probs, 1);
             if (top.Length == 0) return;
-            var panel = UIFactory.CreateRoundedPanel(_ui, "AiLabel", new Color(0.1f, 0.12f, 0.22f, 0.85f));
+            // Viên trắng chữ mực (đọc rõ trên mọi hình camera)
+            var panel = UIFactory.CreateImage(_ui, "AiLabel", Color.white, KidArt.Get("PillOutlined"));
+            panel.type = UnityEngine.UI.Image.Type.Sliced;
             panel.raycastTarget = false;
             var rt = panel.rectTransform;
-            rt.sizeDelta = new Vector2(520f, 84f);
-            var text = UIFactory.CreateText(rt, "Text", $"AI nhận ra: {top[0].Vi} {top[0].Prob * 100f:0}%", 36,
-                new Color(1f, 0.92f, 0.4f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            rt.sizeDelta = new Vector2(560f, 92f);
+            var text = UIFactory.CreateText(rt, "Text", $"AI nhận ra: {top[0].Vi} {top[0].Prob * 100f:0}%", 38,
+                KidPalette.Ink, TextAnchor.MiddleCenter, FontStyle.Bold);
             UIFactory.Stretch(text.rectTransform);
             text.raycastTarget = false;
             _aiLabels.Add((target, rt));

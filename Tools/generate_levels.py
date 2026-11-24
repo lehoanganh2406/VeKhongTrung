@@ -101,7 +101,7 @@ def upper_theme():
     for c in "ABEHM":
         levels.append(level(f"upper_free_{c}", f"Tự viết chữ {c}", type_="free", target=f"U:{c}", difficulty=3,
                             hint=f"Không có nét mẫu — bé tự viết chữ {c} nhé!"))
-    return theme("upper", "Chữ cái in hoa", "#FF5A6E", "glyph:U:A", 1, levels, sticker="cat")
+    return theme("upper", "Chữ cái in hoa", "#3DA9FC", "glyph:U:A", 1, levels, sticker="cat")
 
 
 # ---------------------------------------------------------------- 2. Chữ cái tiếng Việt
@@ -119,7 +119,7 @@ def vietnamese_theme():
     for c in ["ă", "â", "đ", "ô", "ư"]:
         levels.append(level(f"vn_free_{c}", f"Tự viết chữ {c}", type_="free", target=f"L:{c}", difficulty=3,
                             hint=f"Bé tự viết chữ {c} (nhớ viết cả dấu) nhé!"))
-    return theme("vietnamese", "Chữ cái tiếng Việt", "#FF9A2E", "glyph:L:ă", 2, levels, sticker="chick")
+    return theme("vietnamese", "Chữ cái tiếng Việt", "#FF6FA5", "glyph:L:ă", 2, levels, sticker="chick")
 
 
 # ---------------------------------------------------------------- 3. Chữ số
@@ -133,7 +133,7 @@ def digits_theme():
     for d in "258":
         levels.append(level(f"digit_free_{d}", f"Tự viết số {d}", type_="free", target=f"D:{d}", difficulty=3,
                             hint=f"Bé tự viết số {d} nhé!"))
-    return theme("digits", "Chữ số", "#FFC928", "glyph:D:5", 3, levels, sticker="rabbit")
+    return theme("digits", "Chữ số", "#FFD23F", "glyph:D:5", 3, levels, sticker="rabbit")
 
 
 # ---------------------------------------------------------------- 4. Hình học
@@ -145,7 +145,7 @@ def shapes_theme():
              ("crescent", "Trăng khuyết", 3)]
     levels = [level(f"shape_{k}", n, source=f"shape:S:{k}", difficulty=d, hint=f"Tô theo nét để vẽ {n.lower()}")
               for k, n, d in items]
-    return theme("shapes", "Hình học", "#5BD96A", "shape:S:star", 4, levels, sticker="turtle")
+    return theme("shapes", "Hình học", "#9B6BFF", "shape:S:star", 4, levels, sticker="turtle")
 
 
 # ---------------------------------------------------------------- 5. Con vật
@@ -224,7 +224,7 @@ def animals_theme():
         stroke("Vẽ đốt thân 3", circle(-1.9, -0.3, 0.8)),
         stroke("Vẽ râu", poly(2.2, 1.2, 1.9, 2.1), poly(1.9, 2.1, 2.6, 1.6, 3.0, 1.3, 3.4, 2.1)),
     ], difficulty=1))
-    return theme("animals", "Con vật", "#4FB3FF", "level:animal_fish", 5, L, sticker="butterfly")
+    return theme("animals", "Con vật", "#4CD07D", "level:animal_fish", 5, L, sticker="butterfly")
 
 
 # ---------------------------------------------------------------- 6. Đồ vật & thiên nhiên
@@ -291,7 +291,7 @@ def objects_theme():
         stroke("Vẽ vòng giữa", arc(0, -1.5, 2.6, 2.6, 180, 0)),
         stroke("Vẽ vòng trong", arc(0, -1.5, 1.8, 1.8, 180, 0)),
     ], difficulty=1))
-    return theme("objects", "Đồ vật & thiên nhiên", "#A77BFF", "level:obj_house", 6, L, sticker="fish")
+    return theme("objects", "Đồ vật & thiên nhiên", "#FF8A3D", "level:obj_house", 6, L, sticker="fish")
 
 
 def main():

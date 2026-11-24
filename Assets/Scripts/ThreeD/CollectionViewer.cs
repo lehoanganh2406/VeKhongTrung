@@ -19,6 +19,7 @@ namespace VeCuChiTay.ThreeD
         GameObject _drawing;
         [SerializeField] RectTransform _ui;
         [SerializeField] Text _title, _note, _empty;
+        [SerializeField] RectTransform _emptyRoot;
         [SerializeField] DwellButton _arBtn;
         int _index;
         float _yaw, _pitch, _velYaw, _velPitch, _idle, _zoom = 1f;
@@ -51,24 +52,21 @@ namespace VeCuChiTay.ThreeD
         {
             _ui = UIFactory.CreateRect(parent, "CollectionUI");
             UIFactory.Stretch(_ui);
-            float btn = Mathf.Max(100f, UIMetrics.MinTouch);
-            var back = UIFactory.CreateIconButton(_ui, "BackButton", "home", "", Vector2.one * btn, () => _onBack?.Invoke());
-            UIFactory.Place(back.Rect, new Vector2(0f, 1f), new Vector2(20, -20), back.Rect.sizeDelta);
-            _title = UIFactory.CreateText(_ui, "TitleText", "", 60, UITheme.Accent, TextAnchor.MiddleCenter, FontStyle.Bold);
-            UIFactory.TopStretch(_title.rectTransform, -30, 90, btn + 60f);
-            UIFactory.AddShadow(_title);
-            _note = UIFactory.CreateText(_ui, "NoteText", "", 30, Color.white, TextAnchor.MiddleCenter);
-            UIFactory.TopStretch(_note.rectTransform, -115, 50, btn + 60f);
-            UIFactory.AddShadow(_note);
-            _empty = UIFactory.CreateText(_ui, "EmptyText", "Bộ sưu tập còn trống.\nHãy chơi Thách đấu, AI đoán hình hoặc bấm Lưu ảnh ở chế độ Tự do!",
-                40, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
-            UIFactory.Fraction(_empty.rectTransform, new Vector2(0.1f, 0.35f), new Vector2(0.9f, 0.65f));
-            UIFactory.AddShadow(_empty);
+            float btn = Mathf.Max(116f, UIMetrics.MinTouch);
+            var back = KidUI.RoundButton(_ui, "BackButton", "home", KidPalette.Blue, btn, () => _onBack?.Invoke());
+            UIFactory.Place(back.Rect, new Vector2(0f, 1f), new Vector2(24, -20), Vector2.one * btn);
+            _title = KidUI.Title(_ui, "TitleText", "", 66);
+            UIFactory.TopStretch(_title.rectTransform, -24, 96, btn + 60f);
+            _note = UIFactory.CreateText(_ui, "NoteText", "", 32, UITheme.TextDim, TextAnchor.MiddleCenter, FontStyle.Bold);
+            UIFactory.TopStretch(_note.rectTransform, -118, 50, btn + 60f);
+            // Màn trống: Bi buồn nhẹ + một câu + MỘT nút hành động
+            _emptyRoot = KidUI.EmptyState(_ui, "Empty", MascotMood.Sad, "Bộ sưu tập còn trống!\nBé vẽ một bức thật đẹp nhé!", "Về nhà", "home",
+                () => _onBack?.Invoke(), out _, out _, out _empty);
 
             var size = Vector2.one * btn;
-            var prev = UIFactory.CreateIconButton(_ui, "PrevButton", "back", "", size, () => Show(_index + 1));
+            var prev = KidUI.RoundButton(_ui, "PrevButton", "back", KidPalette.Orange, btn, () => Show(_index + 1));
             UIFactory.Place(prev.Rect, new Vector2(0f, 0.5f), new Vector2(30, 0), size);
-            var next = UIFactory.CreateIconButton(_ui, "NextButton", "next", "", size, () => Show(_index - 1));
+            var next = KidUI.RoundButton(_ui, "NextButton", "next", KidPalette.Orange, btn, () => Show(_index - 1));
             UIFactory.Place(next.Rect, new Vector2(1f, 0.5f), new Vector2(-30, 0), size);
             var bottom = UIFactory.CreateRect(_ui, "BottomButtons");
             UIFactory.BottomStretch(bottom, 30f, btn, 40f);
@@ -78,13 +76,13 @@ namespace VeCuChiTay.ThreeD
                 var cur = Current;
                 if (cur != null) ConfirmDialog.Show($"Xóa bức vẽ \"{cur.title}\"?", () => { CollectionStore.Remove(cur.id); Show(_index); });
             });
-            if (UIFactory.IsNew(del)) del.NormalColor = UITheme.Bright[0];
+            if (UIFactory.IsNew(del)) del.NormalColor = KidPalette.TryAgain;
             UIFactory.Element(del, btn * 1.6f, btn);
             _arBtn = UIFactory.CreateIconButton(bottom, "ArButton", "ar", "Xem trong AR", new Vector2(btn * 2.4f, btn), () =>
             {
                 if (Current != null) ViewInArRequested?.Invoke(Current);
             });
-            if (UIFactory.IsNew(_arBtn)) _arBtn.NormalColor = UITheme.Bright[5];
+            if (UIFactory.IsNew(_arBtn)) _arBtn.NormalColor = KidPalette.Purple;
             UIFactory.Element(_arBtn, btn * 2.4f, btn);
             UIHitTest.Register(_ui);   // không vẽ khi ở màn này
             _ui.gameObject.SetActive(false);
@@ -122,8 +120,9 @@ namespace VeCuChiTay.ThreeD
             var items = CollectionStore.Items;
             if (_drawing != null) Destroy(_drawing);
             _drawing = null;
-            _empty.gameObject.SetActive(items.Count == 0);
-            if (items.Count == 0) { _title.text = "BỘ SƯU TẬP 3D"; _note.text = ""; return; }
+            if (_emptyRoot != null) _emptyRoot.gameObject.SetActive(items.Count == 0);
+            else _empty.gameObject.SetActive(items.Count == 0);
+            if (items.Count == 0) { _title.text = "Bộ sưu tập 3D"; _note.text = ""; return; }
             _index = ((index % items.Count) + items.Count) % items.Count;
             var it = items[_index];
             _title.text = $"{it.title}  ({_index + 1}/{items.Count})";

@@ -11,12 +11,15 @@ namespace VeCuChiTay.UI
     /// Sảnh Thách đấu: thẻ bên trái (tên + Đổi tên, Tìm trận, Đấu với bot offline, Bảng xếp hạng, Lịch sử, trạng thái máy chủ);
     /// phần giữa/bên phải để trống cho sảnh 3D. Lớp "Đang tìm đối thủ…" với vòng đếm ngược 10 giây + nút Hủy.
     /// Bảng xếp hạng / Lịch sử hiện trong một bảng cuộn được.
+    /// Kiểu trẻ em: thẻ trắng, nút viên kẹo có biểu tượng (tia chớp = Tìm trận); màn tìm bạn có RADAR quét (vệt xanh
+    /// quay), các avatar con vật bay vòng quanh, vòng đếm 10 giây quanh radar.
     /// </summary>
     public class DuelLobbyUI : MonoBehaviour
     {
         [SerializeField] RectTransform _root, _card, _searching, _listPanel;
         [SerializeField] Text _name, _status, _searchText, _listTitle;
         [SerializeField] Image _ring;
+        [SerializeField] RectTransform _sweep, _orbit;
         [SerializeField] DwellButton _findBtn;
         [SerializeField] ScrollArea _list;
         readonly List<GameObject> _rows = new List<GameObject>();
@@ -31,14 +34,11 @@ namespace VeCuChiTay.UI
         {
             _root = UIFactory.CreateRect(parent, "DuelLobby");
             UIFactory.Stretch(_root);
-            float btn = Mathf.Max(96f, UIMetrics.MinTouch);
-
-            var back = UIFactory.CreateIconButton(_root, "BackButton", "home", "", Vector2.one * btn, () => BackClicked?.Invoke());
-            UIFactory.Place(back.Rect, new Vector2(0f, 1f), new Vector2(20, -20), back.Rect.sizeDelta);
-            var title = UIFactory.CreateText(_root, "TitleText", "THÁCH ĐẤU", 72, UITheme.Accent, TextAnchor.MiddleCenter, FontStyle.Bold);
-            UIFactory.TopStretch(title.rectTransform, -30, 100, btn + 60f);
-            UIFactory.AddShadow(title);
-
+            float btn = Mathf.Max(112f, UIMetrics.MinTouch);
+            var back = KidUI.RoundButton(_root, "BackButton", "home", KidPalette.Blue, btn, () => BackClicked?.Invoke());
+            UIFactory.Place(back.Rect, new Vector2(0f, 1f), new Vector2(24, -20), Vector2.one * btn);
+            var title = KidUI.Title(_root, "TitleText", "Thách đấu", 76);
+            UIFactory.TopStretch(title.rectTransform, -24, 110, btn + 60f);
             var card = UIFactory.CreateRoundedPanel(_root, "ProfileCard", UITheme.PanelColor);
             _card = card.rectTransform;
             // Thẻ bám mép TRÁI, cao theo màn hình (dưới tiêu đề → mép dưới); nội dung xếp bằng VerticalLayoutGroup
@@ -57,16 +57,16 @@ namespace VeCuChiTay.UI
             var y = -30f;
             var lbl = UIFactory.CreateText(_card, "NameCaptionText", "Tên của bé:", 30, UITheme.TextDim, TextAnchor.MiddleLeft);
             Row(lbl.rectTransform, ref y, 40);
-            _name = UIFactory.CreateText(_card, "PlayerNameText", "", 48, Color.white, TextAnchor.MiddleLeft, FontStyle.Bold);
+            _name = UIFactory.CreateText(_card, "PlayerNameText", "", 52, UITheme.TextColor, TextAnchor.MiddleLeft, FontStyle.Bold);
             Row(_name.rectTransform, ref y, 70);
-            var rename = UIFactory.CreateIconButton(_card, "RenameButton", "teach", "", Vector2.one * 80, BeginRename);
-            UIFactory.Place(rename.Rect, new Vector2(1f, 1f), new Vector2(-24, -60), new Vector2(80, 80));
+            var rename = KidUI.RoundButton(_card, "RenameButton", "pencil", KidPalette.Yellow, 88, BeginRename);
+            UIFactory.Place(rename.Rect, new Vector2(1f, 1f), new Vector2(-30, -40), new Vector2(88, 88));
             UIFactory.GetOrAdd<LayoutElement>(rename.gameObject).ignoreLayout = true;   // nút góc, không xếp theo cột
             y -= 10;
-            _findBtn = Button("FindMatchButton", "Tìm trận", UITheme.Bright[3], ref y, btn + 20, () => FindClicked?.Invoke(), 46);
-            Button("OfflineBotButton", "Đấu với bot (offline)", UITheme.Bright[5], ref y, btn, () => OfflineClicked?.Invoke(), 32);
-            Button("LeaderboardButton", "Bảng xếp hạng", UITheme.Bright[1], ref y, btn, () => ShowList(true), 32);
-            Button("HistoryButton", "Lịch sử trận", UITheme.Bright[4], ref y, btn, () => ShowList(false), 32);
+            _findBtn = Button("FindMatchButton", "bolt", "Tìm trận", UITheme.Primary, ref y, btn + 24, () => FindClicked?.Invoke(), 48);
+            Button("OfflineBotButton", "ai", "Đấu với bot", KidPalette.Purple, ref y, btn, () => OfflineClicked?.Invoke(), 36);
+            Button("LeaderboardButton", "trophy", "Xếp hạng", KidPalette.Blue, ref y, btn, () => ShowList(true), 36);
+            Button("HistoryButton", "list", "Lịch sử", KidPalette.Green, ref y, btn, () => ShowList(false), 36);
             _status = UIFactory.CreateText(_card, "ServerStatusText", "", 24, UITheme.TextDim, TextAnchor.UpperLeft);
             Row(_status.rectTransform, ref y, 90);
             UIFactory.Element(_status, -1, -1, -1, 1);   // chiếm phần cao còn lại
@@ -83,51 +83,74 @@ namespace VeCuChiTay.UI
             UIFactory.Element(rt, -1, h);
         }
 
-        DwellButton Button(string name, string label, Color color, ref float y, float h, Action onClick, int font)
+        DwellButton Button(string name, string icon, string label, Color color, ref float y, float h, Action onClick, int font)
         {
-            var b = UIFactory.CreateButton(_card, name, label, new Vector2(100, h), onClick, font);
-            if (UIFactory.IsNew(b)) b.NormalColor = color;
+            var b = KidUI.PillButton(_card, name, icon, label, color, new Vector2(560, h), onClick, font);
             Row(b.Rect, ref y, h);
             return b;
         }
 
         void BuildSearching()
         {
-            var dim = UIFactory.CreatePanel(_root, "Searching", new Color(0f, 0f, 0f, 0.65f));
+            var dim = UIFactory.CreatePanel(_root, "Searching", new Color(KidPalette.Ink.r, KidPalette.Ink.g, KidPalette.Ink.b, 0.45f));
+            var dtg = dim.GetComponent<ThemedGraphic>(); if (dtg != null) dtg.color = ThemeColor.None;
             _searching = dim.rectTransform;
             UIFactory.MarkSection(dim, "SearchingOverlay");
             UIFactory.Stretch(_searching);
             UIHitTest.Register(_searching);
-            var bg = UIFactory.CreateImage(_searching, "CountdownRingBg", new Color(1, 1, 1, 0.15f), RenderUtil.Ring);
-            UIFactory.Place(bg.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 80), new Vector2(260, 260));
-            _ring = UIFactory.CreateImage(_searching, "CountdownRing", UITheme.Bright[3], RenderUtil.Ring);
-            UIFactory.Place(_ring.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 80), new Vector2(260, 260));
+            var card = UIFactory.CreateRoundedPanel(_searching, "Card", UITheme.PanelColor);
+            UIFactory.Place(card.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(820, 900));
+            // Radar: vòng tròn + vệt quét xoay + avatar con vật bay vòng quanh
+            var radar = UIFactory.CreateImage(_searching, "Radar", Color.white, KidArt.Get("RadarRings"));
+            if (UIFactory.IsNew(radar)) { radar.preserveAspect = true; var tg = radar.GetComponent<ThemedGraphic>(); if (tg != null) tg.color = ThemeColor.None; }
+            UIFactory.Place(radar.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 120), new Vector2(400, 400));
+            var sweep = UIFactory.CreateImage(radar.transform, "Sweep", Color.white, KidArt.Get("RadarSweep"));
+            if (UIFactory.IsNew(sweep)) { sweep.preserveAspect = true; var tg = sweep.GetComponent<ThemedGraphic>(); if (tg != null) tg.color = ThemeColor.None; }
+            UIFactory.Stretch(sweep.rectTransform);
+            _sweep = sweep.rectTransform;
+            _orbit = UIFactory.CreateRect(radar.transform, "Orbit");
+            UIFactory.Stretch(_orbit);
+            string[] animals = { "cat", "rabbit", "bird", "turtle" };
+            for (int i = 0; i < animals.Length; i++)
+            {
+                var a = UIFactory.CreateImage(_orbit, "Avatar_" + animals[i], KidPalette.Bright[i % 6], KidArt.Get("CandyCircle"));
+                if (UIFactory.IsNew(a)) a.preserveAspect = true;
+                float ang = i * Mathf.PI * 0.5f + 0.4f;
+                UIFactory.Place(a.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * 175f, new Vector2(104, 104));
+                var face = UIFactory.CreateImage(a.transform, "Face", Color.white, AvatarArt.Get(animals[i]));
+                if (UIFactory.IsNew(face)) { face.preserveAspect = true; var tg = face.GetComponent<ThemedGraphic>(); if (tg != null) tg.color = ThemeColor.None; }
+                UIFactory.Stretch(face.rectTransform, new Vector2(10, 14), new Vector2(-10, -6));
+            }
+            var bg = UIFactory.CreateImage(_searching, "CountdownRingBg", Color.white, KidArt.Get("RingTrack"));
+            UIFactory.Place(bg.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 120), new Vector2(470, 470));
+            _ring = UIFactory.CreateImage(_searching, "CountdownRing", KidPalette.Green, KidArt.Get("RingFill"));
+            UIFactory.Place(_ring.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 120), new Vector2(470, 470));
+            var rtg = _ring.GetComponent<ThemedGraphic>(); if (rtg != null) rtg.color = ThemeColor.None;
             // Kiểu vòng tiến trình (logic) → luôn đặt
             _ring.type = Image.Type.Filled;
             _ring.fillMethod = Image.FillMethod.Radial360;
             _ring.fillOrigin = (int)Image.Origin360.Top;
-            _searchText = UIFactory.CreateText(_searching, "SearchingText", "", 44, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
-            UIFactory.Layout(_searchText.rectTransform, new Vector2(0.05f, 0.5f), new Vector2(0.95f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -120), new Vector2(0, 120));
-            float btn = Mathf.Max(96f, UIMetrics.MinTouch);
-            var cancel = UIFactory.CreateButton(_searching, "CancelButton", "Hủy", new Vector2(320, btn), () => CancelClicked?.Invoke(), 40);
-            if (UIFactory.IsNew(cancel)) cancel.NormalColor = UITheme.Bright[0];
-            UIFactory.Place(cancel.Rect, new Vector2(0.5f, 0.5f), new Vector2(0, -260), new Vector2(320, btn));
+            _searchText = KidUI.Title(_searching, "SearchingText", "", 46);
+            UIFactory.Layout(_searchText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -190), new Vector2(760, 110));
+            float btn = Mathf.Max(112f, UIMetrics.MinTouch);
+            var cancel = KidUI.PillButton(_searching, "CancelButton", "close", "Hủy", KidPalette.TryAgain, new Vector2(320, btn), () => CancelClicked?.Invoke(), 40);
+            UIFactory.Place(cancel.Rect, new Vector2(0.5f, 0.5f), new Vector2(0, -330), new Vector2(320, btn));
         }
 
         void BuildList()
         {
-            var bg = UIFactory.CreateRoundedPanel(_root, "ListPanel", new Color(0.1f, 0.13f, 0.24f, 0.97f));
+            var bg = UIFactory.CreateRoundedPanel(_root, "ListPanel", UITheme.PanelColor);
             _listPanel = bg.rectTransform;
             UIFactory.MarkSection(bg, "ListPanel");
             // Bám mép PHẢI, cao theo màn hình; rộng tối đa 900 (màn 1920 còn chừa chỗ cho thẻ bên trái)
             UIFactory.Layout(_listPanel, new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(1f, 0.5f), new Vector2(-30f, -70f), new Vector2(900f, -200f));
             UIHitTest.Register(_listPanel);
-            _listTitle = UIFactory.CreateText(_listPanel, "ListTitleText", "", 40, UITheme.Accent, TextAnchor.MiddleCenter, FontStyle.Bold);
-            UIFactory.TopStretch(_listTitle.rectTransform, -16, 60, 90f);
-            var close = UIFactory.CreateIconButton(_listPanel, "CloseButton", "close", "", Vector2.one * 72, () => _listPanel.gameObject.SetActive(false));
-            UIFactory.Place(close.Rect, new Vector2(1f, 1f), new Vector2(-12, -12), close.Rect.sizeDelta);
+            _listTitle = KidUI.Title(_listPanel, "ListTitleText", "", 48);
+            UIFactory.TopStretch(_listTitle.rectTransform, -22, 70, 110f);
+            var close = KidUI.RoundButton(_listPanel, "CloseButton", "close", KidPalette.TryAgain, 96, () => _listPanel.gameObject.SetActive(false));
+            UIFactory.Place(close.Rect, new Vector2(1f, 1f), new Vector2(-20, -16), new Vector2(96, 96));
             _list = ScrollArea.Create(_listPanel, "ListScroll");
-            UIFactory.Stretch(_list.Viewport, new Vector2(20, 20), new Vector2(-20, -96));
+            UIFactory.Stretch(_list.Viewport, new Vector2(40, 40), new Vector2(-40, -120));
             _list.ConfigureList(8f, new RectOffset(4, 4, 4, 4));
             _listPanel.gameObject.SetActive(false);
         }
@@ -136,6 +159,7 @@ namespace VeCuChiTay.UI
 
         public void Show(string status, bool online)
         {
+            if (!_root.gameObject.activeSelf) UITween.SlideFadeIn(_card, new Vector2(-140f, 0f));
             _root.gameObject.SetActive(true);
             _searching.gameObject.SetActive(false);
             _name.text = GameSettings.Current.playerName;
@@ -164,7 +188,7 @@ namespace VeCuChiTay.UI
         {
             _ring.fillAmount = 1f - Mathf.Clamp01(waited / Mathf.Max(0.01f, _searchTotal));
             int left = Mathf.CeilToInt(Mathf.Max(0f, _searchTotal - waited));
-            _searchText.text = left > 0 ? $"Đang tìm đối thủ… {left}s" : "Chưa có ai — ghép với bạn BOT AI!";
+            _searchText.text = left > 0 ? $"Đang tìm bạn… {left}s" : "Chưa có ai — chơi với bạn Robot nhé!";
         }
 
         /// <summary>Nút đổi tên mở màn Hồ sơ (tên do máy chủ kiểm tra: độ dài, từ ngữ, không trùng).</summary>
@@ -175,7 +199,8 @@ namespace VeCuChiTay.UI
         async void ShowList(bool leaderboard)
         {
             _listPanel.gameObject.SetActive(true);
-            _listTitle.text = leaderboard ? "BẢNG XẾP HẠNG" : "LỊCH SỬ TRẬN";
+            _listTitle.text = leaderboard ? "Bảng xếp hạng" : "Lịch sử trận";
+            UITween.PopIn(_listPanel, 0f, UITween.Fast);
             SetRows(new List<string> { "Đang tải…" }, -1);
             try
             {
@@ -199,8 +224,9 @@ namespace VeCuChiTay.UI
                     if (items != null)
                         foreach (var h in items)
                         {
-                            string res = h.Result == "win" ? "<color=#7CF08A>THẮNG</color>" : h.Result == "lose" ? "<color=#FF7A6A>THUA</color>" : "HÒA";
-                            lines.Add($"{h.Time:dd/MM HH:mm}  {res}  vẽ {h.Prompt}  vs {h.Opponent}{(h.OpponentIsBot ? " (bot)" : "")}  ({(h.Delta >= 0 ? "+" : "")}{h.Delta} → {h.RankAfter})");
+                            // Với trẻ: không dùng chữ "Thua"
+                            string res = h.Result == "win" ? "<color=#1F8A4C>Thắng</color>" : h.Result == "lose" ? "<color=#C2410C>Cố lên</color>" : "Hòa";
+                            lines.Add($"{h.Time:dd/MM HH:mm}  {res}  vẽ {h.Prompt}  vs {h.Opponent}{(h.OpponentIsBot ? " (bot)" : "")}  ({(h.Delta >= 0 ? "+" : "")}{h.Delta} = {h.RankAfter} điểm)");
                         }
                     SetRows(lines.Count > 0 ? lines : new List<string> { "Chưa có trận nào (cần kết nối máy chủ)" }, -1);
                 }
@@ -214,14 +240,29 @@ namespace VeCuChiTay.UI
         /// <summary>Bố cục một dòng danh sách (prefab khuôn ListRow).</summary>
         public static GameObject BuildRowTemplate(Transform parent)
         {
-            var bg = UIFactory.CreateRoundedPanel(parent, "ListRow", new Color(1, 1, 1, 0.06f));
+            var bg = UIFactory.CreateImage(parent, "ListRow", RowColor, KidArt.Get("Pill"));
+            bg.type = Image.Type.Sliced;
             var tg = bg.GetComponent<ThemedGraphic>();
             if (tg != null) tg.color = ThemeColor.None;
-            ((RectTransform)bg.transform).sizeDelta = new Vector2(800, 64);
-            bg.gameObject.AddComponent<LayoutElement>().preferredHeight = 64f;
-            var t = UIFactory.CreateText(bg.transform, "RowText", "Dòng", 28, Color.white, TextAnchor.MiddleLeft);
-            UIFactory.Stretch(t.rectTransform, new Vector2(16, 0), Vector2.zero);
+            ((RectTransform)bg.transform).sizeDelta = new Vector2(800, 70);
+            bg.gameObject.AddComponent<LayoutElement>().preferredHeight = 70f;
+            var t = UIFactory.CreateText(bg.transform, "RowText", "Dòng", 30, UITheme.TextColor, TextAnchor.MiddleLeft, FontStyle.Bold);
+            UIFactory.Stretch(t.rectTransform, new Vector2(24, 0), new Vector2(-16, 0));
             return bg.gameObject;
+        }
+
+        static readonly Color RowColor = new Color(0.91f, 0.94f, 0.97f);
+
+        /// <summary>Radar quay + avatar bay vòng khi đang tìm (giảm chuyển động → đứng yên).</summary>
+        void Update()
+        {
+            if (_searching == null || !_searching.gameObject.activeInHierarchy || UITween.ReduceMotion) return;
+            if (_sweep != null) _sweep.Rotate(0f, 0f, -140f * Time.unscaledDeltaTime);
+            if (_orbit != null)
+            {
+                _orbit.Rotate(0f, 0f, 25f * Time.unscaledDeltaTime);
+                foreach (Transform a in _orbit) a.localRotation = Quaternion.Inverse(_orbit.localRotation);   // mặt luôn thẳng
+            }
         }
 
         void SetRows(List<string> lines, int highlight)
@@ -232,7 +273,7 @@ namespace VeCuChiTay.UI
             {
                 var row = UIFactory.FromTemplate(UITemplateLibrary.ListRow, _list.Content, "ListRow_" + i, BuildRowTemplate);
                 var bg = row.GetComponent<Image>();
-                if (bg != null) bg.color = i == highlight ? UITheme.ButtonSelected : new Color(1, 1, 1, 0.06f);
+                if (bg != null) bg.color = i == highlight ? KidPalette.Lighter(KidPalette.Green, 0.45f) : RowColor;
                 var t = row.transform.Find("RowText")?.GetComponent<Text>();
                 if (t != null) t.text = lines[i];
                 UIFactory.GetOrAdd<LayoutElement>(row).preferredHeight = 64f;

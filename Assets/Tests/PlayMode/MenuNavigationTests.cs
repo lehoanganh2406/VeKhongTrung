@@ -85,13 +85,23 @@ namespace VeCuChiTay.Tests
 
         static GameScreen Screen => GameScene.Instance.Flow.CurrentScreen;
 
+        /// <summary>Bấm ⚙ → cổng phụ huynh (a × b) hiện ra → trả lời đúng → Cài đặt mở.</summary>
+        IEnumerator OpenSettingsThroughParentGate()
+        {
+            yield return Click(Ui + "MainMenuScreen/MainMenu/SettingsButton");
+            Assert.IsTrue(InputDialog.Visible, "Bấm ⚙ phải hỏi cổng phụ huynh trước");
+            Assert.IsFalse(Active(Ui + "SettingsScreen/Settings"), "Chưa qua cổng phụ huynh thì chưa mở Cài đặt");
+            InputDialog.Answer(InputDialog.ExpectedAnswer);
+            yield return null;
+        }
+
         // ------------------------------------------------------------------ test
 
         [UnityTest]
         public IEnumerator Settings_OpenThenClose_ReturnsToMainMenu()
         {
             Assert.IsTrue(Active(Ui + "MainMenuScreen/MainMenu"), "Menu chính phải hiện lúc đầu");
-            yield return Click(Ui + "MainMenuScreen/MainMenu/SettingsButton");
+            yield return OpenSettingsThroughParentGate();
             Assert.IsTrue(Active(Ui + "SettingsScreen/Settings"), "Bấm ⚙ phải mở Cài đặt");
 
             // Nút Đóng nằm đúng chỗ nút ⚙ của menu bên dưới → phải nhận được cú bấm
@@ -101,7 +111,7 @@ namespace VeCuChiTay.Tests
             Assert.AreEqual(GameScreen.MainMenu, Screen);
 
             // Bấm ra vùng tối bên ngoài bảng cũng đóng
-            yield return Click(Ui + "MainMenuScreen/MainMenu/SettingsButton");
+            yield return OpenSettingsThroughParentGate();
             Assert.IsTrue(Active(Ui + "SettingsScreen/Settings"));
             var backdrop = Find(Ui + "SettingsScreen/Settings/Backdrop").gameObject;   // nền tối ngoài bảng
             yield return null;
@@ -146,7 +156,7 @@ namespace VeCuChiTay.Tests
         [UnityTest]
         public IEnumerator Settings_ConfirmDialog_ButtonsWork()
         {
-            yield return Click(Ui + "MainMenuScreen/MainMenu/SettingsButton");
+            yield return OpenSettingsThroughParentGate();
             yield return Click(Ui + "SettingsScreen/Settings/Panel/RowScroll/Content/Row_Progress/ResetProgressButton");
             Assert.IsTrue(Active("CursorCanvas/SafeArea/ConfirmDialog/ConfirmRoot"), "Phải hiện hộp thoại xác nhận");
             yield return Click("CursorCanvas/SafeArea/ConfirmDialog/ConfirmRoot/Panel/Buttons/NoButton");
@@ -157,7 +167,7 @@ namespace VeCuChiTay.Tests
         }
 
         /// <summary>Chụp ảnh kiểm chứng 7 độ phân giải → docs/screenshots (chỉ chạy khi gọi tên).</summary>
-        [UnityTest, Explicit, Category("Screenshots")]
+        [UnityTest, Explicit, Category("Screenshots"), Timeout(1200000)]   // 22 màn × 7 thiết bị, chờ hiệu ứng ~1 s/màn
         public IEnumerator ScreenshotCapture()
         {
             string dir = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "docs", "screenshots"));

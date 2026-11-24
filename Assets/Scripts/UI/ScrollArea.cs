@@ -35,8 +35,12 @@ namespace VeCuChiTay.UI
             area.Content = UIFactory.CreateRect(vp, "Content");
             UIFactory.Layout(area.Content, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, Vector2.zero);
             var fitter = UIFactory.GetOrAdd<ContentSizeFitter>(area.Content.gameObject);
-            fitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
-            fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            // Chỉ đặt khi tạo mới: vùng cuộn NGANG (ConfigureHorizontal) trong prefab giữ cấu hình của nó
+            if (UIFactory.IsNew(area.Content))
+            {
+                fitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+                fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            }
             area._scroll = UIFactory.GetOrAdd<ScrollRect>(vp.gameObject);
             area._scroll.content = area.Content;
             area._scroll.viewport = vp;
@@ -69,6 +73,29 @@ namespace VeCuChiTay.UI
             grid.minTouchMultiplier = minTouchMultiplier;
             grid.Apply();
             return grid;
+        }
+
+        /// <summary>
+        /// Hàng NGANG cuộn bằng vuốt trái/phải (chọn chủ đề): HorizontalLayoutGroup, Content co giãn theo bề ngang các
+        /// phần tử, cao = vùng nhìn. Ô rộng `cellWidth`, cao theo vùng nhìn.
+        /// </summary>
+        public HorizontalLayoutGroup ConfigureHorizontal(float cellWidth, float spacing, int sidePadding)
+        {
+            var h = UIFactory.GetOrAdd<HorizontalLayoutGroup>(Content.gameObject);
+            if (!UIFactory.IsNew(Content)) return h;
+            UIFactory.Layout(Content, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 0.5f), Vector2.zero, Vector2.zero);
+            var fitter = Content.GetComponent<ContentSizeFitter>();
+            fitter.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+            fitter.verticalFit = ContentSizeFitter.FitMode.Unconstrained;
+            h.spacing = spacing;
+            h.padding = new RectOffset(sidePadding, sidePadding, 0, 0);
+            h.childAlignment = TextAnchor.MiddleLeft;
+            h.childControlWidth = h.childControlHeight = true;
+            h.childForceExpandWidth = false;
+            h.childForceExpandHeight = true;
+            _scroll.horizontal = true;
+            _scroll.vertical = false;
+            return h;
         }
 
         /// <summary>Danh sách dọc (một cột) bằng VerticalLayoutGroup.</summary>
@@ -104,6 +131,20 @@ namespace VeCuChiTay.UI
             // Con trỏ bàn tay gần mép → tự cuộn (chuột/chạm do ScrollRect lo)
             var hand = HandInput.Instance;
             if (hand == null || !hand.SupportsDwell || !hand.PointerVisible || !UIHitTest.Contains(Viewport, hand.ScreenPosition)) return;
+            if (_scroll.horizontal && !_scroll.vertical)
+            {
+                float over = Content.rect.width - Viewport.rect.width;
+                if (over <= 1f) return;
+                Viewport.GetWorldCorners(_corners);
+                var c = UIFactory.CanvasCamera(Viewport);
+                float x0 = RectTransformUtility.WorldToScreenPoint(c, _corners[0]).x;
+                float x1 = RectTransformUtility.WorldToScreenPoint(c, _corners[2]).x;
+                float relX = (hand.ScreenPosition.x - x0) / Mathf.Max(1f, x1 - x0);
+                float stepX = 600f * Time.unscaledDeltaTime / over;
+                if (relX > 0.9f) _scroll.horizontalNormalizedPosition = Mathf.Clamp01(_scroll.horizontalNormalizedPosition + stepX);
+                else if (relX < 0.1f) _scroll.horizontalNormalizedPosition = Mathf.Clamp01(_scroll.horizontalNormalizedPosition - stepX);
+                return;
+            }
             float overflow = Content.rect.height - Viewport.rect.height;
             if (overflow <= 1f) return;
             Viewport.GetWorldCorners(_corners);

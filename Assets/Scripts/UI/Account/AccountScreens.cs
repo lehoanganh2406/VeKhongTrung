@@ -9,7 +9,7 @@ using VeCuChiTay.Core;
 namespace VeCuChiTay.UI
 {
     /// <summary>
-    /// Khung chung cho các màn tài khoản: nền tối phủ kín (cả vùng tai thỏ), bảng co giãn theo màn hình, tiêu đề, nút
+    /// Khung chung cho các màn tài khoản: nền BẦU TRỜI phủ kín (cả vùng tai thỏ), bảng trắng co giãn theo màn hình, tiêu đề chữ mực, nút
     /// quay lại, nội dung trong vùng cuộn (VerticalLayoutGroup → màn thấp / bàn phím mở vẫn xem hết), ô lỗi, đẩy lên
     /// khi bàn phím che (KeyboardAvoider). Run(): nút chuyển trạng thái "Đang xử lý…", lỗi → câu tiếng Việt.
     /// </summary>
@@ -17,6 +17,7 @@ namespace VeCuChiTay.UI
     {
         [SerializeField] protected RectTransform _root, _panel, _content;
         [SerializeField] protected Text _title, _error;
+        [SerializeField] protected MascotView _mascot;
         protected FormNavigator _nav;
         public event Action BackClicked;
         public bool Visible => _root != null && _root.gameObject.activeSelf;
@@ -25,20 +26,25 @@ namespace VeCuChiTay.UI
         {
             _root = UIFactory.CreateRect(parent, rootName);
             UIFactory.Stretch(_root);
-            UIFactory.AddBackdrop(_root, new Color(0.04f, 0.06f, 0.12f, 0.96f));
+            var sky = UIFactory.AddBackdrop(_root, Color.white);
+            if (UIFactory.IsNew(sky)) sky.sprite = KidArt.Get("Sky");
+            var stg = sky.GetComponent<ThemedGraphic>(); if (stg != null) stg.color = ThemeColor.None;
             var panel = UIFactory.CreateRoundedPanel(_root, "Panel", UITheme.PanelColor);
             _panel = panel.rectTransform;
             UIFactory.Fraction(_panel, min, max);
             UIHitTest.Register(_panel);
             UIFactory.GetOrAdd<KeyboardAvoider>(_panel.gameObject);
-            float btn = Mathf.Max(96f, UIMetrics.MinTouch);
-            _title = UIFactory.CreateText(_panel, "TitleText", title, 56, UITheme.Accent, TextAnchor.MiddleCenter, FontStyle.Bold);
-            UIFactory.TopStretch(_title.rectTransform, -24, 90, btn + 40f);
+            float btn = Mathf.Max(104f, UIMetrics.MinTouch);
+            _title = KidUI.Title(_panel, "TitleText", title, 62);
+            UIFactory.TopStretch(_title.rectTransform, -24, 96, btn + 40f);
             if (back)
             {
-                var b = UIFactory.CreateIconButton(_panel, "BackButton", "back", "", Vector2.one * btn, () => BackClicked?.Invoke());
-                UIFactory.Place(b.Rect, new Vector2(0f, 1f), new Vector2(20, -20), Vector2.one * btn);
+                var b = KidUI.RoundButton(_panel, "BackButton", "back", KidPalette.Blue, btn, () => BackClicked?.Invoke());
+                UIFactory.Place(b.Rect, new Vector2(0f, 1f), new Vector2(24, -20), Vector2.one * btn);
             }
+            // Bi Bút Chì đứng cạnh bảng (bên trái, ngoài bảng — chỉ hiện khi còn chỗ)
+            _mascot = MascotView.Create(_root, "Mascot", 320f, null);
+            UIFactory.Layout(_mascot.Rect, new Vector2(min.x, 0f), new Vector2(min.x, 0f), new Vector2(1f, 0f), new Vector2(-16f, 30f), new Vector2(213f, 320f));
             var scroll = ScrollArea.Create(_panel, "FormScroll");
             UIFactory.Stretch(scroll.Viewport, new Vector2(50, 30), new Vector2(-50, -130));
             scroll.ConfigureList(22f, new RectOffset(10, 10, 10, 30));
@@ -65,12 +71,31 @@ namespace VeCuChiTay.UI
 
         public virtual void Show()
         {
+            bool was = _root.gameObject.activeSelf;
             _root.gameObject.SetActive(true);
             transform.SetAsLastSibling();
             SetError(null);
+            ScrollTop();
+            if (isActiveAndEnabled) StartCoroutine(ScrollTopNextFrame());
+            if (_mascot != null) _mascot.gameObject.SetActive(_panel.anchorMin.x >= 0.14f);
+            if (!was) UITween.PopIn(_panel, 0f, UITween.Appear);
         }
 
         public virtual void Hide() { if (_root != null) _root.gameObject.SetActive(false); }
+
+        /// <summary>Về đầu form (dựng lại layout trước: ContentSizeFitter đổi chiều cao làm lệch vị trí cuộn).</summary>
+        void ScrollTop()
+        {
+            if (_content == null) return;
+            LayoutRebuilder.ForceRebuildLayoutImmediate(_content);
+            _content.GetComponentInParent<ScrollArea>()?.ScrollToTop();
+        }
+
+        System.Collections.IEnumerator ScrollTopNextFrame()
+        {
+            yield return null;
+            ScrollTop();
+        }
 
         protected void SetError(string msg) => FormWidgets.SetError(_error, msg);
 
@@ -100,11 +125,11 @@ namespace VeCuChiTay.UI
         {
             var grid = UIFactory.CreateRect(parent, name);
             var g = UIFactory.GetOrAdd<GridLayoutGroup>(grid.gameObject);
-            float cell = Mathf.Max(110f, UIMetrics.MinTouch);
+            float cell = Mathf.Max(128f, UIMetrics.MinTouch);
             if (UIFactory.IsNew(grid))
             {
                 g.cellSize = new Vector2(cell, cell);
-                g.spacing = new Vector2(14, 14);
+                g.spacing = new Vector2(18, 18);
                 g.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
                 g.constraintCount = 5;
                 g.childAlignment = TextAnchor.UpperCenter;
@@ -114,8 +139,15 @@ namespace VeCuChiTay.UI
             foreach (var id in AvatarIcons.Ids)
             {
                 string a = id;
-                var b = UIFactory.CreateIconButton(grid, "Avatar_" + id, "user", "", Vector2.one * cell, null);
-                if (b.Icon != null) b.Icon.sprite = AvatarIcons.Get(id);
+                // Nút tròn kẹo màu riêng + avatar con vật (ảnh màu → không tô lại biểu tượng); đang chọn = xanh lá
+                var b = KidUI.RoundButton(grid, "Avatar_" + id, "user", AvatarIcons.ColorOf(id), cell, null);
+                b.ContrastIcon = false;
+                if (b.Icon != null)
+                {
+                    b.Icon.sprite = AvatarIcons.Get(id);
+                    b.Icon.color = Color.white;
+                    if (UIFactory.IsNew(b)) { var irt = b.Icon.rectTransform; irt.anchorMin = new Vector2(0.1f, 0.14f); irt.anchorMax = new Vector2(0.9f, 0.92f); }
+                }
                 b.NormalColor = AvatarIcons.ColorOf(id);
                 b.SetOnClick(() => { foreach (var x in list) x.Selected = x == b; picked(a); });
                 list.Add(b);
@@ -131,25 +163,44 @@ namespace VeCuChiTay.UI
 
     // ================================================================================================ Splash
 
-    /// <summary>Màn khởi động: logo, tên app, trạng thái (đang kết nối / ngoại tuyến), phiên bản.</summary>
+    /// <summary>
+    /// Màn khởi động: Bi Bút Chì (nghiêng như đang viết) chạy từ trái sang phải VẼ RA logo tên game — chữ hiện dần ngay sau
+    /// ngòi bút (RectMask2D mở rộng theo bút) kèm nét gạch chân màu cam — rồi nhảy lên vui mừng. Dưới: vòng tải, trạng thái
+    /// (đang kết nối / ngoại tuyến), phiên bản. Giảm chuyển động → hiện ngay logo đầy đủ.
+    /// </summary>
     public class SplashUI : MonoBehaviour
     {
-        [SerializeField] RectTransform _root, _ring;
+        const float DrawTime = 1.6f;
+        [SerializeField] RectTransform _root, _ring, _mask, _underline;
         [SerializeField] Text _status, _version;
+        [SerializeField] MascotView _pen;
+        float _start = -100f;
         public bool Visible => _root != null && _root.gameObject.activeSelf;
 
         public void Build(Transform parent)
         {
             _root = UIFactory.CreateRect(parent, "Splash");
             UIFactory.Stretch(_root);
-            UIFactory.AddBackdrop(_root, new Color(0.08f, 0.09f, 0.16f, 1f));
-            var logo = UIFactory.CreateImage(_root, "LogoImage", UITheme.Accent, IconFactory.Get("palette"));
-            if (UIFactory.IsNew(logo)) logo.preserveAspect = true;
-            UIFactory.Fraction(logo.rectTransform, new Vector2(0.4f, 0.48f), new Vector2(0.6f, 0.85f));
-            var name = UIFactory.CreateText(_root, "AppNameText", "Vẽ Cử Chỉ Tay — Bé vẽ cùng AI", 80, UITheme.Accent, TextAnchor.MiddleCenter, FontStyle.Bold);
-            UIFactory.Fraction(name.rectTransform, new Vector2(0.05f, 0.32f), new Vector2(0.95f, 0.46f));
-            UIFactory.AddShadow(name);
-            var ring = UIFactory.CreateImage(_root, "LoadingRing", UITheme.Bright[4], RenderUtil.Ring);
+            var sky = UIFactory.AddBackdrop(_root, Color.white);
+            if (UIFactory.IsNew(sky)) sky.sprite = KidArt.Get("Sky");
+            var stg = sky.GetComponent<ThemedGraphic>(); if (stg != null) stg.color = ThemeColor.None;
+            // Vùng chữ: mặt nạ mở rộng dần theo bút
+            var area = UIFactory.CreateRect(_root, "LogoArea");
+            UIFactory.Fraction(area, new Vector2(0.08f, 0.42f), new Vector2(0.92f, 0.72f));
+            _mask = UIFactory.CreateRect(area, "LogoMask");
+            UIFactory.GetOrAdd<RectMask2D>(_mask.gameObject);
+            UIFactory.Layout(_mask, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 0.5f), Vector2.zero, new Vector2(0f, 0f));
+            var name = KidUI.RainbowTitle(_mask, "AppNameText", "Vẽ Cử Chỉ Tay", 170);
+            UIFactory.Layout(name.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 0.5f), Vector2.zero, new Vector2(1600f, 0f));
+            var under = UIFactory.CreateImage(_mask, "Underline", KidPalette.Orange, KidArt.Get("Pill"));
+            _underline = under.rectTransform;
+            if (UIFactory.IsNew(under)) under.type = Image.Type.Sliced;
+            UIFactory.Layout(_underline, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0.5f), new Vector2(120f, 6f), new Vector2(1360f, 26f));
+            var tagline = KidUI.Title(_root, "TaglineText", "Bé vẽ cùng AI", 56);
+            UIFactory.Fraction(tagline.rectTransform, new Vector2(0.1f, 0.3f), new Vector2(0.9f, 0.4f));
+            _pen = MascotView.Create(area, "Pen", 300f, null);
+            UIFactory.Layout(_pen.Rect, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0.5f, 0.06f), new Vector2(0f, 0f), new Vector2(200f, 300f));
+            var ring = UIFactory.CreateImage(_root, "LoadingRing", KidPalette.Blue, RenderUtil.Ring);
             _ring = ring.rectTransform;
             UIFactory.Place(_ring, new Vector2(0.5f, 0.2f), Vector2.zero, new Vector2(110, 110));
             ring.type = Image.Type.Filled;
@@ -164,9 +215,11 @@ namespace VeCuChiTay.UI
 
         public void Show(string status = null)
         {
+            bool was = _root.gameObject.activeSelf;
             _root.gameObject.SetActive(true);
             transform.SetAsLastSibling();
             SetStatus(status ?? "Đang khởi động…");
+            if (!was) { _start = Time.realtimeSinceStartup; if (_pen != null) _pen.SetMood(MascotMood.Happy); }
         }
 
         public void SetStatus(string s) { if (_status != null) _status.text = s; }
@@ -174,7 +227,21 @@ namespace VeCuChiTay.UI
 
         void Update()
         {
-            if (_ring != null && Visible) _ring.Rotate(0f, 0f, -240f * Time.unscaledDeltaTime);
+            if (!Visible) return;
+            if (_ring != null) _ring.Rotate(0f, 0f, -240f * Time.unscaledDeltaTime);
+            if (_mask == null || _pen == null) return;
+            var area = (RectTransform)_mask.parent;
+            float w = area.rect.width;
+            float t = Time.realtimeSinceStartup - _start;
+            float k = UITween.ReduceMotion ? 1f : Mathf.Clamp01(t / DrawTime);
+            float e = Ease.InOutSine(k);
+            _mask.sizeDelta = new Vector2(w * e, 0f);
+            // Bút nghiêng 35° chạy theo mép chữ, nhấp nhô như đang viết; viết xong → đứng thẳng, nhảy mừng
+            bool writing = k < 1f;
+            float bob = writing ? Mathf.Sin(t * 26f) * 14f : 0f;
+            _pen.Rect.anchoredPosition = new Vector2(Mathf.Min(w * e + 30f, w + 40f), area.rect.height * 0.18f + bob);
+            _pen.Rect.localEulerAngles = new Vector3(0, 0, writing ? 35f : 0f);
+            if (!writing && _pen.Mood != MascotMood.Cheer) _pen.SetMood(MascotMood.Cheer);
         }
     }
 
@@ -188,11 +255,11 @@ namespace VeCuChiTay.UI
 
         public void Build(Transform parent)
         {
-            BuildFrame(parent, "Welcome", "CHÀO BÉ!", false, new Vector2(0.22f, 0.04f), new Vector2(0.78f, 0.96f));
+            BuildFrame(parent, "Welcome", "Chào bé!", false, new Vector2(0.24f, 0.04f), new Vector2(0.76f, 0.96f));
             _message = Info(_content, "MessageText", "Bé vẽ bằng ngón tay, AI đoán xem bé vẽ gì!", 34, UITheme.TextColor);
-            _guest = Button(_content, "PlayGuestButton", "Chơi ngay", PlayGuest, UITheme.Bright[3], Mathf.Max(130f, UIMetrics.MinTouch));
+            _guest = Button(_content, "PlayGuestButton", "Chơi ngay", PlayGuest, UITheme.Primary, Mathf.Max(130f, UIMetrics.MinTouch));
             Button(_content, "LoginButton", "Đăng nhập", () => LoginClicked?.Invoke());
-            Button(_content, "RegisterButton", "Tạo tài khoản (cần bố mẹ)", () => RegisterClicked?.Invoke(), UITheme.Bright[5]);
+            Button(_content, "RegisterButton", "Tạo tài khoản (cần bố mẹ)", () => RegisterClicked?.Invoke(), KidPalette.Purple);
             _google = Button(_content, "GoogleButton", "Đăng nhập với Google", Google, new Color(0.92f, 0.3f, 0.25f));
             _apple = Button(_content, "AppleButton", "Đăng nhập với Apple", Apple, new Color(0.1f, 0.1f, 0.12f));
             _error = FormWidgets.CreateError(_content);
@@ -243,11 +310,11 @@ namespace VeCuChiTay.UI
 
         public void Build(Transform parent)
         {
-            BuildFrame(parent, "Login", "ĐĂNG NHẬP", true, new Vector2(0.2f, 0.04f), new Vector2(0.8f, 0.96f));
+            BuildFrame(parent, "Login", "Đăng nhập", true, new Vector2(0.2f, 0.04f), new Vector2(0.8f, 0.96f));
             _email = FormWidgets.CreateInput(_content, "EmailInput", "Email của bố mẹ", InputField.ContentType.EmailAddress);
             _password = FormWidgets.CreateInput(_content, "PasswordInput", "Mật khẩu", InputField.ContentType.Password);
             _error = FormWidgets.CreateError(_content);
-            _submit = Button(_content, "LoginButton", "Đăng nhập", Submit, UITheme.Bright[3]);
+            _submit = Button(_content, "LoginButton", "Đăng nhập", Submit, KidPalette.Green);
             FormWidgets.CreateLink(_content, "ForgotPasswordLink", "Quên mật khẩu?", () => ForgotClicked?.Invoke());
             FormWidgets.CreateLink(_content, "RegisterLink", "Chưa có tài khoản? Tạo mới", () => RegisterClicked?.Invoke());
             _nav.Set(Submit, _email, _password);
@@ -278,24 +345,25 @@ namespace VeCuChiTay.UI
 
         public void Build(Transform parent)
         {
-            BuildFrame(parent, "Register", "TẠO TÀI KHOẢN", true, new Vector2(0.15f, 0.03f), new Vector2(0.85f, 0.97f));
+            BuildFrame(parent, "Register", "Tạo tài khoản", true, new Vector2(0.15f, 0.03f), new Vector2(0.85f, 0.97f));
             _modeInfo = Info(_content, "ModeInfoText", "Bố mẹ giúp bé tạo tài khoản nhé!", 30);
             _name = FormWidgets.CreateInput(_content, "NameInput", "Tên của bé (3–20 chữ)", InputField.ContentType.Standard, 20);
             Info(_content, "AvatarLabel", "Chọn hình đại diện:", 30, UITheme.TextColor, TextAnchor.MiddleLeft, 50);
             _avatars = AvatarPicker(_content, "AvatarGrid", a => _avatar = a);
             _email = FormWidgets.CreateInput(_content, "EmailInput", "Email của bố mẹ", InputField.ContentType.EmailAddress);
             _password = FormWidgets.CreateInput(_content, "PasswordInput", "Mật khẩu (ít nhất 8 ký tự)", InputField.ContentType.Password);
-            _privacyCheck = Button(_content, "PrivacyCheckButton", "Bố mẹ đã đọc Chính sách quyền riêng tư", TogglePrivacy, new Color(1, 1, 1, 0.08f), 90f);
+            _privacyCheck = Button(_content, "PrivacyCheckButton", "Bố mẹ đã đọc Chính sách quyền riêng tư", TogglePrivacy, KidPalette.Hex("#E7EEF6"), 90f);
             FormWidgets.CreateLink(_content, "PrivacyLink", "Xem Chính sách quyền riêng tư", () => PrivacyClicked?.Invoke());
             _error = FormWidgets.CreateError(_content);
-            _submit = Button(_content, "SubmitButton", "Tạo tài khoản", Submit, UITheme.Bright[3]);
+            _submit = Button(_content, "SubmitButton", "Tạo tài khoản", Submit, KidPalette.Green);
             _nav.Set(Submit, _name, _email, _password);
         }
 
         void TogglePrivacy()
         {
             _privacyCheck.Selected = !_privacyCheck.Selected;
-            _privacyCheck.SetLabel((_privacyCheck.Selected ? "✓ " : "") + "Bố mẹ đã đọc Chính sách quyền riêng tư");
+            // Đã đánh dấu = nút xanh lá (font Baloo/Nunito không có ký tự ✓)
+            _privacyCheck.SetLabel(_privacyCheck.Selected ? "Bố mẹ ĐÃ ĐỌC Chính sách quyền riêng tư" : "Bố mẹ đã đọc Chính sách quyền riêng tư");
         }
 
         /// <summary>link = true: khách liên kết email (giữ tiến độ).</summary>
@@ -303,7 +371,7 @@ namespace VeCuChiTay.UI
         {
             _link = link;
             Show();
-            _title.text = link ? "LIÊN KẾT TÀI KHOẢN" : "TẠO TÀI KHOẢN";
+            _title.text = link ? "Liên kết tài khoản" : "Tạo tài khoản";
             _modeInfo.text = link ? "Thêm email để giữ tiến độ của bé khi đổi máy." : "Bố mẹ giúp bé tạo tài khoản nhé!";
             _submit.SetLabel(link ? "Liên kết tài khoản" : "Tạo tài khoản");
             var p = Acc != null ? Acc.Profile : null;
@@ -346,22 +414,22 @@ namespace VeCuChiTay.UI
 
         public void Build(Transform parent)
         {
-            BuildFrame(parent, "ForgotPassword", "QUÊN MẬT KHẨU", true, new Vector2(0.2f, 0.04f), new Vector2(0.8f, 0.96f));
+            BuildFrame(parent, "ForgotPassword", "Quên mật khẩu", true, new Vector2(0.2f, 0.04f), new Vector2(0.8f, 0.96f));
             _step1 = Step("Step1_Email");
             Info(_step1, "HelpText", "Nhập email đã đăng ký. Chúng tôi sẽ gửi mã 6 số (hiệu lực 15 phút).", 30);
             _email = FormWidgets.CreateInput(_step1, "EmailInput", "Email của bố mẹ", InputField.ContentType.EmailAddress);
-            _send = Button(_step1, "SendCodeButton", "Gửi mã", SendCode, UITheme.Bright[3]);
+            _send = Button(_step1, "SendCodeButton", "Gửi mã", SendCode, KidPalette.Green);
 
             _step2 = Step("Step2_Code");
             _sentInfo = Info(_step2, "SentInfoText", "", 30);
             _code = FormWidgets.CreateInput(_step2, "CodeInput", "Mã 6 số trong email", InputField.ContentType.IntegerNumber, 6);
             _newPassword = FormWidgets.CreateInput(_step2, "NewPasswordInput", "Mật khẩu mới (ít nhất 8 ký tự)", InputField.ContentType.Password);
-            _confirm = Button(_step2, "ConfirmButton", "Đổi mật khẩu", Confirm, UITheme.Bright[3]);
+            _confirm = Button(_step2, "ConfirmButton", "Đổi mật khẩu", Confirm, KidPalette.Green);
             FormWidgets.CreateLink(_step2, "ResendLink", "Gửi lại mã", SendCode);
 
             _step3 = Step("Step3_Done");
-            Info(_step3, "DoneText", "Đã đổi mật khẩu! Bố mẹ đăng nhập bằng mật khẩu mới nhé.", 34, UITheme.Bright[3]);
-            Button(_step3, "BackToLoginButton", "Đăng nhập", () => BackToLogin?.Invoke(), UITheme.Bright[4]);
+            Info(_step3, "DoneText", "Đã đổi mật khẩu! Bố mẹ đăng nhập bằng mật khẩu mới nhé.", 34, KidPalette.Green);
+            Button(_step3, "BackToLoginButton", "Đăng nhập", () => BackToLogin?.Invoke(), KidPalette.Blue);
             _error = FormWidgets.CreateError(_content);
             _nav.Set(Confirm, _code, _newPassword);
         }
@@ -420,13 +488,13 @@ namespace VeCuChiTay.UI
             "<b>2. Chúng tôi KHÔNG</b>\n• Không có trò chuyện (chat) tự do giữa người chơi.\n• Không hiển thị quảng cáo, không bán dữ liệu.\n" +
             "• Không thu thập vị trí, danh bạ, ảnh trong máy.\n\n" +
             "<b>3. Người chơi khác thấy gì</b>\nChỉ tên hiển thị, hình đại diện, bức vẽ trong trận và điểm hạng.\n\n" +
-            "<b>4. Quyền của bố mẹ</b>\n• Xem, sửa tên/hình đại diện trong màn Hồ sơ.\n• Xóa tài khoản bất kỳ lúc nào: Hồ sơ → Xóa tài khoản. Mọi dữ liệu (hồ sơ, tiến độ, bức vẽ, lịch sử trận) bị xóa vĩnh viễn.\n\n" +
+            "<b>4. Quyền của bố mẹ</b>\n• Xem, sửa tên/hình đại diện trong màn Hồ sơ.\n• Xóa tài khoản bất kỳ lúc nào: Hồ sơ > Xóa tài khoản. Mọi dữ liệu (hồ sơ, tiến độ, bức vẽ, lịch sử trận) bị xóa vĩnh viễn.\n\n" +
             "<b>5. Bảo mật</b>\nMật khẩu được mã hóa một chiều (bcrypt) trên máy chủ; ứng dụng không lưu mật khẩu. Kết nối máy chủ dùng HTTPS khi phát hành.\n\n" +
             "<b>6. Liên hệ</b>\nMọi câu hỏi về dữ liệu của bé, bố mẹ vui lòng liên hệ nhà phát triển qua email trong trang cửa hàng ứng dụng.";
 
         public void Build(Transform parent)
         {
-            BuildFrame(parent, "Privacy", "QUYỀN RIÊNG TƯ", true, new Vector2(0.1f, 0.04f), new Vector2(0.9f, 0.96f));
+            BuildFrame(parent, "Privacy", "Quyền riêng tư", true, new Vector2(0.1f, 0.04f), new Vector2(0.9f, 0.96f));
             var t = UIFactory.CreateText(_content, "PolicyText", PolicyText, 30, UITheme.TextColor, TextAnchor.UpperLeft);
             t.resizeTextForBestFit = false;
             t.verticalOverflow = VerticalWrapMode.Overflow;

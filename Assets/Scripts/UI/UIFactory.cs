@@ -50,6 +50,26 @@ namespace VeCuChiTay.UI
             }
         }
 
+        /// <summary>Font tiêu đề + chữ nút (theme.titleFont = Baloo 2), không có thì font nội dung.</summary>
+        public static Font TitleFont
+        {
+            get
+            {
+                var th = UIThemeAsset.ActiveOrNull;
+                return th != null && th.titleFont != null ? th.titleFont : DefaultFont;
+            }
+        }
+
+        /// <summary>Theme dùng font riêng (TTF trong Assets/Fonts) thay cho font có sẵn của Unity.</summary>
+        public static bool HasCustomFonts
+        {
+            get
+            {
+                var th = UIThemeAsset.ActiveOrNull;
+                return th != null && th.titleFont != null && th.font != null && th.font != _builtinFont && th.font.name != "LegacyRuntime";
+            }
+        }
+
         // ------------------------------------------------------------------ chế độ gắn vào cái có sẵn
 
         static int _bindDepth;
@@ -400,13 +420,22 @@ namespace VeCuChiTay.UI
             return tg;
         }
 
-        /// <summary>Thêm viền đổ bóng cho chữ dễ đọc trên nền tối/sáng.</summary>
+        /// <summary>Viền mực dày cho chữ trắng trên nền màu (tiêu đề nổi, chữ nút): #2B2D42, 3 đơn vị.</summary>
         public static void AddShadow(Graphic g)
         {
             if (!IsNew(g) || g.GetComponent<Outline>() != null) return;
             var o = g.gameObject.AddComponent<Outline>();
-            o.effectColor = new Color(0, 0, 0, 0.8f);
-            o.effectDistance = new Vector2(2, -2);
+            o.effectColor = new Color(KidPalette.Ink.r, KidPalette.Ink.g, KidPalette.Ink.b, 0.92f);
+            o.effectDistance = new Vector2(3, -3);
+        }
+
+        /// <summary>Bóng chữ nhẹ (chữ tối trên nền trời): trắng mờ lệch xuống — chữ "nổi" trên nền.</summary>
+        public static void AddSoftShadow(Graphic g)
+        {
+            if (!IsNew(g) || g.GetComponent<Shadow>() != null) return;
+            var o = g.gameObject.AddComponent<Shadow>();
+            o.effectColor = new Color(1f, 1f, 1f, 0.75f);
+            o.effectDistance = new Vector2(0, -3);
         }
 
         /// <summary>
@@ -440,7 +469,7 @@ namespace VeCuChiTay.UI
             var go = new GameObject(name, typeof(RectTransform));
             go.transform.SetParent(parent, false);
             var bg = go.AddComponent<Image>();
-            bg.sprite = RenderUtil.RoundedRect;
+            bg.sprite = KidArt.Get("Candy");   // nút kẹo dẻo: mặt + đáy đậm lệch xuống, viền cùng tông (thang xám × màu nút)
             bg.type = Image.Type.Sliced;
             bg.color = UITheme.ButtonNormal;
             bg.raycastTarget = true;   // nền nút nhận cú bấm qua EventSystem (chữ/biểu tượng thì không)
@@ -448,9 +477,9 @@ namespace VeCuChiTay.UI
             rt.sizeDelta = new Vector2(200, 100);
             var text = new GameObject("Label", typeof(RectTransform)).AddComponent<Text>();
             text.transform.SetParent(go.transform, false);
-            text.font = DefaultFont;
+            text.font = TitleFont;
             text.fontSize = GameConfig.FontSizeNormal;
-            text.color = UITheme.TextColor;
+            text.color = UITheme.ButtonText;
             text.alignment = TextAnchor.MiddleCenter;
             text.fontStyle = FontStyle.Bold;
             text.raycastTarget = false;
@@ -461,11 +490,16 @@ namespace VeCuChiTay.UI
             var trt = text.rectTransform;
             trt.anchorMin = Vector2.zero;
             trt.anchorMax = Vector2.one;
-            trt.offsetMin = new Vector2(6, 4);
-            trt.offsetMax = new Vector2(-6, -4);
+            // mặt nút cao hơn đáy kẹo 8 đơn vị → chữ căn giữa MẶT nút
+            trt.offsetMin = new Vector2(12, 4 + KidArt.CandyLip);
+            trt.offsetMax = new Vector2(-12, -6);
+            var outline = text.gameObject.AddComponent<Outline>();
+            outline.effectColor = new Color(KidPalette.Ink.r, KidPalette.Ink.g, KidPalette.Ink.b, 0.9f);
+            outline.effectDistance = new Vector2(2.5f, -2.5f);
             var tg = text.gameObject.AddComponent<ThemedGraphic>();
-            tg.color = ThemeColor.Text;
+            tg.color = ThemeColor.None;   // màu chữ nút do DwellButton chọn theo độ sáng nền (trắng viền tối / chữ tối)
             tg.fontSize = ThemeFontSize.Normal;
+            tg.fontRole = ThemedGraphic.FontRole.Title;
             var btn = go.AddComponent<DwellButton>();
             btn.Setup(bg, text, null);
             return btn;
@@ -515,16 +549,17 @@ namespace VeCuChiTay.UI
                 if (tg != null) { tg.fontSize = ThemeFontSize.Custom; tg.baseSize = fs; }
                 var lrt = btn.Label.rectTransform;
                 lrt.anchorMin = Vector2.zero;
-                lrt.anchorMax = new Vector2(1f, 0.3f);
-                lrt.offsetMin = new Vector2(2, 2);
-                lrt.offsetMax = new Vector2(-2, 0);
+                lrt.anchorMax = new Vector2(1f, 0.32f);
+                lrt.offsetMin = new Vector2(4, KidArt.CandyLip + 2);
+                lrt.offsetMax = new Vector2(-4, KidArt.CandyLip);
             }
             if (btn.Icon != null)
             {
                 var irt = btn.Icon.rectTransform;
-                irt.anchorMin = new Vector2(0.15f, string.IsNullOrEmpty(caption) ? 0.15f : 0.3f);
-                irt.anchorMax = new Vector2(0.85f, 0.88f);
-                irt.offsetMin = irt.offsetMax = Vector2.zero;
+                bool noCaption = string.IsNullOrEmpty(caption);
+                irt.anchorMin = new Vector2(noCaption ? 0.18f : 0.2f, noCaption ? 0.18f : 0.34f);
+                irt.anchorMax = new Vector2(noCaption ? 0.82f : 0.8f, noCaption ? 0.84f : 0.88f);
+                irt.offsetMin = irt.offsetMax = new Vector2(0, KidArt.CandyLip * 0.5f);
             }
             return btn;
         }
@@ -540,12 +575,13 @@ namespace VeCuChiTay.UI
             var irt = img.rectTransform;
             irt.anchorMin = new Vector2(0.15f, 0.3f);
             irt.anchorMax = new Vector2(0.85f, 0.88f);
-            irt.offsetMin = irt.offsetMax = Vector2.zero;
+            irt.offsetMin = new Vector2(0, KidArt.CandyLip * 0.5f);
+            irt.offsetMax = new Vector2(0, KidArt.CandyLip * 0.5f);
             var lrt = btn.Label.rectTransform;
             lrt.anchorMin = Vector2.zero;
             lrt.anchorMax = new Vector2(1f, 0.3f);
-            lrt.offsetMin = new Vector2(2, 2);
-            lrt.offsetMax = new Vector2(-2, 0);
+            lrt.offsetMin = new Vector2(4, KidArt.CandyLip + 2);
+            lrt.offsetMax = new Vector2(-4, KidArt.CandyLip);
             btn.Label.text = "";
             btn.Icon = img;
             return btn;
@@ -559,8 +595,28 @@ namespace VeCuChiTay.UI
         /// <summary>Panel bo góc.</summary>
         public static Image CreateRoundedPanel(Transform parent, string name, Color color)
         {
-            var img = CreateImage(parent, name, color, RenderUtil.RoundedRect);
+            var img = CreateImage(parent, name, color, KidArt.Get("Panel"));
             if (IsNew(img)) img.type = Image.Type.Sliced;
+            return img;
+        }
+
+        /// <summary>Thẻ trắng bóng mềm + viền màu (chủ đề, kết quả...). Viền là con "Rim" tô màu riêng.</summary>
+        public static Image CreateCard(Transform parent, string name, Color rim)
+        {
+            var img = CreateImage(parent, name, Color.white, KidArt.Get("Card"));
+            if (IsNew(img))
+            {
+                img.type = Image.Type.Sliced;
+                var tg = img.GetComponent<ThemedGraphic>(); if (tg != null) tg.color = ThemeColor.None;
+            }
+            var r = CreateImage(img.transform, "Rim", rim, KidArt.Get("CardRim"));
+            if (IsNew(r))
+            {
+                r.type = Image.Type.Sliced;
+                Stretch(r.rectTransform);
+                var tg = r.GetComponent<ThemedGraphic>(); if (tg != null && tg.color == ThemeColor.None) tg.color = UITheme.RoleOf(rim);
+            }
+            r.color = rim;
             return img;
         }
 
@@ -597,6 +653,8 @@ namespace VeCuChiTay.UI
         public static Color TextDim => A != null ? A.textDim : UIThemeDefaults.TextDim;
         public static Color Accent => A != null ? A.accent : UIThemeDefaults.Accent;
         public static Color DwellRing => A != null ? A.dwellRing : UIThemeDefaults.DwellRing;
+        public static Color Primary => A != null ? A.primary : UIThemeDefaults.Primary;
+        public static Color ButtonText => A != null ? A.buttonText : UIThemeDefaults.ButtonText;
 
         /// <summary>Màu tươi cho thẻ chủ đề, pháo giấy, tô màu bức vẽ.</summary>
         public static Color[] Bright => A != null && A.bright != null && A.bright.Length > 0 ? A.bright : UIThemeDefaults.Bright;
@@ -616,6 +674,8 @@ namespace VeCuChiTay.UI
                 case ThemeColor.TextDim: return UIThemeDefaults.TextDim;
                 case ThemeColor.Accent: return UIThemeDefaults.Accent;
                 case ThemeColor.DwellRing: return UIThemeDefaults.DwellRing;
+                case ThemeColor.Primary: return UIThemeDefaults.Primary;
+                case ThemeColor.ButtonText: return UIThemeDefaults.ButtonText;
             }
             int b = role - ThemeColor.Bright0;
             return b >= 0 && b < UIThemeDefaults.Bright.Length ? UIThemeDefaults.Bright[b] : Color.white;
@@ -624,6 +684,7 @@ namespace VeCuChiTay.UI
         /// <summary>Đoán vai trò của một màu (trùng màu nào của theme hiện tại).</summary>
         public static ThemeColor RoleOf(Color c)
         {
+            if (c == Primary) return ThemeColor.Primary;
             if (c == Accent) return ThemeColor.Accent;
             if (c == TextColor) return ThemeColor.Text;
             if (c == TextDim) return ThemeColor.TextDim;

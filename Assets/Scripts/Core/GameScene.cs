@@ -218,11 +218,10 @@ namespace VeCuChiTay.Core
             mainCamera.transform.rotation = Quaternion.identity;
             mainCamera.nearClipPlane = 0.1f;
             mainCamera.farClipPlane = 100f;
-            if (created)
-            {
-                mainCamera.clearFlags = CameraClearFlags.SolidColor;
-                mainCamera.backgroundColor = GameConfig.BackgroundColor;
-            }
+            mainCamera.clearFlags = CameraClearFlags.SolidColor;
+            mainCamera.backgroundColor = GameConfig.BackgroundColor;
+            // Bầu trời có mây phía sau mọi màn hình 2D (giao diện trẻ em)
+            SkyBackdrop.Attach(mainCamera);
             if (FindAnyObjectByType<AudioListener>() == null) mainCamera.gameObject.AddComponent<AudioListener>();
         }
 
@@ -281,6 +280,8 @@ namespace VeCuChiTay.Core
             area.RegisterOccluder(playUI.Hud);
             guide = Comp(guide, "Play");
             guide.Init(cam);
+            // Tờ giấy vẽ trắng (sau nét vẽ) ở các chế độ vẽ
+            PaperSheet.Create(guide.transform.parent, drawing, guide);
             demo = Comp(demo, "Play");
             confetti = Comp(confetti, "Play");
             burst = Comp(burst, "Play");
@@ -290,7 +291,8 @@ namespace VeCuChiTay.Core
             flow = Comp(flow, "Game");
             menu = Screen(menu, "MainMenuScreen", uiRoot);
             settings = Screen(settings, "SettingsScreen", uiRoot);
-            menu.Build(menu.transform, flow.ShowSettings);
+            // Cài đặt chỉ mở qua CỔNG PHỤ HUYNH (phép nhân hai chữ số) — trẻ không tự đổi cài đặt / xóa tiến độ
+            menu.Build(menu.transform, () => InputDialog.ShowParentGate(flow.ShowSettings));
             free.Init(drawing, toolbar, toast, shapeLabel, beautifier, cam, flow.ShowMainMenu);
             challenge.Init(drawing, guide, demo, playUI, beautifier, confetti, burst, toast, flow.BackToLevels);
             themes = Screen(themes, "ThemeSelectScreen", uiRoot);
@@ -321,7 +323,7 @@ namespace VeCuChiTay.Core
             challenge.LevelCompleted += (level, stars, score, retries, time) =>
             {
                 logger.LogChallenge(level, stars, score, retries, time);
-                if (stars >= 3) Haptics.Success();
+                if (stars >= 1) Haptics.Success();   // rung nhẹ khi đạt sao
             };
             stickerBook = Screen(stickerBook, "StickerBookScreen", uiRoot);
             stickerBook.Build(stickerBook.transform);
@@ -451,6 +453,7 @@ namespace VeCuChiTay.Core
             menu.SetEntryVisible("ar", Ar != null);
             // iOS không cho ứng dụng tự thoát
             menu.SetEntryVisible("quit", Application.platform != RuntimePlatform.IPhonePlayer);
+            if (menu.Entry("quit") != null) menu.Entry("quit").HoldSeconds = 1f;   // thoát app → phải giữ 1 giây
             ExtraMenuEntries?.Invoke(menu);
             // Thẻ "Thoát" luôn ở cuối
             var quit = menu.Entry("quit");
@@ -510,7 +513,7 @@ namespace VeCuChiTay.Core
                 var me = r.Find(myId);
                 var opp = me != null ? r.Other(me.userId) : null;
                 if (me == null || me.strokes.Count == 0) return;
-                string res = r.draw ? "Hòa" : r.winner == me.userId ? "Thắng" : "Thua";
+                string res = r.draw ? "Hòa" : r.winner == me.userId ? "Thắng" : "Cố lên";
                 CollectionStore.Add(Capitalize(r.prompt?.vi), "duel", $"Thách đấu — {res} {opp?.name}", DuelJson.ToPoints(me.strokes));
             };
             guessCtl.RoundFinished += (cat, won, ms, strokes) =>

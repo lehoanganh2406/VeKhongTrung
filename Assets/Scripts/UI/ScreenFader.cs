@@ -15,7 +15,7 @@ namespace VeCuChiTay.UI
         public void Build(Transform canvas)
         {
             Instance = this;
-            _img = UIFactory.CreateImage(canvas, "Fader", new Color(0.05f, 0.06f, 0.12f, 0f));
+            _img = UIFactory.CreateImage(canvas, "Fader", new Color(0.92f, 0.97f, 1f, 0f));   // chuyển cảnh: mờ dần qua màu trời nhạt
             UIFactory.Stretch(_img.rectTransform);
             _img.raycastTarget = false;
             var tg = _img.GetComponent<ThemedGraphic>();

@@ -23,6 +23,8 @@ namespace VeCuChiTay.Tests
             public float[] Box;
             public HandRoi Roi, Track;
             public readonly Vector2[] Lm = new Vector2[21];
+            /// <summary>Khung 2 (bám theo vùng lấy từ 21 điểm khung 1) theo onnxruntime.</summary>
+            public readonly Vector2[] Lm2 = new Vector2[21];
         }
 
         static float F(string s) => float.Parse(s, CultureInfo.InvariantCulture);
@@ -42,6 +44,7 @@ namespace VeCuChiTay.Tests
                     case "roi": g.Roi = new HandRoi { Center = new Vector2(F(p[1]), F(p[2])), Size = F(p[3]), Rotation = F(p[4]) }; break;
                     case "presence": g.Presence = F(p[1]); break;
                     case "lm": g.Lm[int.Parse(p[1])] = new Vector2(F(p[2]), F(p[3])); break;
+                    case "lm2": g.Lm2[int.Parse(p[1])] = new Vector2(F(p[2]), F(p[3])); break;
                     case "track": g.Track = new HandRoi { Center = new Vector2(F(p[1]), F(p[2])), Size = F(p[3]), Rotation = F(p[4]) }; break;
                 }
             }
@@ -247,8 +250,8 @@ namespace VeCuChiTay.Tests
                 Assert.IsTrue(tracker.ProcessBlocking(px, tex.width, tex.height, lm), "khung 2 (bám theo) phải thấy tay");
                 Assert.IsFalse(tracker.UsedDetector, "khung 2 phải bám theo, không chạy lại detector");
                 float worst2 = 0f;
-                for (int i = 0; i < 21; i++) worst2 = Mathf.Max(worst2, Vector2.Distance(g.Lm[i], lm[i]));
-                Assert.Less(worst2, 12f, $"bám theo lệch tối đa {worst2:0.0} px");
+                for (int i = 0; i < 21; i++) worst2 = Mathf.Max(worst2, Vector2.Distance(g.Lm2[i], lm[i]));
+                Assert.Less(worst2, 4f, $"bám theo lệch tối đa {worst2:0.0} px so với khung 2 của onnxruntime");
             }
             Object.DestroyImmediate(tex);
         }

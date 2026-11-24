@@ -119,7 +119,10 @@ def run(path):
     lm = np.array([ap(M2, raw[k, :2]) for k in range(21)])
     Minv = inv(M); lt = np.array([ap(Minv, p) for p in lm])
     track = roi_from_landmarks(lt)
-    return dict(W=W, H=H, index=i, score=score, box=b, roi=(center, bsize, rot), presence=presence, lm=lm, track=track)
+    # Khung 2 (bám theo): chạy landmarker trên vùng lấy từ 21 điểm khung 1 (không chạy detector)
+    lm2, presence2 = landmarks(lmk, img, M, track)
+    return dict(W=W, H=H, index=i, score=score, box=b, roi=(center, bsize, rot), presence=presence, lm=lm, track=track,
+                lm2=lm2, presence2=presence2)
 
 
 def main():
@@ -151,6 +154,8 @@ def main():
         f.write(f"presence {r['presence']:.6f}\n")
         for k, (x, y) in enumerate(r["lm"]): f.write(f"lm {k} {x:.4f} {y:.4f}\n")
         f.write(f"track {tx:.6f} {ty:.6f} {ts:.6f} {tr:.6f}\n")
+        f.write(f"presence2 {r['presence2']:.6f}\n")
+        for k, (x, y) in enumerate(r["lm2"]): f.write(f"lm2 {k} {x:.4f} {y:.4f}\n")
     print("đã ghi golden:", a.golden)
     with open(a.multi_golden, "w") as f:
         f.write("# Golden nhiều bàn tay (Tools/hand_reference.py run_multi). hand <k> <anchor> <presence> <tâm x> <tâm y> <cạnh> <góc>; hlm <k> <i> <x> <y>\n")

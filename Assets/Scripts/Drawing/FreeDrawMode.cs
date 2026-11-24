@@ -281,7 +281,7 @@ namespace VeCuChiTay.Drawing
             {
                 var created = _beautifier.MorphGroup(_drawing, members, result.Canonical);
                 foreach (var s in created) s.RecognizedAs = result.Id;
-                _shapeLabel.ShowAtScreen(result.Display + " ✓", labelPos, GameConfig.ShapeLabelDuration, new Color(0.6f, 1f, 0.6f));
+                _shapeLabel.ShowAtScreen(result.Display + "!", labelPos, GameConfig.ShapeLabelDuration, new Color(0.6f, 1f, 0.6f));
             }
             else
             {

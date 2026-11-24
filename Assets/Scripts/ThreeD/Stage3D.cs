@@ -39,7 +39,7 @@ namespace VeCuChiTay.ThreeD
             Cam.nearClipPlane = 0.1f;
             Cam.farClipPlane = 60f;
             Cam.clearFlags = CameraClearFlags.SolidColor;
-            Cam.backgroundColor = new Color(0.36f, 0.6f, 0.95f);
+            Cam.backgroundColor = UI.KidPalette.SkyTop;   // cùng bầu trời với giao diện 2D
             Cam.depth = 1;
             Cam.enabled = false;
             // Sàn tròn

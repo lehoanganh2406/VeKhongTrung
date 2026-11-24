@@ -10,6 +10,8 @@ namespace VeCuChiTay.UI
     /// <summary>
     /// Hồ sơ: avatar, tên (sửa), cấp độ + thanh XP, thống kê trận, trạng thái tài khoản; khách → "Liên kết tài khoản";
     /// thành viên → đổi mật khẩu; Đăng xuất; Xóa tài khoản (xác nhận 2 bước: hộp thoại + gõ "XOA").
+    /// Kiểu trẻ em: avatar con vật trong vòng tròn kẹo, thanh XP viên kẹo, thống kê là các Ô BIỂU TƯỢNG (trận, thắng, hòa,
+    /// đấu bot, huy hiệu cấp) — ít chữ, số to.
     /// </summary>
     public class ProfileUI : AccountScreen
     {
@@ -18,41 +20,47 @@ namespace VeCuChiTay.UI
         [SerializeField] Text _levelText, _statsText, _accountText, _syncText;
         [SerializeField] DwellButton _saveName, _link, _changePasswordToggle, _changePassword, _logout, _delete;
         [SerializeField] RectTransform _passwordSection;
+        [SerializeField] Text[] _statValues = new Text[5];
         List<DwellButton> _avatars;
         public event Action LinkClicked, PrivacyClicked, SignedOut;
 
         public void Build(Transform parent)
         {
-            BuildFrame(parent, "Profile", "HỒ SƠ CỦA BÉ", true, new Vector2(0.12f, 0.03f), new Vector2(0.88f, 0.97f));
+            BuildFrame(parent, "Profile", "Hồ sơ của bé", true, new Vector2(0.14f, 0.03f), new Vector2(0.86f, 0.97f));
             // Avatar + tên
             var head = UIFactory.CreateRect(_content, "Header");
             UIFactory.Row(head, 24f, TextAnchor.MiddleLeft);
             UIFactory.Element(head, -1, 170f);
-            var circle = UIFactory.CreateImage(head, "AvatarBackground", UITheme.Bright[4], RenderUtil.Circle);
-            UIFactory.Element(circle, 160f, 160f);
+            var circle = UIFactory.CreateImage(head, "AvatarBackground", KidPalette.Blue, KidArt.Get("CandyCircle"));
+            if (UIFactory.IsNew(circle)) circle.preserveAspect = true;
+            UIFactory.Element(circle, 170f, 170f);
             _avatarImage = UIFactory.CreateImage(circle.transform, "AvatarImage", Color.white, AvatarIcons.Get("cat"));
             if (UIFactory.IsNew(_avatarImage)) _avatarImage.preserveAspect = true;
-            UIFactory.Stretch(_avatarImage.rectTransform, new Vector2(18, 18), new Vector2(-18, -18));
+            var atg = _avatarImage.GetComponent<ThemedGraphic>(); if (atg != null) atg.color = ThemeColor.None;
+            UIFactory.Stretch(_avatarImage.rectTransform, new Vector2(16, 22), new Vector2(-16, -10));
             var col = UIFactory.CreateRect(head, "NameColumn");
             var v = UIFactory.GetOrAdd<VerticalLayoutGroup>(col.gameObject);
             if (UIFactory.IsNew(col)) { v.spacing = 10; v.childControlWidth = v.childControlHeight = true; v.childForceExpandWidth = true; v.childForceExpandHeight = false; }
             UIFactory.Element(col, 600f, 160f, 1f);
             _name = FormWidgets.CreateInput(col, "NameInput", "Tên của bé", InputField.ContentType.Standard, 20, 80f);
-            _levelText = Info(col, "LevelText", "Cấp 1", 32, UITheme.Accent, TextAnchor.MiddleLeft, 40);
-            var bar = UIFactory.CreateRoundedPanel(col, "XpBar", new Color(1, 1, 1, 0.12f));
-            UIFactory.Element(bar, -1, 22f);
-            _xpFill = UIFactory.CreateRoundedPanel(bar.transform, "XpFill", UITheme.Bright[3]);
+            _levelText = Info(col, "LevelText", "Cấp 1", 34, UITheme.TextColor, TextAnchor.MiddleLeft, 40);
+            var bar = UIFactory.CreateImage(col, "XpBar", KidPalette.Hex("#E7EEF6"), KidArt.Get("Pill"));
+            if (UIFactory.IsNew(bar)) { bar.type = Image.Type.Sliced; bar.pixelsPerUnitMultiplier = 2.4f; }
+            UIFactory.Element(bar, -1, 26f);
+            _xpFill = UIFactory.CreateImage(bar.transform, "XpFill", KidPalette.Green, KidArt.Get("Pill"));
+            if (UIFactory.IsNew(_xpFill)) { _xpFill.type = Image.Type.Sliced; _xpFill.pixelsPerUnitMultiplier = 2.4f; }
             UIFactory.Anchors(_xpFill.rectTransform, Vector2.zero, new Vector2(0.3f, 1f), Vector2.zero, Vector2.zero);
-            _saveName = Button(_content, "SaveNameButton", "Lưu tên", SaveName, UITheme.Bright[4], Mathf.Max(90f, UIMetrics.MinTouch));
+            _saveName = Button(_content, "SaveNameButton", "Lưu tên", SaveName, KidPalette.Blue, Mathf.Max(90f, UIMetrics.MinTouch));
 
             Info(_content, "AvatarLabel", "Đổi hình đại diện:", 30, UITheme.TextColor, TextAnchor.MiddleLeft, 50);
             _avatars = AvatarPicker(_content, "AvatarGrid", PickAvatar);
-            _statsText = Info(_content, "StatsText", "", 30, UITheme.TextColor, TextAnchor.MiddleLeft, 120);
+            BuildStatTiles();
+            _statsText = Info(_content, "StatsText", "", 26, UITheme.TextDim, TextAnchor.MiddleLeft, 40);
             _accountText = Info(_content, "AccountText", "", 30, UITheme.TextDim, TextAnchor.MiddleLeft, 70);
             _syncText = Info(_content, "SyncText", "", 26, UITheme.TextDim, TextAnchor.MiddleLeft, 50);
             _error = FormWidgets.CreateError(_content);
 
-            _link = Button(_content, "LinkAccountButton", "Liên kết tài khoản (giữ tiến độ)", () => LinkClicked?.Invoke(), UITheme.Bright[3]);
+            _link = Button(_content, "LinkAccountButton", "Liên kết tài khoản (giữ tiến độ)", () => LinkClicked?.Invoke(), KidPalette.Green);
             _changePasswordToggle = Button(_content, "ChangePasswordToggleButton", "Đổi mật khẩu", () =>
                 _passwordSection.gameObject.SetActive(!_passwordSection.gameObject.activeSelf));
             _passwordSection = UIFactory.CreateRect(_content, "PasswordSection");
@@ -61,11 +69,11 @@ namespace VeCuChiTay.UI
             UIFactory.GetOrAdd<ContentSizeFitter>(_passwordSection.gameObject).verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             _oldPassword = FormWidgets.CreateInput(_passwordSection, "OldPasswordInput", "Mật khẩu hiện tại", InputField.ContentType.Password);
             _newPassword = FormWidgets.CreateInput(_passwordSection, "NewPasswordInput", "Mật khẩu mới (ít nhất 8 ký tự)", InputField.ContentType.Password);
-            _changePassword = Button(_passwordSection, "ConfirmChangePasswordButton", "Lưu mật khẩu mới", ChangePassword, UITheme.Bright[4]);
+            _changePassword = Button(_passwordSection, "ConfirmChangePasswordButton", "Lưu mật khẩu mới", ChangePassword, KidPalette.Blue);
             _passwordSection.gameObject.SetActive(false);
             _logout = Button(_content, "LogoutButton", "Đăng xuất", Logout);
             FormWidgets.CreateLink(_content, "PrivacyLink", "Chính sách quyền riêng tư", () => PrivacyClicked?.Invoke());
-            _delete = Button(_content, "DeleteAccountButton", "Xóa tài khoản", DeleteAccount, UITheme.Bright[0]);
+            _delete = Button(_content, "DeleteAccountButton", "Xóa tài khoản", DeleteAccount, KidPalette.TryAgain);
             _nav.Set(ChangePassword, _oldPassword, _newPassword);
         }
 
@@ -94,7 +102,11 @@ namespace VeCuChiTay.UI
             _levelText.text = $"Cấp {p.level}   ·   {p.xp} XP   ·   Điểm hạng {p.rankPoints}";
             _xpFill.rectTransform.anchorMax = new Vector2(Mathf.Clamp01((p.xp - lvXp) / (float)(next - lvXp)), 1f);
             var st = p.stats ?? new ProfileStats();
-            _statsText.text = $"Trận đã chơi: {st.played}   Thắng: {st.won}   Hòa: {st.draw}   Thua: {st.lost}\nĐấu với bot: {st.vsBot}";
+            // Ô biểu tượng: số to (không dùng chữ "Thua" với trẻ)
+            int[] vals = { st.played, st.won, st.draw, st.vsBot, p.level };
+            for (int i = 0; i < _statValues.Length && i < vals.Length; i++)
+                if (_statValues[i] != null) _statValues[i].text = vals[i].ToString();
+            _statsText.text = $"Đã chơi {st.played} trận Thách đấu";
             bool guest = acc.IsGuest;
             _accountText.text = guest ? (acc.HasServerSession ? "Tài khoản khách — tiến độ chỉ ở máy này." : "Khách ngoại tuyến — sẽ đồng bộ khi có mạng.")
                                       : "Tài khoản: " + p.email;
@@ -104,6 +116,39 @@ namespace VeCuChiTay.UI
             _changePasswordToggle.gameObject.SetActive(!guest && !string.IsNullOrEmpty(p.email));
             _delete.gameObject.SetActive(acc.HasServerSession);
             _saveName.Interactable = acc.HasServerSession;
+        }
+
+        static readonly (string id, string icon, string label, int color)[] Stats =
+        {
+            ("Played", "duel", "Trận", 1), ("Won", "trophy", "Thắng", 3), ("Draw", "star", "Hòa", 4),
+            ("VsBot", "ai", "Đấu bot", 5), ("Badge", "gift", "Huy hiệu", 0),
+        };
+
+        /// <summary>Hàng 5 ô: biểu tượng tròn màu + số to + 1 từ.</summary>
+        void BuildStatTiles()
+        {
+            var row = UIFactory.CreateRect(_content, "StatTiles");
+            UIFactory.Row(row, 18f);
+            UIFactory.Element(row, -1, 200f);
+            for (int i = 0; i < Stats.Length; i++)
+            {
+                var s = Stats[i];
+                var tile = UIFactory.CreateCard(row, "Stat_" + s.id, KidPalette.Bright[s.color]);
+                UIFactory.Element(tile, 190f, 200f);
+                if (UIFactory.IsNew(tile)) KidUI.PlayfulTilt(tile.transform, i + 1);
+                var badge = UIFactory.CreateImage(tile.transform, "Icon", KidPalette.Bright[s.color], KidArt.Get("CandyCircle"));
+                if (UIFactory.IsNew(badge)) badge.preserveAspect = true;
+                UIFactory.Anchors(badge.rectTransform, new Vector2(0.06f, 0.42f), new Vector2(0.46f, 0.9f), Vector2.zero, Vector2.zero);
+                var glyph = UIFactory.CreateImage(badge.transform, "Glyph", Color.white, IconFactory.Get(s.icon));
+                if (UIFactory.IsNew(glyph)) glyph.preserveAspect = true;
+                UIFactory.Anchors(glyph.rectTransform, new Vector2(0.22f, 0.26f), new Vector2(0.78f, 0.8f), Vector2.zero, Vector2.zero);
+                var gtg = glyph.GetComponent<ThemedGraphic>(); if (gtg != null) gtg.color = ThemeColor.None;
+                if (KidPalette.NeedsDarkText(KidPalette.Bright[s.color])) glyph.color = KidPalette.Ink;
+                _statValues[i] = UIFactory.CreateText(tile.transform, "Value", "0", 56, UITheme.TextColor, TextAnchor.MiddleCenter, FontStyle.Bold);
+                UIFactory.Anchors(_statValues[i].rectTransform, new Vector2(0.46f, 0.42f), new Vector2(0.96f, 0.92f), Vector2.zero, Vector2.zero);
+                var label = UIFactory.CreateText(tile.transform, "Label", s.label, 28, UITheme.TextDim, TextAnchor.MiddleCenter, FontStyle.Bold);
+                UIFactory.Anchors(label.rectTransform, new Vector2(0.04f, 0.1f), new Vector2(0.96f, 0.4f), Vector2.zero, Vector2.zero);
+            }
         }
 
         void SaveName() => Run(_saveName, () => Acc.UpdateProfileAsync(_name.text, null), () => { Refresh(); ToastHub.Show("Đã lưu tên!"); });

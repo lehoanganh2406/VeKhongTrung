@@ -16,17 +16,19 @@ namespace VeCuChiTay.UI
         public static InputField CreateInput(Transform parent, string name, string placeholder, InputField.ContentType type,
             int maxLength = 64, float height = 96f)
         {
-            var bg = UIFactory.CreateRoundedPanel(parent, name, new Color(1f, 1f, 1f, 0.12f));
+            // Ô nhập dạng viên kẹo xanh nhạt có viền, chữ mực
+            var bg = UIFactory.CreateImage(parent, name, KidPalette.Hex("#EEF4FA"), KidArt.Get("PillOutlined"));
+            if (UIFactory.IsNew(bg)) { bg.type = Image.Type.Sliced; var btg = bg.GetComponent<ThemedGraphic>(); if (btg != null) btg.color = ThemeColor.None; }
             bg.raycastTarget = true;
             UIFactory.Element(bg, -1, height);
             var input = UIFactory.GetOrAdd<InputField>(bg.gameObject);
-            var text = UIFactory.CreateText(bg.transform, "Text", "", 36, Color.white, TextAnchor.MiddleLeft);
-            UIFactory.Stretch(text.rectTransform, new Vector2(24, 6), new Vector2(type == InputField.ContentType.Password ? -110 : -24, -6));
+            var text = UIFactory.CreateText(bg.transform, "Text", "", 38, UITheme.TextColor, TextAnchor.MiddleLeft);
+            UIFactory.Stretch(text.rectTransform, new Vector2(34, 6), new Vector2(type == InputField.ContentType.Password ? -110 : -34, -6));
             text.supportRichText = false;
             text.resizeTextForBestFit = false;
             text.verticalOverflow = VerticalWrapMode.Truncate;
-            var ph = UIFactory.CreateText(bg.transform, "Placeholder", placeholder, 34, UITheme.TextDim, TextAnchor.MiddleLeft, FontStyle.Italic);
-            UIFactory.Stretch(ph.rectTransform, new Vector2(24, 6), new Vector2(-24, -6));
+            var ph = UIFactory.CreateText(bg.transform, "Placeholder", placeholder, 34, UITheme.TextDim, TextAnchor.MiddleLeft);
+            UIFactory.Stretch(ph.rectTransform, new Vector2(34, 6), new Vector2(-34, -6));
             ph.resizeTextForBestFit = false;
             input.textComponent = text;
             input.placeholder = ph;
@@ -41,7 +43,7 @@ namespace VeCuChiTay.UI
         static void AddPasswordToggle(InputField input, float height)
         {
             float s = Mathf.Min(height - 12f, 84f);
-            var eye = UIFactory.CreateIconButton(input.transform, "ShowPasswordButton", "eye", "", Vector2.one * s, null);
+            var eye = KidUI.RoundButton(input.transform, "ShowPasswordButton", "eye", KidPalette.Blue, s, null);
             UIFactory.Place(eye.Rect, new Vector2(1f, 0.5f), new Vector2(-8f, 0f), Vector2.one * s);
             UIFactory.GetOrAdd<LayoutElement>(eye.gameObject).ignoreLayout = true;
             eye.SetOnClick(() =>
@@ -56,7 +58,8 @@ namespace VeCuChiTay.UI
         /// <summary>Ô hiển thị lỗi (đỏ, ẩn khi trống).</summary>
         public static Text CreateError(Transform parent, string name = "ErrorText")
         {
-            var t = UIFactory.CreateText(parent, name, "", 30, new Color(1f, 0.55f, 0.5f), TextAnchor.MiddleCenter);
+            // Đỏ đậm dịu (#C53030: tương phản 5.9:1 trên nền trắng)
+            var t = UIFactory.CreateText(parent, name, "", 32, KidPalette.Hex("#C53030"), TextAnchor.MiddleCenter, FontStyle.Bold);
             UIFactory.Element(t, -1, 80f);
             var tg = t.GetComponent<ThemedGraphic>();
             if (tg != null) tg.color = ThemeColor.None;
@@ -75,7 +78,7 @@ namespace VeCuChiTay.UI
         public static DwellButton CreateLink(Transform parent, string name, string label, Action onClick, float height = 70f)
         {
             var b = UIFactory.CreateButton(parent, name, label, new Vector2(400, height), onClick, 30);
-            if (UIFactory.IsNew(b)) b.NormalColor = new Color(1f, 1f, 1f, 0.06f);
+            if (UIFactory.IsNew(b)) b.NormalColor = KidPalette.Hex("#E7EEF6");
             UIFactory.Element(b, -1, height);
             return b;
         }

@@ -12,7 +12,8 @@ namespace VeCuChiTay.Core
     {
         // ---------------- Camera / hiển thị ----------------
         public static float CameraSize = 5f;
-        public static Color BackgroundColor = new Color(0.08f, 0.09f, 0.13f);
+        /// <summary>Màu nền camera (dự phòng phía sau bầu trời SkyBackdrop).</summary>
+        public static Color BackgroundColor = new Color(0.86f, 0.95f, 1f);
         public static Vector2 ReferenceResolution = new Vector2(1920, 1080);
         public static int TargetFrameRate = 60;
 
@@ -37,12 +38,17 @@ namespace VeCuChiTay.Core
         public static float MinPointDistance = 0.05f;
         public static readonly Color[] Palette =
         {
-            new Color(1f, 1f, 1f),          // trắng
-            new Color(1f, 0.32f, 0.32f),    // đỏ
-            new Color(1f, 0.82f, 0.2f),     // vàng
-            new Color(0.3f, 0.85f, 0.4f),   // xanh lá
-            new Color(0.3f, 0.6f, 1f),      // xanh dương
+            // Bút sáp trên giấy trắng (hộp bút màu bên trái chế độ Tự do)
+            new Color(0.24f, 0.66f, 0.99f), // xanh dương
+            new Color(0.95f, 0.3f, 0.32f),  // đỏ
+            new Color(1f, 0.54f, 0.24f),    // cam
+            new Color(1f, 0.76f, 0.1f),     // vàng
+            new Color(0.25f, 0.75f, 0.42f), // xanh lá
+            new Color(0.61f, 0.42f, 1f),    // tím
+            new Color(1f, 0.44f, 0.65f),    // hồng
+            new Color(0.17f, 0.18f, 0.26f), // mực (đen dịu)
         };
+        public static readonly string[] PaletteNames = { "Xanh dương", "Đỏ", "Cam", "Vàng", "Xanh lá", "Tím", "Hồng", "Đen" };
         public static readonly float[] BrushWidths = { 0.06f, 0.12f, 0.22f };
         public static readonly string[] BrushWidthNames = { "Mảnh", "Vừa", "Đậm" };
         public static int DefaultColorIndex = 0;

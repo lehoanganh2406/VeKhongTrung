@@ -16,6 +16,10 @@ namespace VeCuChiTay.Play
 
         Transform _root;
         readonly List<LineRenderer> _lines = new List<LineRenderer>();
+        /// <summary>Đang hiện hình mẫu (tờ giấy vẽ hiện theo).</summary>
+        public bool HasGuide => _lines.Count > 0;
+        /// <summary>Màu hình mẫu trên giấy trắng: xanh xám nhạt (độ đậm theo độ khó, GameConfig.GuideAlpha).</summary>
+        public static readonly Color GuideColor = new Color(0.36f, 0.55f, 0.75f);
         readonly List<LineRenderer> _missing = new List<LineRenderer>();
         float _missingUntil;
         Difficulty _difficulty;
@@ -32,7 +36,7 @@ namespace VeCuChiTay.Play
             Clear();
             _difficulty = difficulty;
             int d = (int)difficulty;
-            var c = Color.white;
+            var c = GuideColor;
             c.a = GameConfig.GuideAlpha[d];
             for (int i = 0; i < strokes.Count; i++)
             {

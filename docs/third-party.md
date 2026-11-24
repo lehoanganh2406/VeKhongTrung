@@ -7,6 +7,14 @@
 | Dữ liệu Quick, Draw! | Google Creative Lab (quickdraw.withgoogle.com/data) | CC BY 4.0 | Train CNN (`ml/`), nét vẽ của bot |
 | MediaPipe (Python) | google-ai-edge/mediapipe | Apache-2.0 | `PythonTracker/` (desktop) |
 | Nakama | Heroic Labs | Apache-2.0 | `server/` |
+| Font **Baloo 2** (bản ExtraBold) | The Baloo 2 Project Authors — github.com/EkType/Baloo2, tải từ Google Fonts | SIL OFL 1.1 (`Assets/Fonts/Baloo2-OFL.txt`) | `Assets/Fonts/Baloo2-ExtraBold.ttf` — tiêu đề, chữ trên nút |
+| Font **Nunito** (bản Bold) | The Nunito Project Authors — github.com/googlefonts/nunito, tải từ Google Fonts | SIL OFL 1.1 (`Assets/Fonts/Nunito-OFL.txt`) | `Assets/Fonts/Nunito-Bold.ttf` — chữ nội dung |
+
+Hai font là font biến thiên (variable) trên Google Fonts; bản tĩnh ExtraBold (Baloo 2, wght 800) và Bold (Nunito, wght 700)
+được tách bằng `fontTools.varLib.instancer` (Unity Text cũ chỉ đọc bản mặc định của font biến thiên). OFL cho phép sửa đổi
+và đóng gói kèm app; cả hai không có "Reserved Font Name" nên giữ nguyên tên.
+Linh vật **Bi Bút Chì**, avatar con vật, nút/thẻ/biểu tượng là hình GỐC vẽ bằng code (`Assets/Scripts/UI/Kid/`), không dùng
+nhân vật hay hình có bản quyền.
 
 Toán pre/post-processing BlazeHand viết lại theo mẫu "BlazeDetectionSample/Hand" của Unity (inference-engine-samples,
 Apache-2.0), lấy mẫu ảnh trên CPU thay cho compute shader để chạy mọi thiết bị.

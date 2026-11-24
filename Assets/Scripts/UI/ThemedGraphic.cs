@@ -20,6 +20,10 @@ namespace VeCuChiTay.UI
         [Tooltip("Text: dùng font của theme")]
         public bool themeFont = true;
         public ThemeFontSize fontSize = ThemeFontSize.Keep;
+        [Tooltip("Font tiêu đề (Baloo 2) hay nội dung (Nunito). Auto: chữ đậm / cỡ ≥ 40 → tiêu đề")]
+        public FontRole fontRole = FontRole.Auto;
+
+        public enum FontRole { Auto, Title, Body }
         [Tooltip("Cỡ chữ gốc khi Font Size = Custom (nhân với fontScale của theme)")]
         public int baseSize;
 
@@ -52,8 +56,13 @@ namespace VeCuChiTay.UI
             {
                 if (themeFont)
                 {
-                    var f = UIFactory.DefaultFont;
+                    if (fontRole == FontRole.Auto)
+                        fontRole = t.fontStyle == FontStyle.Bold || t.fontStyle == FontStyle.BoldAndItalic || t.fontSize >= 40 ? FontRole.Title : FontRole.Body;
+                    bool title = fontRole == FontRole.Title;
+                    var f = title ? UIFactory.TitleFont : UIFactory.DefaultFont;
                     if (f != null && t.font != f) t.font = f;
+                    // Font thật đã đậm (Baloo 2 ExtraBold / Nunito Bold) → bỏ "đậm giả" của Unity (nét bị nhòe)
+                    if (UIFactory.HasCustomFonts && t.fontStyle != FontStyle.Normal) t.fontStyle = FontStyle.Normal;
                 }
                 int size = UITheme.FontSize(fontSize, baseSize);
                 if (size > 0 && t.fontSize != size)
