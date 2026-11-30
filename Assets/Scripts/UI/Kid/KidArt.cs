@@ -55,6 +55,7 @@ namespace VeCuChiTay.UI
                 Add("BubbleTail", 96, 96, PaintBubbleTail);
                 Add("Pill", 120, 60, () => PaintPill(false), 30f, 100f);
                 Add("PillOutlined", 120, 60, () => PaintPill(true), 30f, 100f);
+                Add("CheckBox", 96, 96, PaintCheckBox, 32f, 200f);
                 Add("StarGold", 192, 192, () => PaintStar(true));
                 Add("StarEmpty", 192, 192, () => PaintStar(false));
                 Add("LockBadge", 160, 160, PaintLock);
@@ -179,6 +180,14 @@ namespace VeCuChiTay.UI
             var pill = KidCanvas.RoundRect(new Rect(2, 2, 116, 56), 28);
             if (outlined) c.FillOutlined(pill, Face, Line, 6);
             else c.Fill(pill, Color.white);
+            return c;
+        }
+
+        /// <summary>Ô đánh dấu: vuông bo góc, mặt sáng + viền đậm (thang xám → Image.color tô màu).</summary>
+        static KidCanvas PaintCheckBox()
+        {
+            var c = new KidCanvas(96, 96) { Wobble = 0.3f };
+            c.FillOutlined(KidCanvas.RoundRect(new Rect(3, 3, 90, 90), 20), Face, Line, 7);
             return c;
         }
 

@@ -33,6 +33,10 @@ namespace VeCuChiTay.Core
         public bool aiGuess = true;
         /// <summary>Tự do: vẽ bằng HAI TAY cùng lúc khi dùng camera (mỗi tay một nét).</summary>
         public bool twoHands = true;
+        /// <summary>Ảnh nền Tự do: id mẫu (DrawingBackground.Presets) hoặc "photo" (ảnh tải từ máy). Rỗng = giấy trắng.</summary>
+        public string freeBackground = "";
+        /// <summary>Cỡ cục tẩy (chỉ số GameConfig.EraserRadii).</summary>
+        public int eraserSize = GameConfig.DefaultEraserSize;
         /// <summary>Tên hiển thị trong chế độ Thách đấu.</summary>
         public string playerName = "";
         /// <summary>Máy chủ Nakama (đổi trong Cài đặt).</summary>

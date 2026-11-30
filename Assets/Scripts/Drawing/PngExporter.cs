@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using UnityEngine;
 using UnityEngine.Rendering;
+using VeCuChiTay.Core;
 
 namespace VeCuChiTay.Drawing
 {
@@ -15,16 +16,10 @@ namespace VeCuChiTay.Drawing
         {
             int w = Mathf.Max(16, Screen.width), h = Mathf.Max(16, Screen.height);
             var rt = RenderTexture.GetTemporary(w, h, 24, RenderTextureFormat.ARGB32);
-            var prevActive = RenderTexture.active;
-            Texture2D tex = null;
             try
             {
                 RenderToTexture(cam, rt);
-                RenderTexture.active = rt;
-                tex = new Texture2D(w, h, TextureFormat.RGB24, false);
-                tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
-                tex.Apply();
-                byte[] png = tex.EncodeToPNG();
+                byte[] png = RenderUtil.ReadPng(rt);
 
                 string dir = Path.Combine(Application.persistentDataPath, "Drawings");
                 Directory.CreateDirectory(dir);
@@ -39,9 +34,7 @@ namespace VeCuChiTay.Drawing
             }
             finally
             {
-                RenderTexture.active = prevActive;
                 RenderTexture.ReleaseTemporary(rt);
-                if (tex != null) UnityEngine.Object.Destroy(tex);
             }
         }
 

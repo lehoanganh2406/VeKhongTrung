@@ -43,6 +43,7 @@ namespace VeCuChiTay.Core
         [SerializeField] ToolbarUI toolbar;
         [SerializeField] PlayUI playUI;
         [SerializeField] MainMenuUI menu;
+        [SerializeField] CameraPreviewUI cameraPreview;
         [SerializeField] ThemeSelectUI themes;
         [SerializeField] LevelSelectUI levels;
         [SerializeField] SettingsUI settings;
@@ -278,6 +279,9 @@ namespace VeCuChiTay.Core
             playUI = Screen(playUI, "PlayScreen", uiRoot);
             playUI.Build(playUI.transform);
             area.RegisterOccluder(playUI.Hud);
+            if (playUI.SampleCard != null) area.RegisterOccluder(playUI.SampleCard);
+            if (playUI.QuizTools != null) area.RegisterOccluder(playUI.QuizTools);
+            if (playUI.QuizNav != null) area.RegisterOccluder(playUI.QuizNav);
             guide = Comp(guide, "Play");
             guide.Init(cam);
             // Tờ giấy vẽ trắng (sau nét vẽ) ở các chế độ vẽ
@@ -291,8 +295,7 @@ namespace VeCuChiTay.Core
             flow = Comp(flow, "Game");
             menu = Screen(menu, "MainMenuScreen", uiRoot);
             settings = Screen(settings, "SettingsScreen", uiRoot);
-            // Cài đặt chỉ mở qua CỔNG PHỤ HUYNH (phép nhân hai chữ số) — trẻ không tự đổi cài đặt / xóa tiến độ
-            menu.Build(menu.transform, () => InputDialog.ShowParentGate(flow.ShowSettings));
+            menu.Build(menu.transform, flow.ShowSettings);   // bấm ⚙ mở Cài đặt ngay (không hỏi phụ huynh)
             free.Init(drawing, toolbar, toast, shapeLabel, beautifier, cam, flow.ShowMainMenu);
             challenge.Init(drawing, guide, demo, playUI, beautifier, confetti, burst, toast, flow.BackToLevels);
             themes = Screen(themes, "ThemeSelectScreen", uiRoot);
@@ -327,6 +330,10 @@ namespace VeCuChiTay.Core
             };
             stickerBook = Screen(stickerBook, "StickerBookScreen", uiRoot);
             stickerBook.Build(stickerBook.transform);
+            // Khung camera ở góc cho bé thấy tay mình (chế độ điều khiển Camera)
+            cameraPreview = Screen(cameraPreview, "CameraPreviewScreen", uiRoot);
+            cameraPreview.Build(cameraPreview.transform);
+            area.RegisterOccluder(cameraPreview.Card);
             themes.StickersClicked += stickerBook.Show;
             flow.StickerBook = stickerBook;
 
@@ -337,6 +344,7 @@ namespace VeCuChiTay.Core
             timedUI.Build(timedUI.transform);
             area.RegisterOccluder(timedUI.TopBar);
             area.RegisterOccluder(timedUI.SidePanel);
+            if (timedUI.SampleCard != null) area.RegisterOccluder(timedUI.SampleCard);
             aiGuess = Comp(aiGuess, "AI");
             aiGuess.Init(drawing, timedUI, toast, confetti, flow.ShowMainMenu);
             flow.RegisterMode("ai_guess", aiGuess.Enter, aiGuess.Exit, () => aiGuess.Current != AiGuessController.State.Inactive);
@@ -418,6 +426,7 @@ namespace VeCuChiTay.Core
             splash.Build(splash.transform);
             onboarding = Screen(onboarding, "OnboardingScreen", uiRoot);
             onboarding.Build(onboarding.transform);
+            settings.CameraChosen += () => onboarding.ShowCameraGuide();   // Cài đặt → Camera: hướng dẫn chụm / ngón trỏ / xòe tay
             updateRequired = Screen(updateRequired, "UpdateRequiredScreen", uiRoot);
             updateRequired.Build(updateRequired.transform);
             accountFlow = Comp(accountFlow, "Game");
@@ -445,6 +454,7 @@ namespace VeCuChiTay.Core
         {
             menu.SetAction("free", flow.StartFreeDraw);
             menu.SetAction("kid", flow.StartChallenge);
+            menu.SetAction("quiz", () => flow.StartQuiz());
             menu.SetAction("ai_guess", () => flow.StartMode("ai_guess"));
             menu.SetAction("duel", () => flow.StartMode("duel"));
             menu.SetAction("collection", () => flow.StartMode("collection"));

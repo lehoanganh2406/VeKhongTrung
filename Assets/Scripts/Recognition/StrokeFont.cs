@@ -21,15 +21,7 @@ namespace VeCuChiTay.Recognition
 
         public bool IsText => Kind != GlyphKind.Shape;
 
-        public Rect Bounds
-        {
-            get
-            {
-                Vector2 min = new Vector2(float.MaxValue, float.MaxValue), max = -min;
-                foreach (var s in Strokes) foreach (var p in s) { min = Vector2.Min(min, p); max = Vector2.Max(max, p); }
-                return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
-            }
-        }
+        public Rect Bounds => VeCuChiTay.Shapes.StrokeMath.BoundsOf(Strokes);
 
         public override string ToString() => Id;
     }
@@ -66,6 +58,7 @@ namespace VeCuChiTay.Recognition
             new[] { "U:C", "L:c" }, new[] { "U:S", "L:s" }, new[] { "U:V", "L:v" }, new[] { "U:W", "L:w" },
             new[] { "U:X", "L:x" }, new[] { "U:Z", "L:z" }, new[] { "U:P", "L:p" }, new[] { "L:l", "S:line" },
             new[] { "U:I", "L:l", "D:1", "S:line" },
+            new[] { "U:Ô", "L:ô" }, new[] { "U:Ơ", "L:ơ" }, 
         };
 
         public static Glyph Get(string id)
@@ -202,6 +195,14 @@ namespace VeCuChiTay.Recognition
             U("X", L(0, 1, 0.75f, 0), L(0.75f, 1, 0, 0));
             U("Y", L(0, 1, 0.4f, 0.5f), L(0.8f, 1, 0.4f, 0.5f, 0.4f, 0));
             U("Z", L(0, 1, 0.75f, 1, 0, 0, 0.75f, 0));
+            // Chữ in hoa tiếng Việt: dấu mũ / trăng / móc / gạch là nét riêng viết sau cùng
+            U("Ă", L(0.45f, 1, 0, 0), L(0.45f, 1, 0.9f, 0), L(0.17f, 0.38f, 0.73f, 0.38f), Breve(0.45f, 1.12f));
+            U("Â", L(0.45f, 1, 0, 0), L(0.45f, 1, 0.9f, 0), L(0.17f, 0.38f, 0.73f, 0.38f), Hat(0.45f, 1.1f));
+            U("Đ", L(0, 1, 0, 0), J(L(0, 1, 0.3f, 1), Arc(0.3f, 0.5f, 0.45f, 0.5f, 90, -90), L(0.3f, 0, 0, 0)), L(-0.15f, 0.5f, 0.25f, 0.5f));
+            U("Ê", L(0, 1, 0, 0), L(0, 1, 0.65f, 1), L(0, 0.5f, 0.55f, 0.5f), L(0, 0, 0.65f, 0), Hat(0.32f, 1.1f));
+            U("Ô", Arc(0.45f, 0.5f, 0.45f, 0.5f, 90, 450), Hat(0.45f, 1.1f));
+            U("Ơ", Arc(0.45f, 0.5f, 0.45f, 0.5f, 90, 450), L(0.78f, 0.85f, 0.92f, 0.95f, 1f, 1.15f));
+            U("Ư", J(L(0, 1, 0, 0.32f), Arc(0.37f, 0.32f, 0.37f, 0.32f, 180, 360), L(0.74f, 0.32f, 0.74f, 1)), L(0.74f, 0.95f, 0.88f, 1.05f, 0.95f, 1.2f));
         }
 
         // ------------------------------------------------------------------ chữ thường (gồm 29 chữ tiếng Việt)

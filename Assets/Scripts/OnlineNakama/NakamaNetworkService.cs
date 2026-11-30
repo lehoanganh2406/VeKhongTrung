@@ -164,14 +164,36 @@ namespace VeCuChiTay.Online
             var list = new List<LeaderboardEntry>();
             if (_session == null && !await ConnectAsync(_displayName)) return list;
             var res = await _client.ListLeaderboardRecordsAsync(_session, "rank_points", null, null, limit);
+            // Tên trên bảng = TÊN TÀI KHOẢN (display name, bé đặt ở Hồ sơ) — không dùng username máy chủ tự sinh.
+            // Bản ghi cũ lưu username → tra display name hiện tại của từng chủ bản ghi (đổi tên cũng cập nhật ngay).
+            var names = new Dictionary<string, string>();
+            try
+            {
+                var ids = new List<string>();
+                foreach (var r in res.Records) if (!string.IsNullOrEmpty(r.OwnerId)) ids.Add(r.OwnerId);
+                if (ids.Count > 0)
+                {
+                    var users = await _client.GetUsersAsync(_session, ids);
+                    foreach (var u in users.Users)
+                        if (!string.IsNullOrEmpty(u.DisplayName)) names[u.Id] = u.DisplayName;
+                }
+            }
+            catch (Exception e) { Debug.LogWarning("[Nakama] Không lấy được tên hiển thị: " + e.Message); }
+            string myName = Account.AccountService.Instance?.Profile?.displayName;
             foreach (var r in res.Records)
+            {
+                bool me = r.OwnerId == _session.UserId;
+                string name = me && !string.IsNullOrEmpty(myName) ? myName
+                    : names.TryGetValue(r.OwnerId ?? "", out var dn) ? dn
+                    : string.IsNullOrEmpty(r.Username) ? "?" : r.Username;
                 list.Add(new LeaderboardEntry
                 {
                     Rank = int.TryParse(r.Rank, out int rk) ? rk : 0,
-                    Name = string.IsNullOrEmpty(r.Username) ? "?" : r.Username,
+                    Name = name,
                     Score = long.TryParse(r.Score, out long sc) ? sc : 0,
-                    IsMe = r.OwnerId == _session.UserId,
+                    IsMe = me,
                 });
+            }
             return list;
         }
 

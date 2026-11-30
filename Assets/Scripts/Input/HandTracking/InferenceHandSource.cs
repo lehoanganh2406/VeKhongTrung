@@ -40,6 +40,16 @@ namespace VeCuChiTay.Inputs
         public int RequestedHands { get; set; } = 1;
         /// <summary>Số tay thấy ở khung gần nhất.</summary>
         public int HandCount => _hands.Count;
+        /// <summary>Hình camera (khung xem trước cho bé).</summary>
+        public WebCamTexture Feed => _webcam;
+        public bool Running => _running;
+        public bool Failed => _failed;
+        public int RotationAngle => _webcam != null ? _webcam.videoRotationAngle : 0;
+        public bool VerticallyMirrored => _webcam != null && _webcam.videoVerticallyMirrored;
+        /// <summary>21 điểm của tay thứ k ở khung gần nhất (chuẩn hóa 0..1, gốc trên-trái của ảnh camera).</summary>
+        public IReadOnlyList<Vector2> HandLandmarks(int k) => _normalized[k];
+        /// <summary>Cử chỉ (đã chống nhấp nháy) của tay thứ k.</summary>
+        public GestureType HandGesture(int k) => k < _hands.Count ? _hands[k].Gesture : GestureType.None;
 
         WebCamTexture _webcam;
         Color32[] _pixels;
@@ -52,14 +62,22 @@ namespace VeCuChiTay.Inputs
         // Bộ chống nhấp nháy cử chỉ theo mã tay (mã của tracker ổn định khi còn bám theo)
         readonly Dictionary<int, GestureStabilizer> _stabilizers = new Dictionary<int, GestureStabilizer>();
         readonly List<int> _staleIds = new List<int>();
+        // Làm mượt điểm khớp theo mã tay (trung bình động thích nghi: tay đứng yên → mượt nhiều, đi nhanh → bám sát)
+        readonly Dictionary<int, Vector2[]> _smoothed = new Dictionary<int, Vector2[]>();
+        float _lastHandTime = -999f;
         int _handCount;
         readonly Stopwatch _clock = Stopwatch.StartNew();
         bool _running, _failed, _starting, _busy, _userPaused, _fresh;
+        // Lỗi tạm thời (camera chưa trả hình / bận) → tự thử lại mỗi 3 s, tối đa 20 lần
+        bool _wanted, _transient;
+        float _retryAt;
+        int _retries;
         float _lastResultTime = -999f, _fpsTimer;
         int _resultCount;
 
         public void StartCamera()
         {
+            _wanted = true;
             if (_running || _starting || _failed) return;
             if (!BlazeHandTracker.ModelsAvailable) { Fail("Thiếu mô hình Resources/AI/Hand"); return; }
             _starting = true;
@@ -88,12 +106,12 @@ namespace VeCuChiTay.Inputs
             string device = null;
             foreach (var d in WebCamTexture.devices) if (d.isFrontFacing) { device = d.name; break; }
             if (device == null && WebCamTexture.devices.Length > 0) device = WebCamTexture.devices[0].name;
-            if (device == null) { Fail("Không tìm thấy camera"); yield break; }
+            if (device == null) { Fail("Không tìm thấy camera", true); yield break; }
             _webcam = new WebCamTexture(device, CamWidth, CamHeight, CamFps);
             _webcam.Play();
             float wait = 0f;
             while (_webcam.width <= 16 && wait < 5f) { wait += Time.unscaledDeltaTime; yield return null; }
-            if (_webcam.width <= 16) { Fail("Camera không khởi động"); yield break; }
+            if (_webcam.width <= 16) { Fail("Camera chưa khởi động (ứng dụng khác đang dùng?)", true); yield break; }
 
             Status = "Đang nạp mô hình bàn tay";
             yield return null;
@@ -103,20 +121,30 @@ namespace VeCuChiTay.Inputs
             _running = true;
             _starting = false;
             Status = $"{device} {_webcam.width}x{_webcam.height}, {_tracker.Backend}";
+            _retries = 0;
             Debug.Log($"[Hand] Camera {Status}, xoay {_webcam.videoRotationAngle}°, lật dọc {_webcam.videoVerticallyMirrored}");
         }
 
-        void Fail(string reason)
+        void Fail(string reason, bool transient = false)
         {
-            Debug.LogWarning("[Hand] " + reason + " → dùng chạm / chuột.");
+            Debug.LogWarning("[Hand] " + reason + (transient ? " → thử lại sau 3 s." : " → dùng chạm / chuột."));
             Status = reason;
             _failed = true;
+            _transient = transient;
+            _retryAt = Time.unscaledTime + 3f;
             _starting = false;
             Shutdown();
         }
 
         void Update()
         {
+            if (_failed && _transient && _wanted && _retries < 20 && Time.unscaledTime >= _retryAt)
+            {
+                _retries++;
+                _failed = false;
+                StartCamera();
+                return;
+            }
             if (!_running || _userPaused || _busy || _webcam == null || !_webcam.didUpdateThisFrame) return;
             if (_pixels.Length != _webcam.width * _webcam.height) _pixels = new Color32[_webcam.width * _webcam.height];
             _webcam.GetPixels32(_pixels);
@@ -130,6 +158,7 @@ namespace VeCuChiTay.Inputs
             try
             {
                 _tracker.MaxHands = RequestedHands;
+                _tracker.PresenceThreshold = GameConfig.HandTrackPresence;
                 int count = await _tracker.ProcessAsync(_pixels, w, h, _texLandmarks, _ids);
                 if (!_running) return;
                 _handCount = count;
@@ -138,7 +167,20 @@ namespace VeCuChiTay.Inputs
                     _resultIds[k] = _ids[k];
                     var list = _normalized[k];
                     list.Clear();
-                    foreach (var p in _texLandmarks[k]) list.Add(BlazeHandMath.ToNormalizedTopLeft(p, w, h, vMirror));
+                    if (!_smoothed.TryGetValue(_ids[k], out var prev)) _smoothed[_ids[k]] = prev = null;
+                    var cur = prev ?? new Vector2[BlazeHandMath.NumKeypoints];
+                    for (int j = 0; j < _texLandmarks[k].Length; j++)
+                    {
+                        var p = BlazeHandMath.ToNormalizedTopLeft(_texLandmarks[k][j], w, h, vMirror);
+                        if (prev != null)
+                        {
+                            float a = Mathf.Clamp(0.45f + (p - prev[j]).magnitude * 12f, 0.45f, 1f);
+                            p = Vector2.Lerp(prev[j], p, a);
+                        }
+                        cur[j] = p;
+                        list.Add(p);
+                    }
+                    _smoothed[_ids[k]] = cur;
                 }
                 float ms = _clock.ElapsedMilliseconds - t0;
                 InferenceMs = InferenceMs <= 0f ? ms : Mathf.Lerp(InferenceMs, ms, 0.1f);
@@ -169,19 +211,23 @@ namespace VeCuChiTay.Inputs
             if (!_fresh) return;
             _fresh = false;
             _lastResultTime = Time.unscaledTime;
+            // Lỡ mất tay trong thời gian ngắn (mô hình bỏ sót một vài khung) → giữ nguyên tay + cử chỉ, không ngắt nét
+            if (_handCount == 0 && _hands.Count > 0 && Time.unscaledTime - _lastHandTime < GameConfig.HandLostHold) return;
+            if (_handCount > 0) _lastHandTime = Time.unscaledTime;
             _hands.Clear();
             for (int k = 0; k < _handCount; k++)
             {
                 int id = _resultIds[k];
-                if (!_stabilizers.TryGetValue(id, out var stab)) _stabilizers[id] = stab = new GestureStabilizer(4);
-                var g = stab.Update(GestureClassifier.Classify(_normalized[k]));
+                if (!_stabilizers.TryGetValue(id, out var stab))
+                    _stabilizers[id] = stab = new GestureStabilizer(4, GameConfig.HandDrawEnterFrames, GameConfig.HandDrawExitFrames);
+                var g = stab.Update(GestureClassifier.Classify(_normalized[k], stab.Current));   // ngưỡng trễ khi đang chụm
                 var vp = CameraCoords.ToViewport(_normalized[k][8], _webcam.videoRotationAngle, true, GameConfig.MobileCameraMargin);
                 _hands.Add(new HandSample(id, vp, g));
             }
             // Quên bộ chống nhấp nháy của tay đã mất (tay xuất hiện lại sẽ có mã mới)
             _staleIds.Clear();
             foreach (var id in _stabilizers.Keys) if (!ContainsId(id)) _staleIds.Add(id);
-            foreach (var id in _staleIds) _stabilizers.Remove(id);
+            foreach (var id in _staleIds) { _stabilizers.Remove(id); _smoothed.Remove(id); }
 
             Detected = _hands.Count > 0;
             Gesture = Detected ? _hands[0].Gesture : GestureType.None;

@@ -19,6 +19,11 @@ namespace VeCuChiTay.Shapes
     ///     - 3 đỉnh → Tam giác; 4 đỉnh → Tứ giác; 4 góc ≈ 90±15° → Chữ nhật; tỉ lệ cạnh 0.85–1.15 → Vuông.
     ///     - CV &lt; 0.18 → Tròn; nếu ellipse khớp tốt hơn rõ rệt (và đủ dẹt) → Ellipse.
     ///  5) Không khớp gì → Unknown (giữ nét gốc).
+    ///  (Trước bước 4) BỘ DÒ GÓC THEO ĐỘ CONG (CornerPolygon): vẽ tay hay bo tròn góc và cong nhẹ cạnh → RDP tách một góc
+    ///     thành 2 đỉnh, còn hình vuông có CV bán kính chỉ ~0.12 nên bị nhận nhầm là tròn. Đa giác dồn gần hết độ cong vào
+    ///     vài GÓC, khúc giữa các cạnh gần như thẳng; hình tròn cong đều khắp nơi. Nên: tìm 3–4 đỉnh độ cong (cộng dồn
+    ///     trong cửa sổ) → nếu khúc giữa các cạnh chỉ chứa &lt; PolygonSideTurnMax tổng độ cong → đa giác; đỉnh chuẩn =
+    ///     giao điểm các đường thẳng khớp với khúc giữa mỗi cạnh (góc bo tròn được "mài" lại thành góc nhọn).
     /// </summary>
     public class ShapeRecognizer
     {
@@ -100,9 +105,34 @@ namespace VeCuChiTay.Shapes
             result.Debug = $"cv={cv:0.000} circ={circleDist / diag:0.000} ell={(ell.valid ? ell.meanDist / diag : -1):0.000} " +
                            $"asp={ell.aspect:0.00} verts={verts.Count} poly={polyDist / diag:0.000}";
 
+            // ---- 3d) Đa giác theo độ cong (bền với góc bo tròn) ----
+            var corner = CornerPolygon(loop, out float sideTurn, out int cornerCount);
+            result.Debug += $" corners={cornerCount} side={sideTurn:0.00}";
+            bool cornerOk = corner != null && sideTurn < GameConfig.PolygonSideTurnMax;
+
+            // RDP đã ra đa giác khớp tốt → dùng RDP (đỉnh chính xác hơn); bộ dò góc cùng số đỉnh → đánh dấu tin cậy cao.
+            // Hai cách KHÁC số đỉnh: RDP tách một góc bo tròn thành 2 đỉnh (sinh một cạnh rất ngắn) → tin bộ dò góc;
+            // còn lại (vd. tứ giác hở mất góc, bộ dò góc bỏ sót) → tin RDP.
+            bool rdpSplitCorner = cornerOk && cornerCount < verts.Count && ShortestEdgeRatio(verts) < 0.3f;
+            if (polyCandidate && polyDist <= roundDist && !rdpSplitCorner)
+            {
+                var rr = ClassifyPolygon(result, verts, pts, polyDist / diag);
+                rr.CornerPolygon = cornerOk && cornerCount == verts.Count;
+                return rr;
+            }
+            if (cornerOk)
+            {
+                float err = StrokeMath.MeanDistanceToPolyline(loop, corner, true) / diag;
+                if (err < GameConfig.PolygonMaxError * 2f)
+                {
+                    var pr = ClassifyPolygon(result, corner, pts, err);
+                    pr.CornerPolygon = true;
+                    pr.Confidence = Mathf.Max(pr.Confidence, 0.45f + 0.55f * (1f - sideTurn / GameConfig.PolygonSideTurnMax));
+                    return pr;
+                }
+            }
+
             // ---- 4) Chọn mô hình khớp nhất ----
-            if (polyCandidate && polyDist <= roundDist)
-                return ClassifyPolygon(result, verts, pts, polyDist / diag);
 
             if (cv < GameConfig.CircleMaxCV)
             {
@@ -126,6 +156,139 @@ namespace VeCuChiTay.Shapes
         // ------------------------------------------------------------------
         // Đa giác
         // ------------------------------------------------------------------
+
+        /// <summary>
+        /// Dò góc theo độ cong trên vòng kín (điểm cách đều, không lặp điểm đầu):
+        /// 1) Góc rẽ có dấu θᵢ tại mỗi điểm (trên bản làm mượt vòng tròn ±2 điểm để bớt rung tay).
+        /// 2) Độ cong cộng dồn Eᵢ = Σθ trong cửa sổ ±n/16 điểm (một góc bo tròn trải trên nhiều điểm vẫn thành MỘT đỉnh).
+        /// 3) Lấy đỉnh lớn nhất lần lượt (cách nhau ≥ n/6 điểm) khi Eᵢ ≥ max(30°, 0.4·đỉnh lớn nhất) → số góc.
+        /// 4) sideTurn = Σ|θ| ở khúc giữa 60% mỗi cạnh / Σ|θ| toàn vòng.
+        /// 5) Mỗi cạnh: đường thẳng khớp (PCA) với khúc giữa; đỉnh = giao điểm hai cạnh kề.
+        /// Trả null nếu không phải 3–4 góc hoặc vòng tự cắt (tổng góc rẽ khác ±360°).
+        /// </summary>
+        public static List<Vector2> CornerPolygon(IList<Vector2> loop, out float sideTurn, out int corners)
+        {
+            sideTurn = 1f;
+            corners = 0;
+            int n = loop.Count;
+            if (n < 24) return null;
+            var sm = new Vector2[n];
+            for (int i = 0; i < n; i++)
+            {
+                Vector2 s = Vector2.zero;
+                for (int j = -2; j <= 2; j++) s += loop[(i + j + n) % n];
+                sm[i] = s / 5f;
+            }
+            var th = new float[n];
+            float total = 0f, net = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                Vector2 a = sm[i] - sm[(i - 1 + n) % n], b = sm[(i + 1) % n] - sm[i];
+                th[i] = Mathf.Atan2(a.x * b.y - a.y * b.x, Vector2.Dot(a, b));
+                total += Mathf.Abs(th[i]);
+                net += th[i];
+            }
+            if (Mathf.Abs(net) < Mathf.PI * 1.5f || total < 1e-3f) return null;   // tự cắt (số 8) / suy biến
+            // Tam giác / tứ giác là hình LỒI: đi một vòng chỉ rẽ một chiều, tổng |góc rẽ| ≈ 360°. Nét gập ngược / lõm
+            // (chữ T, Y, N viết liền một nét) rẽ nhiều hơn hẳn → không phải đa giác.
+            if (total > Mathf.Abs(net) * 1.35f) return null;
+            float dir = Mathf.Sign(net);
+            int w = Mathf.Max(2, n / 16);
+            var e = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                float s = 0f;
+                for (int j = -w; j <= w; j++) s += th[(i + j + n) % n];
+                e[i] = s * dir;
+            }
+            var suppressed = new bool[n];
+            var peaks = new List<int>();
+            int sep = Mathf.Max(3, n / 10);   // hai góc cách nhau ≥ n/10 điểm (cạnh ngắn của chữ nhật dẹt vẫn đủ 2 góc)
+            float first = -1f;
+            while (peaks.Count <= 6)
+            {
+                int best = -1;
+                for (int i = 0; i < n; i++)
+                    if (!suppressed[i] && (best < 0 || e[i] > e[best])) best = i;
+                if (best < 0) break;
+                if (first < 0f) first = e[best];
+                if (e[best] < Mathf.Max(30f * Mathf.Deg2Rad, 0.4f * first)) break;
+                peaks.Add(best);
+                for (int j = -sep; j <= sep; j++) suppressed[(best + j + n) % n] = true;
+            }
+            corners = peaks.Count;
+            if (corners != 3 && corners != 4) return null;
+            peaks.Sort();
+
+            float mid = 0f;
+            var lines = new (Vector2 p, Vector2 d)[corners];
+            var buf = new List<Vector2>();
+            for (int s = 0; s < corners; s++)
+            {
+                int a = peaks[s], len = (peaks[(s + 1) % corners] - a + n) % n;
+                buf.Clear();
+                for (int k = Mathf.CeilToInt(len * 0.2f); k <= Mathf.FloorToInt(len * 0.8f); k++)
+                {
+                    int idx = (a + k) % n;
+                    mid += Mathf.Abs(th[idx]);
+                    buf.Add(loop[idx]);
+                }
+                if (buf.Count < 2) { buf.Clear(); buf.Add(loop[a]); buf.Add(loop[(a + len) % n]); }
+                lines[s] = FitLine(buf);
+            }
+            sideTurn = mid / total;
+
+            var verts = new List<Vector2>(corners);
+            Rect box = StrokeMath.BoundingBox(loop);
+            float diag = StrokeMath.Diagonal(box);
+            for (int s = 0; s < corners; s++)
+            {
+                var l0 = lines[(s - 1 + corners) % corners];
+                var l1 = lines[s];
+                Vector2 v = loop[peaks[s]];
+                if (Intersect(l0.p, l0.d, l1.p, l1.d, out Vector2 x) && Vector2.Distance(x, v) < 0.35f * diag) v = x;
+                verts.Add(v);
+            }
+            return verts;
+        }
+
+        /// <summary>Cạnh ngắn nhất / cạnh dài nhất của đa giác kín.</summary>
+        static float ShortestEdgeRatio(List<Vector2> v)
+        {
+            float mn = float.MaxValue, mx = 0f;
+            for (int i = 0; i < v.Count; i++)
+            {
+                float l = Vector2.Distance(v[i], v[(i + 1) % v.Count]);
+                mn = Mathf.Min(mn, l);
+                mx = Mathf.Max(mx, l);
+            }
+            return mx > 0f ? mn / mx : 1f;
+        }
+
+        /// <summary>Đường thẳng khớp nhất (PCA): điểm = trọng tâm, hướng = trục chính.</summary>
+        static (Vector2 p, Vector2 d) FitLine(List<Vector2> pts)
+        {
+            Vector2 c = StrokeMath.Centroid(pts);
+            double sxx = 0, syy = 0, sxy = 0;
+            foreach (var p in pts)
+            {
+                double dx = p.x - c.x, dy = p.y - c.y;
+                sxx += dx * dx; syy += dy * dy; sxy += dx * dy;
+            }
+            float t = 0.5f * Mathf.Atan2((float)(2 * sxy), (float)(sxx - syy));
+            return (c, new Vector2(Mathf.Cos(t), Mathf.Sin(t)));
+        }
+
+        static bool Intersect(Vector2 p, Vector2 d, Vector2 q, Vector2 e, out Vector2 x)
+        {
+            x = default;
+            float den = d.x * e.y - d.y * e.x;
+            if (Mathf.Abs(den) < 1e-4f) return false;   // gần song song
+            Vector2 w = q - p;
+            float t = (w.x * e.y - w.y * e.x) / den;
+            x = p + d * t;
+            return true;
+        }
 
         static ShapeResult ClassifyPolygon(ShapeResult r, List<Vector2> verts, IList<Vector2> pts, float relErr)
         {

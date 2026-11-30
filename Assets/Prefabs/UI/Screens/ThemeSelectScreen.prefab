@@ -813,7 +813,7 @@ RectTransform:
   - {fileID: 4093225691004026529}
   - {fileID: 873270515796177756}
   - {fileID: 1479976204248755020}
-  - {fileID: 5918379807514658189}
+  - {fileID: 2865917553751844294}
   - {fileID: 2431178545605223810}
   m_Father: {fileID: 5599990725128320702}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -1201,7 +1201,7 @@ MonoBehaviour:
   - {fileID: 8448699599946271947}
   - {fileID: 4751221164575949110}
   - {fileID: 6446953536982047014}
-  - {fileID: 5918379807514658190}
+  - {fileID: 7652750759656363948}
   - {fileID: 7803762407345346536}
 --- !u!1 &5270382871438930036
 GameObject:
@@ -2289,7 +2289,12 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 2694041707277574415}
   m_SourcePrefab: {fileID: 100100000, guid: 236b617c3c63f4fdfaad474532cd8732, type: 3}
---- !u!1 &5918379807514658188 stripped
+--- !u!224 &2865917553751844294 stripped
+RectTransform:
+  m_CorrespondingSourceObject: {fileID: 8495908512070557773, guid: 236b617c3c63f4fdfaad474532cd8732, type: 3}
+  m_PrefabInstance: {fileID: 5918379807514658187}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &5479366495063295952 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 2173217546464739931, guid: 236b617c3c63f4fdfaad474532cd8732, type: 3}
   m_PrefabInstance: {fileID: 5918379807514658187}
@@ -2300,7 +2305,7 @@ MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5918379807514658188}
+  m_GameObject: {fileID: 5479366495063295952}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 306cc8c2b49d7114eaa3623786fc2126, type: 3}
@@ -2314,17 +2319,12 @@ MonoBehaviour:
   m_FlexibleWidth: -1
   m_FlexibleHeight: -1
   m_LayoutPriority: 1
---- !u!224 &5918379807514658189 stripped
-RectTransform:
-  m_CorrespondingSourceObject: {fileID: 8495908512070557773, guid: 236b617c3c63f4fdfaad474532cd8732, type: 3}
-  m_PrefabInstance: {fileID: 5918379807514658187}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &5918379807514658190 stripped
+--- !u!114 &7652750759656363948 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 4041496154316902951, guid: 236b617c3c63f4fdfaad474532cd8732, type: 3}
   m_PrefabInstance: {fileID: 5918379807514658187}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5918379807514658188}
+  m_GameObject: {fileID: 5479366495063295952}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 504f22f765dfb44e6bc90004d9ea3c82, type: 3}

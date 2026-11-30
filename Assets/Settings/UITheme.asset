@@ -64,6 +64,8 @@ MonoBehaviour:
     sprite: {fileID: 21300000, guid: 0155e489494254466aedb68457edb3bf, type: 3}
   - name: PillOutlined
     sprite: {fileID: 21300000, guid: bbd2fdab7fe9248049ef85a5c2c65ee9, type: 3}
+  - name: CheckBox
+    sprite: {fileID: 21300000, guid: 00deb5fc6a3824dbb8b2295a2487ee92, type: 3}
   - name: StarGold
     sprite: {fileID: 21300000, guid: 34fff9ac664964e1fb459869bb3e43b0, type: 3}
   - name: StarEmpty
@@ -238,6 +240,14 @@ MonoBehaviour:
     sprite: {fileID: 21300000, guid: f710cdd1a3a754a6a85ee3b142bb83e5, type: 3}
   - name: map
     sprite: {fileID: 21300000, guid: 2cf62b582cc204e2aad0cbafce3a4e5a, type: 3}
+  - name: image
+    sprite: {fileID: 21300000, guid: 64996ed17cea6401a99ff0abcd911f47, type: 3}
+  - name: bucket
+    sprite: {fileID: 21300000, guid: 5e3bd70c23ebd4a71bd28806122de6fc, type: 3}
+  - name: quiz
+    sprite: {fileID: 21300000, guid: e30247565c73d4c8fbfb07d8eb3b249c, type: 3}
+  - name: no_color
+    sprite: {fileID: 21300000, guid: c01d759d8d2c14ba7b0bf2ba610b79f3, type: 3}
   - name: theme_upper
     sprite: {fileID: 21300000, guid: 92b46b5fba9394c2ab70de134ee791d8, type: 3}
   - name: theme_vietnamese
@@ -306,3 +316,27 @@ MonoBehaviour:
     sprite: {fileID: 21300000, guid: 2fa4a1a2bfe7f44d58ff3d7fc9af6e4d, type: 3}
   - name: glyph_S:drop
     sprite: {fileID: 21300000, guid: 61500ae49e1b94a6ba37657c6d43f080, type: 3}
+  - name: glyph_S:parallelogram
+    sprite: {fileID: 21300000, guid: 49d70372783764a43b531770306d202e, type: 3}
+  - name: glyph_S:semicircle
+    sprite: {fileID: 21300000, guid: b3ae1c5b9544146d5b2fc61dfe01b832, type: 3}
+  - name: glyph_S:equals
+    sprite: {fileID: 21300000, guid: 900cf6612242045feaa7a9b53cccbcf4, type: 3}
+  - name: glyph_S:lightning
+    sprite: {fileID: 21300000, guid: ce62a0bc8b6444275bf763067511a5e7, type: 3}
+  - name: glyph_S:spiral
+    sprite: {fileID: 21300000, guid: eec6e16fe80a44bceacff1eefe9ffe94, type: 3}
+  - name: glyph_S:wave
+    sprite: {fileID: 21300000, guid: 6ac88e9e9328c4f70af8a935862ca560, type: 3}
+  - name: glyph_S:zigzag
+    sprite: {fileID: 21300000, guid: 7d9f23e7020704bbf97c134c4d660b44, type: 3}
+  - name: glyph_S:infinity
+    sprite: {fileID: 21300000, guid: aed325e0b5bb446ad94125ba264688cc, type: 3}
+  - name: glyph_S:smiley
+    sprite: {fileID: 21300000, guid: c4fec3f51b0cc4bc9a172afbfe97666b, type: 3}
+  - name: glyph_S:house
+    sprite: {fileID: 21300000, guid: 7569738399c494ddc9af20a4adc0a7e5, type: 3}
+  - name: glyph_S:fish
+    sprite: {fileID: 21300000, guid: cf97bd409bfc74b43892c59d4987df40, type: 3}
+  - name: glyph_S:sun
+    sprite: {fileID: 21300000, guid: 5ff5963aa03b84c70b6a4cc9a6b033bd, type: 3}

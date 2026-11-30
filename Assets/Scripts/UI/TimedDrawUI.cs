@@ -12,12 +12,19 @@ namespace VeCuChiTay.UI
     ///   rút ngắn; xanh lá → vàng khi còn ≤ 10 s → đỏ ở 5 giây cuối, số giây ở giữa) · Xóa (giữ 1 giây).
     /// - Cột phải: thẻ "AI đoán" (top-3) + (Thách đấu) khung nhỏ nét đối thủ realtime → màn hình chia đôi: mình lớn ·
     ///   đối thủ nhỏ.
+    /// - (Thách đấu) hai nút công cụ cạnh đồng hồ: BÚT (bấm để vẽ) và TẨY (bấm để xóa, mở bảng 4 cỡ tẩy ngay bên dưới) —
+    ///   nút đang dùng sáng xanh lá + nhô lên; thẻ "Hình mẫu" nhỏ ở góc dưới trái (bức vẽ mẫu của đề để bé vẽ lại).
     /// - Chữ lớn giữa màn hình (đếm ngược / "Bắt đầu!") nhiều màu viền mực.
     /// - Kết quả: hai bức vẽ đứng trên hai BỤC, người thắng bục cao + VƯƠNG MIỆN, Bi ăn mừng / buồn nhẹ, lời động viên.
     /// </summary>
     public class TimedDrawUI : MonoBehaviour
     {
-        [SerializeField] RectTransform _root, _top, _side, _result, _opponentBox, _resultCard, _crown;
+        [SerializeField] RectTransform _root, _top, _side, _result, _opponentBox, _resultCard, _crown, _sample;
+        [SerializeField] UIStrokeGraphic _sampleDrawing;
+        [SerializeField] RawImage _samplePhoto;
+        [SerializeField] DwellButton _eraserBtn, _penBtn;
+        [SerializeField] RectTransform _eraserSizePanel;
+        [SerializeField] List<DwellButton> _eraserSizes = new List<DwellButton>();
         [SerializeField] Text _prompt, _timer, _center, _status, _resultTitle, _resultDetail, _myCaption, _oppCaption, _oppName;
         [SerializeField] UIStrokeGraphic _oppLive, _resMine, _resOpp;
         [SerializeField] Image _timerFill;
@@ -30,8 +37,15 @@ namespace VeCuChiTay.UI
         public UIStrokeGraphic OpponentLive => _oppLive;
         public RectTransform TopBar => _top;
         public RectTransform SidePanel => _side;
+        /// <summary>Thẻ "Hình mẫu" góc dưới trái (vùng che PlayArea).</summary>
+        public RectTransform SampleCard => _sample;
+        public DwellButton EraserButton => _eraserBtn;
+        public DwellButton PenButton => _penBtn;
+        public RectTransform EraserSizePanel => _eraserSizePanel;
 
-        public event Action BackClicked, ClearClicked, PrimaryClicked, SecondaryClicked;
+        public event Action BackClicked, ClearClicked, PrimaryClicked, SecondaryClicked, EraserClicked, PenClicked;
+        /// <summary>Chọn cỡ tẩy (chỉ số GameConfig.EraserRadii).</summary>
+        public event Action<int> EraserSizeSelected;
 
         public void Build(Transform parent)
         {
@@ -41,24 +55,29 @@ namespace VeCuChiTay.UI
 
             // --- Dải trên (trong suốt — vẫn là vùng che để tờ giấy vẽ nằm dưới) ---
             var top = UIFactory.CreatePanel(_root, "TopBar", new Color(1f, 1f, 1f, 0f));
-            var ttg = top.GetComponent<ThemedGraphic>(); if (ttg != null) ttg.color = ThemeColor.None;
+            UIFactory.Untheme(top);
             _top = top.rectTransform;
             UIFactory.Layout(_top, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(0f, btn + 40f));
             UIHitTest.Register(_top);
             var back = KidUI.RoundButton(_top, "BackButton", "back", KidPalette.Blue, btn, () => BackClicked?.Invoke());
             UIFactory.Place(back.Rect, new Vector2(0f, 0.5f), new Vector2(20, 0), Vector2.one * btn);
             var pill = UIFactory.CreateImage(_top, "PromptPill", Color.white, KidArt.Get("PillOutlined"));
-            if (UIFactory.IsNew(pill)) { pill.type = Image.Type.Sliced; var tg = pill.GetComponent<ThemedGraphic>(); if (tg != null) tg.color = ThemeColor.None; }
-            UIFactory.Stretch(pill.rectTransform, new Vector2(btn + 50, 14), new Vector2(-(btn * 2 + 110), -14));
+            if (UIFactory.IsNew(pill)) { pill.type = Image.Type.Sliced; UIFactory.Untheme(pill); }
+            UIFactory.Stretch(pill.rectTransform, new Vector2(btn + 50, 14), new Vector2(-(btn * 4 + 150), -14));
             _prompt = KidUI.Title(pill.transform, "PromptText", "", 56);
             UIFactory.Stretch(_prompt.rectTransform, new Vector2(30, 4), new Vector2(-30, -4));
             var clear = KidUI.RoundButton(_top, "ClearButton", "trash", KidPalette.TryAgain, btn, () => ClearClicked?.Invoke());
             UIFactory.Place(clear.Rect, new Vector2(1f, 0.5f), new Vector2(-20, 0), Vector2.one * btn);
             clear.HoldSeconds = 1f;   // xóa bức đang vẽ → giữ 1 giây
+            // Công cụ (Thách đấu): [Bút][Tẩy] bên trái đồng hồ; nút đang dùng = xanh lá nhô lên
+            _penBtn = KidUI.RoundButton(_top, "PenButton", "pencil", KidPalette.Blue, btn, () => PenClicked?.Invoke());
+            UIFactory.Place(_penBtn.Rect, new Vector2(1f, 0.5f), new Vector2(-(btn * 3 + 100), 0), Vector2.one * btn);
+            _eraserBtn = KidUI.RoundButton(_top, "EraserButton", "eraser", KidPalette.Orange, btn, () => EraserClicked?.Invoke());
+            UIFactory.Place(_eraserBtn.Rect, new Vector2(1f, 0.5f), new Vector2(-(btn * 2 + 84), 0), Vector2.one * btn);
 
             // Đồng hồ vòng tròn
             var ring = UIFactory.CreateImage(_top, "TimerRing", Color.white, KidArt.Get("RingTrack"));
-            if (UIFactory.IsNew(ring)) { ring.preserveAspect = true; var tg = ring.GetComponent<ThemedGraphic>(); if (tg != null) tg.color = ThemeColor.None; }
+            if (UIFactory.IsNew(ring)) { ring.preserveAspect = true; UIFactory.Untheme(ring); }
             UIFactory.Place(ring.rectTransform, new Vector2(1f, 0.5f), new Vector2(-btn - 44, 0), Vector2.one * (btn + 16));
             var disc = UIFactory.CreateImage(ring.transform, "TimerDisc", Color.white, RenderUtil.Circle);
             UIFactory.Stretch(disc.rectTransform, new Vector2(24, 24), new Vector2(-24, -24));
@@ -68,7 +87,7 @@ namespace VeCuChiTay.UI
             _timerFill.fillMethod = Image.FillMethod.Radial360;
             _timerFill.fillOrigin = (int)Image.Origin360.Top;
             _timerFill.preserveAspect = true;
-            var ftg = _timerFill.GetComponent<ThemedGraphic>(); if (ftg != null) ftg.color = ThemeColor.None;   // màu đổi theo thời gian
+            UIFactory.Untheme(_timerFill);   // màu đổi theo thời gian
             _timer = UIFactory.CreateText(ring.transform, "TimerText", "", 52, UITheme.TextColor, TextAnchor.MiddleCenter, FontStyle.Bold);
             UIFactory.Stretch(_timer.rectTransform, new Vector2(10, 6), new Vector2(-10, -4));
             UIFactory.MarkSection(ring, "Timer");
@@ -94,7 +113,7 @@ namespace VeCuChiTay.UI
 
             // --- Chữ giữa màn hình ---
             _center = UIFactory.CreateText(_root, "CenterText", "", GameConfig.FontSizeHuge, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
-            var ctg = _center.GetComponent<ThemedGraphic>(); if (ctg != null) ctg.color = ThemeColor.None;
+            UIFactory.Untheme(_center);
             UIFactory.Anchors(_center.rectTransform, new Vector2(0f, 0.3f), new Vector2(1f, 0.7f), new Vector2(40f, 0f), new Vector2(-470f, 0f));
             if (UIFactory.IsNew(_center))
             {
@@ -105,15 +124,112 @@ namespace VeCuChiTay.UI
             _status = KidUI.Title(_root, "StatusText", "", 40);
             UIFactory.Layout(_status.rectTransform, Vector2.zero, new Vector2(1f, 0f), new Vector2(0.5f, 0f), new Vector2(-215f, 40f), new Vector2(-510f, 110f));
 
+            BuildSample();
+            BuildEraserSizes(btn);
             BuildResult(btn);
             Hide();
+        }
+
+        /// <summary>Thẻ "Hình mẫu": thẻ trắng viền xanh lá, nhãn trên, bức vẽ mẫu (nét mực) ở giữa.</summary>
+        void BuildSample()
+        {
+            var card = UIFactory.CreateCard(_root, "SampleCard", KidPalette.Green);
+            _sample = card.rectTransform;
+            UIFactory.Place(_sample, new Vector2(0f, 0f), new Vector2(24f, 24f), new Vector2(330f, 370f));
+            UIHitTest.Register(_sample);
+            var label = UIFactory.CreateText(_sample, "SampleLabel", "Hình mẫu", 34, UITheme.TextColor, TextAnchor.UpperCenter, FontStyle.Bold);
+            UIFactory.Stretch(label.rectTransform, new Vector2(16, 0), new Vector2(-16, -22));
+            _sampleDrawing = UIStrokeGraphic.Create(_sample, "SampleDrawing", KidPalette.Ink, 6f);
+            UIFactory.Stretch(_sampleDrawing.rectTransform, new Vector2(34, 40), new Vector2(-34, -84));
+            // Ảnh minh họa màu của đề (Resources/AI/Samples/<id>.png) — có ảnh thì dùng ảnh thay cho nét vẽ
+            var photoRt = UIFactory.CreateRect(_sample, "SamplePhoto");
+            _samplePhoto = UIFactory.GetOrAdd<RawImage>(photoRt.gameObject);
+            _samplePhoto.raycastTarget = false;
+            // Ô vuông dưới nhãn (ảnh Noto Emoji vuông) — không đè lên chữ "Hình mẫu"
+            UIFactory.Place(photoRt, new Vector2(0.5f, 0f), new Vector2(0f, 30f), new Vector2(250f, 250f));
+            _samplePhoto.gameObject.SetActive(false);
+            _sample.gameObject.SetActive(false);
+        }
+
+        /// <summary>Hiện ảnh minh họa màu của đề (ưu tiên); null → ẩn thẻ.</summary>
+        public void ShowSample(Texture photo)
+        {
+            if (photo == null) { ShowSample((List<List<Vector2>>)null); return; }
+            _samplePhoto.texture = photo;
+            _samplePhoto.gameObject.SetActive(true);
+            _sampleDrawing.gameObject.SetActive(false);
+            if (!_sample.gameObject.activeSelf) UITween.PopIn(_sample, 0f, UITween.Fast);
+            _sample.gameObject.SetActive(true);
+        }
+
+        public bool SampleIsPhoto => _samplePhoto != null && _samplePhoto.gameObject.activeSelf;
+
+        /// <summary>Hiện bức vẽ mẫu (tọa độ StrokeSpace 0..1000, y xuống) khi không có ảnh; null/rỗng → ẩn thẻ.</summary>
+        public void ShowSample(List<List<Vector2>> strokes)
+        {
+            if (_sample == null) return;
+            bool show = strokes != null && strokes.Count > 0;
+            if (_samplePhoto != null) _samplePhoto.gameObject.SetActive(false);
+            _sampleDrawing.gameObject.SetActive(true);
+            if (show) _sampleDrawing.SetStrokes(strokes);
+            if (show && !_sample.gameObject.activeSelf) UITween.PopIn(_sample, 0f, UITween.Fast);
+            _sample.gameObject.SetActive(show);
+        }
+
+        /// <summary>Bảng cỡ tẩy: hàng ô tròn trắng (chấm mực to dần) ngay dưới nút Tẩy.</summary>
+        void BuildEraserSizes(float btn)
+        {
+            float cell = Mathf.Max(96f, UIMetrics.MinTouch);
+            _eraserSizePanel = KidUI.EraserSizePanel(_root, "EraserSizes", "DuelEraserSizes", cell, _eraserSizes,
+                i => EraserSizeSelected?.Invoke(i), out var size);
+            // Mép phải bảng thẳng mép phải nút Tẩy, ngay dưới dải trên
+            UIFactory.Place(_eraserSizePanel, new Vector2(1f, 1f), new Vector2(-(btn * 2 + 84) + 40f, -(btn + 36f)), size);
+        }
+
+        public bool EraserSizePanelOpen => _eraserSizePanel != null && _eraserSizePanel.gameObject.activeSelf;
+
+        public void SetEraserSizePanelOpen(bool open)
+        {
+            if (_eraserSizePanel == null || _eraserSizePanel.gameObject.activeSelf == open) return;
+            _eraserSizePanel.gameObject.SetActive(open);
+            if (open)
+            {
+                _eraserSizePanel.SetAsLastSibling();
+                UITween.PopIn(_eraserSizePanel, 0f, UITween.Fast);
+            }
+        }
+
+        public void SetSelectedEraserSize(int idx)
+        {
+            for (int i = 0; i < _eraserSizes.Count; i++)
+                if (_eraserSizes[i] != null) _eraserSizes[i].Selected = i == idx;
+        }
+
+        /// <summary>Hiện/ẩn hai nút Bút + Tẩy (chỉ Thách đấu).</summary>
+        public void SetEraserVisible(bool v)
+        {
+            if (_eraserBtn != null) _eraserBtn.gameObject.SetActive(v);
+            if (_penBtn != null) _penBtn.gameObject.SetActive(v);
+            if (!v) { SetEraserSelected(false); SetEraserSizePanelOpen(false); }
+        }
+
+        /// <summary>Công cụ đang dùng: Tẩy (on) hoặc Bút (off) — nút đang dùng xanh lá + nảy lên.</summary>
+        public void SetEraserSelected(bool on)
+        {
+            if (_eraserBtn == null) return;
+            bool was = _eraserBtn.Selected;
+            _eraserBtn.Selected = on;
+            if (_penBtn != null) _penBtn.Selected = !on && _penBtn.gameObject.activeSelf;
+            if (on != was && Application.isPlaying)
+                UITween.Bounce((on ? _eraserBtn : _penBtn != null ? _penBtn : _eraserBtn).transform, 0.14f);
+            if (!on) SetEraserSizePanelOpen(false);
         }
 
         void BuildResult(float btn)
         {
             var host = UIFactory.CreatePanel(_root, "ResultPanel", new Color(KidPalette.Ink.r, KidPalette.Ink.g, KidPalette.Ink.b, 0.35f));
             _result = host.rectTransform;
-            var htg = host.GetComponent<ThemedGraphic>(); if (htg != null) htg.color = ThemeColor.None;
+            UIFactory.Untheme(host);
             host.raycastTarget = true;
             UIFactory.Stretch(_result);
             UIFactory.MarkSection(host, "DuelResult");
@@ -123,7 +239,7 @@ namespace VeCuChiTay.UI
             UIFactory.Fraction(_resultCard, new Vector2(0.06f, 0.04f), new Vector2(0.94f, 0.96f));
 
             _resultTitle = UIFactory.CreateText(_resultCard, "ResultTitleText", "", 80, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
-            var rtg = _resultTitle.GetComponent<ThemedGraphic>(); if (rtg != null) rtg.color = ThemeColor.None;
+            UIFactory.Untheme(_resultTitle);
             UIFactory.TopStretch(_resultTitle.rectTransform, -24, 110, 60f);
             if (UIFactory.IsNew(_resultTitle))
             {
@@ -156,7 +272,7 @@ namespace VeCuChiTay.UI
             }
             var crown = UIFactory.CreateImage(_resultCard, "Crown", Color.white, KidArt.Get("Crown"));
             _crown = crown.rectTransform;
-            if (UIFactory.IsNew(crown)) { crown.preserveAspect = true; var tg = crown.GetComponent<ThemedGraphic>(); if (tg != null) tg.color = ThemeColor.None; }
+            if (UIFactory.IsNew(crown)) { crown.preserveAspect = true; UIFactory.Untheme(crown); }
             _crown.sizeDelta = new Vector2(150, 125);
 
             _mascot = MascotView.Create(_resultCard, "Mascot", 300f, null);
@@ -188,6 +304,8 @@ namespace VeCuChiTay.UI
             _timerTotal = 0f;
             SetCenter("", 0f);
             SetStatus("");
+            ShowSample((List<List<Vector2>>)null);
+            SetEraserVisible(false);
         }
 
         public void Hide()

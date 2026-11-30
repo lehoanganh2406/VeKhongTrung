@@ -15,6 +15,12 @@ namespace VeCuChiTay.Drawing
     /// - Kết thúc nét khi cử chỉ đổi khác Draw hoặc mất bàn tay.
     /// - HAI TAY (MultiHand, chế độ Tự do): mỗi khe tay của HandInput có nét đang vẽ riêng → hai tay vẽ cùng lúc.
     ///   Tắt MultiHand (các chế độ khác) → chỉ tay chính vẽ, như trước.
+    /// - CỤC TẨY (Eraser, chế độ Tự do): cử chỉ vẽ không tạo nét mà quét đầu tẩy tròn (EraserRadius + nửa độ dày nét)
+    ///   theo đường ngón tay → StrokeEraser cắt các nét bị chạm thành khúc. Mỗi lần chạm-kéo-thả = MỘT thao tác tẩy
+    ///   (EraseOp: nét gốc bị xóa + khúc mới) → Hoàn tác khôi phục nguyên trạng. Thứ tự hoàn tác theo Serial: nét tạo
+    ///   sau lần tẩy thì bị hoàn tác trước.
+    /// - TÔ MÀU (Filler, chế độ Tự do): chạm vào một vùng → FloodFill loang trong vùng bị các nét bao quanh (khe hở nhỏ tự
+    ///   bịt) → tô màu FillColor (bảng màu tô riêng) lên FillLayer (dưới nét vẽ). Cục tẩy xóa cả màu tô. Hoàn tác được (FillOp).
     /// </summary>
     public class DrawingManager : MonoBehaviour
     {
@@ -34,6 +40,98 @@ namespace VeCuChiTay.Drawing
         public int SortingOrder = 10;
         /// <summary>Cho phép mỗi bàn tay vẽ một nét cùng lúc (Tự do). Tắt → chỉ tay chính.</summary>
         public bool MultiHand;
+        /// <summary>Bán kính đầu tẩy (đơn vị world).</summary>
+        public float EraserRadius = 0.3f;
+
+        /// <summary>
+        /// Đặt cỡ cục tẩy theo chỉ số GameConfig.EraserRadii (kẹp vào khoảng hợp lệ), lưu GameSettings.eraserSize khi đổi (cỡ dùng
+        /// chung Tự do / Thách đấu / Kiểm tra). Trả về chỉ số đã kẹp để giao diện đánh dấu ô đang chọn.
+        /// </summary>
+        public int SetEraserSize(int idx, bool save = true)
+        {
+            idx = Mathf.Clamp(idx, 0, GameConfig.EraserRadii.Length - 1);
+            EraserRadius = GameConfig.EraserRadii[idx];
+            if (save && GameSettings.Current.eraserSize != idx)
+            {
+                GameSettings.Current.eraserSize = idx;
+                GameSettings.Current.Save();
+            }
+            return idx;
+        }
+
+        /// <summary>Khe hở tối đa (world) giữa các nét vẫn coi là khép kín khi tô màu = 2 × giá trị này.</summary>
+        public float FillGapClose = GameConfig.FillGapClose;
+
+        bool _filler;
+        /// <summary>Chế độ tô màu: chạm vào vùng kín để tô (không vẽ nét).</summary>
+        public bool Filler
+        {
+            get => _filler;
+            set
+            {
+                if (value == _filler) return;
+                EndStroke(true);
+                EndErase();
+                _filler = value;
+            }
+        }
+
+        /// <summary>Kết quả mỗi lần chạm tô: true = đã tô, false = chạm trúng nét / ngoài giấy.</summary>
+        public event Action<bool> Filled;
+        /// <summary>"Không màu": tô = XÓA màu đã tô của cả vùng (trả về giấy/ảnh nền), không dùng CurrentColor.</summary>
+        public bool FillErase;
+        /// <summary>Màu TÔ (riêng với màu bút CurrentColor) — chọn trong bảng màu tô.</summary>
+        public Color FillColor = new Color(1f, 0.76f, 0.1f);
+
+        class FillOp
+        {
+            public int Stamp;
+            public FillLayer.Change Change;
+        }
+
+        readonly List<FillOp> _fillOps = new List<FillOp>();
+        FillLayer _fill;
+        public bool HasFill => _fill != null && !_fill.IsEmpty;
+
+        bool _eraser;
+        /// <summary>Chế độ cục tẩy: kéo để xóa phần nét dưới đầu tẩy.</summary>
+        public bool Eraser
+        {
+            get => _eraser;
+            set
+            {
+                if (value == _eraser) return;
+                EndStroke(true);
+                EndErase();
+                _eraser = value;
+            }
+        }
+
+        /// <summary>Một lần tẩy (chạm → kéo → thả): nét gốc đã xóa (để khôi phục) + các khúc mới tạo.</summary>
+        class EraseOp
+        {
+            public int Stamp;
+            public readonly List<Snapshot> Removed = new List<Snapshot>();
+            public readonly List<Stroke> Added = new List<Stroke>();
+            public readonly FillLayer.Change Fill = new FillLayer.Change();
+        }
+
+        struct Snapshot
+        {
+            public List<Vector2> Points;
+            public Color Color;
+            public float Width, EndTime;
+            public int Serial, Index;
+            public string RecognizedAs;
+        }
+
+        readonly List<EraseOp> _eraseOps = new List<EraseOp>();
+        EraseOp _erase;                                       // lần tẩy đang diễn ra
+        readonly Vector2?[] _eraseLast = new Vector2?[HandInput.MaxHands];
+        int _serial;
+        public bool IsErasing => _erase != null;
+        /// <summary>Phát ra khi một lần tẩy kết thúc (đã có thay đổi).</summary>
+        public event Action Erased;
 
         /// <summary>Bật vẽ mà không cần thả cử chỉ trước (dùng khi hết đếm ngược).</summary>
         public void EnableInputImmediately()
@@ -55,6 +153,7 @@ namespace VeCuChiTay.Drawing
 
         void LateUpdate()
         {
+            _fill?.Apply();
             // Đếm điểm rẻ: chỉ so tổng số điểm + số nét
             int sig = _strokes.Count * 100003;
             foreach (var s in _strokes) sig += s.Count;
@@ -83,6 +182,7 @@ namespace VeCuChiTay.Drawing
         {
             _root = new GameObject("Strokes").transform;
             _root.SetParent(transform, false);
+            _fill = new FillLayer(transform, SortingOrder - 1);
         }
 
         void Update()
@@ -92,6 +192,7 @@ namespace VeCuChiTay.Drawing
             if (!InputEnabled)
             {
                 if (IsDrawing) EndStroke();
+                EndErase();
                 return;
             }
             bool multi = MultiHand && input.TwoHandsActive;
@@ -99,7 +200,9 @@ namespace VeCuChiTay.Drawing
             {
                 var hand = input.Hands[slot];
                 bool allowed = multi || slot == input.PrimarySlot;
-                UpdateSlot(slot, allowed && hand.Drawing, hand.Fresh, hand.WorldPosition, hand.ScreenPosition);
+                if (_filler) UpdateFillSlot(slot, allowed && hand.Drawing, hand.ScreenPosition, hand.WorldPosition);
+                else if (_eraser) UpdateEraserSlot(slot, allowed && hand.Drawing, hand.Fresh, hand.WorldPosition, hand.ScreenPosition);
+                else UpdateSlot(slot, allowed && hand.Drawing, hand.Fresh, hand.WorldPosition, hand.ScreenPosition);
             }
         }
 
@@ -140,13 +243,167 @@ namespace VeCuChiTay.Drawing
             }
         }
 
+        // ------------------------------------------------------------------ tô màu
+
+        /// <summary>Chạm (bắt đầu cử chỉ vẽ) = tô một lần; phải thả ra mới tô tiếp.</summary>
+        void UpdateFillSlot(int slot, bool gesture, Vector2 screen, Vector2 pos)
+        {
+            if (!gesture) { _waitRelease[slot] = false; return; }
+            if (_waitRelease[slot]) return;
+            _waitRelease[slot] = true;
+            if (UIHitTest.IsBlocked(screen)) return;
+            Filled?.Invoke(FillAt(pos));
+        }
+
+        /// <summary>
+        /// Tô vùng chứa điểm `world` bằng FillColor ("Không màu" → xóa màu tô). Rào chắn = mọi nét (bán kính nửa độ dày + FillGapClose); chỉ tô trong
+        /// vùng giấy (PlayArea.ContentRect). Trả false nếu chạm trúng nét mà quanh đó không có chỗ trống / ngoài giấy.
+        /// </summary>
+        public bool FillAt(Vector2 world)
+        {
+            var cam = PlayArea.Instance != null && PlayArea.Instance.Cam != null ? PlayArea.Instance.Cam : Camera.main;
+            if (cam == null) return false;
+            float hh = cam.orthographicSize, hw = hh * cam.aspect;
+            Vector2 c = cam.transform.position;
+            _fill.EnsureGrid(new Rect(c.x - hw, c.y - hh, hw * 2f, hh * 2f));
+            var g = _fill.Grid;
+            int n = g.W * g.H;
+            var barrier = new bool[n];
+            float maxR = 0f;
+            foreach (var s in _strokes)
+            {
+                if (s == null || s.Count == 0) continue;
+                float r = s.Width * 0.5f + FillGapClose;
+                maxR = Mathf.Max(maxR, r);
+                FloodFill.StampStroke(barrier, g, s.Points, r);
+            }
+            // Vùng giấy
+            Rect paper = PlayArea.Instance != null ? PlayArea.Instance.ContentRect : g.Area;
+            var inside = new bool[n];
+            for (int y = 0; y < g.H; y++)
+                for (int x = 0; x < g.W; x++)
+                    inside[y * g.W + x] = paper.Contains(g.CenterOf(x, y));
+            var cell = g.CellOf(world);
+            if (!inside[cell.y * g.W + cell.x]) return false;
+            if (barrier[cell.y * g.W + cell.x])
+            {
+                var free = FloodFill.NearestFree(barrier, inside, g.W, g.H, cell.x, cell.y, Mathf.CeilToInt(maxR / g.Cell) + 2);
+                if (free == null) return false;
+                cell = free.Value;
+            }
+            int grow = Mathf.CeilToInt(maxR / g.Cell);
+            var region = FloodFill.Region(barrier, inside, g.W, g.H, cell.x, cell.y, grow);
+            if (region == null || region.Count == 0) return false;
+            var ch = _fill.Paint(region, FillErase ? Color.clear : FillColor);
+            if (!ch.Empty) _fillOps.Add(new FillOp { Stamp = ++_serial, Change = ch });
+            Version++;
+            return true;
+        }
+
+        // ------------------------------------------------------------------ cục tẩy
+
+        void UpdateEraserSlot(int slot, bool gesture, bool freshHand, Vector2 pos, Vector2 screen)
+        {
+            if (freshHand) _eraseLast[slot] = null;
+            if (!gesture)
+            {
+                _waitRelease[slot] = false;
+                _eraseLast[slot] = null;
+                if (_eraseLast[0] == null && _eraseLast[1] == null) EndErase();
+                return;
+            }
+            if (_waitRelease[slot]) return;
+            if (UIHitTest.IsBlocked(screen))
+            {
+                // Chạm vào giao diện → không tẩy tới khi thả
+                _eraseLast[slot] = null;
+                _waitRelease[slot] = true;
+                return;
+            }
+            EraseSegment(_eraseLast[slot] ?? pos, pos);
+            _eraseLast[slot] = pos;
+        }
+
+        /// <summary>Quét đầu tẩy theo đoạn a→b (world). Nét bị chạm được thay bằng các khúc còn lại (giữ thứ tự vẽ).</summary>
+        public void EraseSegment(Vector2 a, Vector2 b)
+        {
+            if (_fill != null && !_fill.IsEmpty)
+            {
+                _erase ??= new EraseOp();
+                _fill.EraseCapsule(a, b, EraserRadius, _erase.Fill);
+            }
+            for (int i = _strokes.Count - 1; i >= 0; i--)
+            {
+                var s = _strokes[i];
+                if (IsActive(s)) continue;
+                var pieces = StrokeEraser.Erase(s.Points, a, b, EraserRadius + s.Width * 0.5f);
+                if (pieces == null) continue;
+                _erase ??= new EraseOp();
+                // Khúc vừa tạo trong CÙNG lần tẩy bị tẩy tiếp → chỉ bỏ khỏi danh sách "mới", không cần khôi phục
+                if (!_erase.Added.Remove(s))
+                    _erase.Removed.Add(new Snapshot
+                    {
+                        Points = new List<Vector2>(s.Points), Color = s.Color, Width = s.Width, EndTime = s.EndTime,
+                        Serial = s.Serial, Index = i, RecognizedAs = s.RecognizedAs,
+                    });
+                _strokes.RemoveAt(i);
+                StrokeRemoved?.Invoke(s);
+                s.Destroy();
+                int at = i;
+                foreach (var piece in pieces)
+                {
+                    var n = NewStroke(s.Color, s.Width);
+                    n.SetPoints(piece);
+                    n.EndTime = s.EndTime;
+                    _strokes.Insert(at++, n);
+                    _erase.Added.Add(n);
+                }
+            }
+        }
+
+        /// <summary>Kết thúc lần tẩy đang diễn ra → lưu để Hoàn tác.</summary>
+        public void EndErase()
+        {
+            _eraseLast[0] = _eraseLast[1] = null;
+            var op = _erase;
+            _erase = null;
+            if (op == null || op.Removed.Count == 0 && op.Added.Count == 0 && op.Fill.Empty) return;
+            op.Stamp = ++_serial;
+            _eraseOps.Add(op);
+            Erased?.Invoke();
+        }
+
+        void UndoErase(EraseOp op)
+        {
+            _fill?.Revert(op.Fill);
+            foreach (var s in op.Added)
+            {
+                if (s == null || !_strokes.Remove(s)) continue;
+                StrokeRemoved?.Invoke(s);
+                s.Destroy();
+            }
+            op.Removed.Sort((x, y) => x.Index.CompareTo(y.Index));
+            foreach (var snap in op.Removed)
+            {
+                var s = new Stroke(_root, snap.Color, snap.Width, SortingOrder, $"Stroke_{_strokes.Count}")
+                {
+                    Serial = snap.Serial, EndTime = snap.EndTime, RecognizedAs = snap.RecognizedAs,
+                };
+                s.SetPoints(snap.Points);
+                _strokes.Insert(Mathf.Clamp(snap.Index, 0, _strokes.Count), s);
+            }
+        }
+
+        Stroke NewStroke(Color color, float width) =>
+            new Stroke(_root, color, width, SortingOrder, $"Stroke_{_strokes.Count}") { Serial = ++_serial };
+
         /// <summary>Bắt đầu nét cho tay chính.</summary>
         public Stroke BeginStroke(Vector2 pos) => BeginStroke(HandInput.Instance != null ? HandInput.Instance.PrimarySlot : 0, pos);
 
         public Stroke BeginStroke(int slot, Vector2 pos)
         {
             if (_active[slot] != null) EndStroke(slot);
-            var s = new Stroke(_root, CurrentColor, CurrentWidth, SortingOrder, $"Stroke_{_strokes.Count}");
+            var s = NewStroke(CurrentColor, CurrentWidth);
             s.AddPoint(pos);
             _strokes.Add(s);
             _active[slot] = s;
@@ -172,10 +429,33 @@ namespace VeCuChiTay.Drawing
             StrokeEnded?.Invoke(s);
         }
 
-        /// <summary>Hoàn tác: hủy nét đang vẽ, hoặc xóa nét cuối cùng.</summary>
+        /// <summary>Hoàn tác: hủy nét đang vẽ, hoặc lần tẩy gần nhất (nếu không có nét nào tạo sau nó), hoặc xóa nét cuối.</summary>
         public void Undo()
         {
+            EndErase();
             Stroke s = CurrentStroke;
+            if (s == null && (_eraseOps.Count > 0 || _fillOps.Count > 0))
+            {
+                // Thao tác tẩy / tô gần nhất — chỉ hoàn tác nếu không có nét nào tạo SAU nó
+                var op = _eraseOps.Count > 0 ? _eraseOps[_eraseOps.Count - 1] : null;
+                var fop = _fillOps.Count > 0 ? _fillOps[_fillOps.Count - 1] : null;
+                int stamp = Mathf.Max(op != null ? op.Stamp : -1, fop != null ? fop.Stamp : -1);
+                if (!_strokes.Exists(x => x.Serial > stamp))
+                {
+                    if (fop != null && fop.Stamp == stamp)
+                    {
+                        _fillOps.RemoveAt(_fillOps.Count - 1);
+                        _fill.Revert(fop.Change);
+                    }
+                    else
+                    {
+                        _eraseOps.RemoveAt(_eraseOps.Count - 1);
+                        UndoErase(op);
+                    }
+                    Version++;
+                    return;
+                }
+            }
             if (s != null) _active[CurrentStrokeSlot] = null;
             else if (_strokes.Count > 0) s = _strokes[_strokes.Count - 1];
             if (s == null) return;
@@ -187,7 +467,7 @@ namespace VeCuChiTay.Drawing
         /// <summary>Thêm một nét hoàn chỉnh (ví dụ nét chuẩn sau khi nắn).</summary>
         public Stroke AddStroke(IList<Vector2> pts, Color color, float width)
         {
-            var s = new Stroke(_root, color, width, SortingOrder, $"Stroke_{_strokes.Count}");
+            var s = NewStroke(color, width);
             s.SetPoints(pts);
             s.EndTime = Time.time;
             _strokes.Add(s);
@@ -218,12 +498,18 @@ namespace VeCuChiTay.Drawing
             _active[0] = _active[1] = null;
             foreach (var s in _strokes) s.Destroy();
             _strokes.Clear();
+            _erase = null;
+            _eraseOps.Clear();
+            _eraseLast[0] = _eraseLast[1] = null;
+            _fillOps.Clear();
+            _fill?.Clear();
             Cleared?.Invoke();
         }
 
         public void SetAllVisible(bool visible)
         {
             foreach (var s in _strokes) s.SetVisible(visible);
+            _fill?.SetVisible(visible);
         }
     }
 }

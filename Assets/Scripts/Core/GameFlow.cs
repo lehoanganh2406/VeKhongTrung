@@ -50,6 +50,8 @@ namespace VeCuChiTay.Core
             _themes.BackClicked += ShowMainMenu;
             _levels.BackClicked += ShowThemeSelect;
             _levels.LevelPicked += StartLevel;
+            _challenge.QuizExit = ShowMainMenu;
+            _challenge.QuizRestart = () => StartQuiz();
         }
 
         public void ShowSettings() => _settings.Show();
@@ -150,6 +152,24 @@ namespace VeCuChiTay.Core
             CurrentScreen = GameScreen.Challenge;
         }
 
+        /// <summary>
+        /// "Kiểm tra": 5 màn ngẫu nhiên trong các màn ĐÃ QUA (≥ 1 sao, trộn chủ đề). Chưa qua màn nào → ở lại menu + nhắc.
+        /// Trả false nếu chưa có màn nào để kiểm tra.
+        /// </summary>
+        public bool StartQuiz()
+        {
+            var picks = KidPlayController.PickQuizLevels(LevelRepository.Themes, ProgressData.GetStars, GameConfig.QuizQuestions, new System.Random());
+            if (picks.Count == 0)
+            {
+                ToastHub.Show("Bé hãy chơi \"Bé tập vẽ\" qua vài màn trước, rồi vào Kiểm tra để ôn lại nhé!", 3f);
+                return false;
+            }
+            HideAll();
+            _challenge.StartQuiz(picks);
+            CurrentScreen = GameScreen.Challenge;
+            return true;
+        }
+
         public void Quit()
         {
 #if UNITY_EDITOR
@@ -168,7 +188,10 @@ namespace VeCuChiTay.Core
             if (StickerBook != null && StickerBook.Visible) { StickerBook.Hide(); return; }
             switch (CurrentScreen)
             {
-                case GameScreen.Challenge: BackToLevels(); break;
+                case GameScreen.Challenge:
+                    if (_challenge.InQuiz) ShowMainMenu();
+                    else BackToLevels();
+                    break;
                 case GameScreen.LevelSelect: ShowThemeSelect(); break;
                 case GameScreen.Extra:
                 case GameScreen.ThemeSelect:

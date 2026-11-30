@@ -21,6 +21,11 @@ namespace VeCuChiTay.Shapes
         public ShapeType Type;
         public float Confidence;
         public List<Vector2> CleanPoints = new List<Vector2>();
+        /// <summary>
+        /// Đa giác tìm được bằng bộ dò GÓC theo độ cong (góc rõ, cạnh thẳng) — tin cậy cao: $P không được thay bằng
+        /// hình tròn trịa (giọt nước, đám mây, chữ o...).
+        /// </summary>
+        public bool CornerPolygon;
         /// <summary>Các số đo trung gian (để debug/báo cáo).</summary>
         public string Debug = "";
 

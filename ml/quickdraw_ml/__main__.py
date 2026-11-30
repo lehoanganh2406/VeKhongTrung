@@ -28,7 +28,7 @@ def main(argv=None):
 
     from . import data
     cats = data.load_categories()
-    cache = os.path.join(a.data_dir, f"dataset_{a.per_class}.npz")
+    cache = os.path.join(a.data_dir, f"dataset_{a.per_class}_hand.npz")
     os.makedirs(a.out_dir, exist_ok=True)
     t0 = time.time()
 
@@ -60,6 +60,7 @@ def main(argv=None):
     if a.command in ("golden", "export", "all"):
         from . import golden
         golden.write(a.data_dir)
+        golden.write_cleaning(a.data_dir)
         if os.path.exists(os.path.join(a.out_dir, "model.onnx")):
             golden.write_model_reference(a.out_dir)
     print(f"[done] {a.command} trong {time.time() - t0:.0f}s")

@@ -69,7 +69,7 @@ REFERENCE = os.path.join(HERE, "golden", "model_reference.txt")
 
 
 def write_model_reference(out_dir, path=REFERENCE, log=print):
-    """Xác suất onnxruntime cho các bức vẽ golden — test Unity so kết quả Inference Engine với file này."""
+    """Xác suất onnxruntime (OnnxScorer: làm sạch nét → raster) cho các bức vẽ golden — test Unity so kết quả Inference Engine với file này."""
     import json
 
     from .scoring import OnnxScorer
@@ -81,4 +81,39 @@ def write_model_reference(out_dir, path=REFERENCE, log=print):
         for it in read():
             p = scorer.probs(it["strokes"])
             f.write(f"probs {it['name']} " + " ".join(f"{v:.6f}" for v in p) + "\n")
+    log(f"[golden] {path}")
+
+
+CLEANING = os.path.join(HERE, "golden", "cleaning_golden.txt")
+
+
+def cleaning_samples(data_dir=None):
+    """Mẫu cho golden làm sạch nét: nét gốc + nét giả lập vẽ tay (handnoise, seed cố định) + vài ca đặc biệt."""
+    import random
+    from . import handnoise
+    s = [
+        ("hook_line", [([5, 0, 50, 100, 96], [6, 0, 0, 0, -5])]),
+        ("broken_line", [([0, 40], [0, 0]), ([41, 100], [0, 0])]),
+        ("stray_dot", [([0, 100, 100], [0, 0, 100]), ([50.0, 50.4], [50.0, 50.0])]),
+        ("single_point", [([10], [10])]),
+    ]
+    base = [x for x in samples(data_dir) if x[0].startswith("quickdraw_")]
+    for name, strokes in base:
+        s.append((name, strokes))
+        for k in range(2):
+            s.append((f"{name}_hand{k}", handnoise.simulate(strokes, random.Random(100 + k))))
+    return s
+
+
+def write_cleaning(data_dir=None, path=CLEANING, log=print):
+    from . import cleaning
+    with open(path, "w") as f:
+        f.write("# AirDraw cleaning golden: drawing / stroke (vào) / clean (ra) / end\n")
+        for name, strokes in cleaning_samples(data_dir):
+            f.write(f"drawing {name}\n")
+            for xs, ys in strokes:
+                f.write("stroke " + " ".join(f"{x!r} {y!r}" for x, y in zip(map(float, xs), map(float, ys))) + "\n")
+            for xs, ys in cleaning.clean(strokes):
+                f.write("clean " + " ".join(f"{x!r} {y!r}" for x, y in zip(xs, ys)) + "\n")
+            f.write("end\n")
     log(f"[golden] {path}")

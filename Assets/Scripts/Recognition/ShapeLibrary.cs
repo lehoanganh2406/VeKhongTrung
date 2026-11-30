@@ -8,7 +8,8 @@ namespace VeCuChiTay.Recognition
     /// Hình mẫu cho bộ nhận dạng $P và để hiển thị hình chuẩn (khung thiết kế khoảng 0..1).
     /// Gồm các hình cơ bản (dùng khi vẽ nhiều nét) và các hình mở rộng:
     /// ngôi sao 5 cánh, trái tim, mũi tên, hình thoi, ngũ giác, lục giác, trăng khuyết, dấu tích,
-    /// dấu cộng, đám mây, giọt nước.
+    /// dấu cộng, đám mây, giọt nước, hình bình hành, nửa hình tròn, dấu bằng, tia chớp, xoắn ốc,
+    /// gợn sóng, ziczac, vô cực, mặt cười, ngôi nhà, con cá, mặt trời.
     /// </summary>
     public static class ShapeLibrary
     {
@@ -52,6 +53,67 @@ namespace VeCuChiTay.Recognition
             S("cloud", "Đám mây", Cloud());
             S("drop", "Giọt nước", J(Q(0.5f, 1, 0.65f, 0.7f, 0.8f, 0.35f), Arc(0.5f, 0.35f, 0.3f, 0.32f, 0, -180),
                 Q(0.2f, 0.35f, 0.35f, 0.7f, 0.5f, 1)));
+
+            // --- Hình phong phú hơn (bé hay vẽ) ---
+            S("parallelogram", "Hình bình hành", L(0.3f, 0.7f, 1, 0.7f, 0.7f, 0, 0, 0, 0.3f, 0.7f));
+            S("semicircle", "Nửa hình tròn", J(Arc(0.5f, 0, 0.5f, 0.5f, 180, 0), L(1, 0, 0, 0)));
+            S("equals", "Dấu bằng", L(0, 0.62f, 1, 0.62f), L(0, 0.38f, 1, 0.38f));
+            S("lightning", "Tia chớp", L(0.62f, 1, 0.2f, 0.45f, 0.58f, 0.5f, 0.32f, 0));
+            S("spiral", "Xoắn ốc", Spiral());
+            S("wave", "Gợn sóng", Wave());
+            S("zigzag", "Ziczac", L(0, 0.3f, 0.2f, 0.7f, 0.4f, 0.3f, 0.6f, 0.7f, 0.8f, 0.3f, 1, 0.7f));
+            S("infinity", "Vô cực", Infinity());
+            S("smiley", "Mặt cười", Arc(0.5f, 0.5f, 0.5f, 0.5f, 90, 450), L(0.34f, 0.66f, 0.34f, 0.6f), L(0.66f, 0.66f, 0.66f, 0.6f),
+                Arc(0.5f, 0.48f, 0.26f, 0.22f, 200, 340));
+            var house = S("house", "Ngôi nhà", L(-0.1f, 0.55f, 0.4f, 1, 0.9f, 0.55f), L(0, 0.6f, 0, 0, 0.8f, 0, 0.8f, 0.6f));
+            house.Alternates.Add(new List<List<Vector2>> { L(0, 0.6f, 0, 0, 0.8f, 0, 0.8f, 0.6f, 0.4f, 1, 0, 0.6f, 0.8f, 0.6f) });
+            S("fish", "Con cá", J(Arc(0.4f, 0.5f, 0.4f, 0.25f, 0, 360), L(0.8f, 0.5f, 1, 0.75f, 1, 0.25f, 0.8f, 0.5f)));
+            S("sun", "Mặt trời", Sun());
+        }
+
+        /// <summary>Xoắn ốc từ tâm ra ngoài, 2.5 vòng.</summary>
+        static List<Vector2> Spiral()
+        {
+            var r = new List<Vector2>();
+            for (int i = 0; i <= 60; i++)
+            {
+                float t = i / 60f * 5f * Mathf.PI, rad = 0.04f + 0.46f * i / 60f;
+                r.Add(new Vector2(0.5f + Mathf.Cos(t) * rad, 0.5f + Mathf.Sin(t) * rad));
+            }
+            return r;
+        }
+
+        /// <summary>Gợn sóng: 2 chu kỳ hình sin.</summary>
+        static List<Vector2> Wave()
+        {
+            var r = new List<Vector2>();
+            for (int i = 0; i <= 32; i++) { float x = i / 32f; r.Add(new Vector2(x, 0.5f + 0.22f * Mathf.Sin(x * 4f * Mathf.PI))); }
+            return r;
+        }
+
+        /// <summary>Số 8 nằm ngang (lemniscate Bernoulli), một nét khép kín.</summary>
+        static List<Vector2> Infinity()
+        {
+            var r = new List<Vector2>();
+            for (int i = 0; i <= 48; i++)
+            {
+                float t = i / 48f * 2f * Mathf.PI, s = Mathf.Sin(t), d = 1f + s * s;
+                r.Add(new Vector2(0.5f + 0.5f * Mathf.Cos(t) / d, 0.5f + 0.5f * Mathf.Sin(t) * Mathf.Cos(t) / d));
+            }
+            return r;
+        }
+
+        /// <summary>Mặt trời: vòng tròn + 8 tia (mỗi tia một nét).</summary>
+        static List<Vector2>[] Sun()
+        {
+            var s = new List<List<Vector2>> { Arc(0.5f, 0.5f, 0.25f, 0.25f, 90, 450) };
+            for (int i = 0; i < 8; i++)
+            {
+                float a = i * Mathf.PI / 4f;
+                var d = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
+                s.Add(new List<Vector2> { new Vector2(0.5f, 0.5f) + d * 0.34f, new Vector2(0.5f, 0.5f) + d * 0.5f });
+            }
+            return s.ToArray();
         }
 
         /// <summary>Viền ngôi sao 5 cánh: 10 đỉnh xen kẽ bán kính ngoài / trong, bắt đầu ở cánh trên cùng.</summary>

@@ -365,7 +365,7 @@ function finishMatch(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkrun
         var delta = 0, rank = { before: 0, after: 0 };
         if (!p.isBot && reason !== 'ai_unavailable') {
             delta = winnerId === null ? 0 : (winnerId === p.userId ? RANK_WIN : RANK_LOSS);
-            rank = applyRank(nk, logger, p.userId, p.username, delta);
+            rank = applyRank(nk, logger, p.userId, p.displayName || p.username, delta);   // bảng xếp hạng hiện tên tài khoản
         }
         players.push({
             userId: p.userId, name: p.displayName, avatar: p.avatar, isBot: p.isBot,

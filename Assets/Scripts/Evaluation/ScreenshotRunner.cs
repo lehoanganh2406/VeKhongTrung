@@ -125,7 +125,78 @@ namespace VeCuChiTay.Evaluation
                 ("Play", () => { if (theme != null) flow.StartLevel(theme.Levels[0]); }),
                 ("PlayResult", () => { if (play != null) play.ShowResult(3, "Giỏi quá!", "Độ chính xác 92% · 0 lần vẽ lại", true); }),
                 ("FreeDraw", flow.StartFreeDraw),
-                ("AiGuess", () => flow.StartMode("ai_guess")),
+                ("ColorPalette", () =>
+                {
+                    flow.StartFreeDraw();
+                    var tb = FindAnyObjectByType<ToolbarUI>();
+                    if (tb != null) tb.SetColorPanelOpen(true);
+                }),
+                ("BackgroundPicker", () =>
+                {
+                    var tb = FindAnyObjectByType<ToolbarUI>();
+                    if (tb != null) { tb.SetColorPanelOpen(false); tb.SetBackgroundPanelOpen(true); }
+                }),
+                ("EraserSizes", () =>
+                {
+                    var tb = FindAnyObjectByType<ToolbarUI>();
+                    if (tb != null) tb.SetBackgroundPanelOpen(false);
+                    var fd = FindAnyObjectByType<VeCuChiTay.Drawing.FreeDrawMode>();
+                    if (fd != null) fd.SetEraser(true);
+                    if (tb != null) tb.SetEraserSizePanelOpen(true);
+                }),
+                ("FreeDrawSky", () =>
+                {
+                    var tb = FindAnyObjectByType<ToolbarUI>();
+                    var fd0 = FindAnyObjectByType<VeCuChiTay.Drawing.FreeDrawMode>();
+                    if (fd0 != null) fd0.SetEraser(false);
+                    if (tb != null) tb.SetBackgroundPanelOpen(false);
+                    var fd = FindAnyObjectByType<VeCuChiTay.Drawing.FreeDrawMode>();
+                    if (fd != null && fd.Background != null) fd.Background.Set("sky", save: false);
+                }),
+                ("FreeDrawFill", () =>
+                {
+                    // Nhà đơn giản (thân vuông + mái tam giác) đã tô màu bằng thùng sơn
+                    var fdf = FindAnyObjectByType<VeCuChiTay.Drawing.FreeDrawMode>();
+                    if (fdf == null) return;
+                    if (fdf.Background != null) fdf.Background.Set(VeCuChiTay.Drawing.DrawingBackground.None, save: false);
+                    var dm = fdf.Drawing;
+                    dm.ClearAll();
+                    var c = PlayArea.Instance.ContentRect.center;
+                    float h = PlayArea.Instance.ContentRect.height * 0.22f;
+                    dm.AddStroke(new List<Vector2> { c + new Vector2(-h, -h), c + new Vector2(-h, h * 0.6f), c + new Vector2(h, h * 0.6f), c + new Vector2(h, -h), c + new Vector2(-h, -h) }, GameConfig.Palette[0], 0.14f);
+                    dm.AddStroke(new List<Vector2> { c + new Vector2(-h * 1.2f, h * 0.6f), c + new Vector2(0f, h * 1.6f), c + new Vector2(h * 1.2f, h * 0.6f) }, GameConfig.Palette[0], 0.14f);
+                    dm.AddStroke(new List<Vector2> { c + new Vector2(-h * 0.3f, -h), c + new Vector2(-h * 0.3f, -h * 0.2f), c + new Vector2(h * 0.3f, -h * 0.2f), c + new Vector2(h * 0.3f, -h) }, GameConfig.Palette[0], 0.14f);
+                    fdf.SetFill(true);
+                    dm.FillColor = new Color(1f, 0.82f, 0.35f); dm.FillAt(c + new Vector2(-h * 0.6f, 0f));
+                    dm.FillColor = new Color(0.93f, 0.36f, 0.33f); dm.FillAt(c + new Vector2(0f, h * 1f));
+                    dm.FillColor = new Color(0.55f, 0.36f, 0.2f); dm.FillAt(c + new Vector2(0f, -h * 0.6f));
+                    fdf.Toolbar.SetFillColor(dm.FillColor);
+                    fdf.Toolbar.SetFillSelected(true);
+                }),
+                ("FillPalette", () =>
+                {
+                    var fdp = FindAnyObjectByType<VeCuChiTay.Drawing.FreeDrawMode>();
+                    if (fdp != null) fdp.Toolbar.SetFillPanelOpen(true);   // bảng màu tô riêng (có "Không màu")
+                }),
+                ("Quiz", () =>
+                {
+                    var fdq = FindAnyObjectByType<VeCuChiTay.Drawing.FreeDrawMode>();
+                    if (fdq != null) { fdq.Toolbar.SetFillPanelOpen(false); fdq.SetFill(false); }
+                    var kid = FindAnyObjectByType<VeCuChiTay.Play.KidPlayController>();
+                    if (theme != null) flow.StartLevel(theme.Levels[0]);   // ẩn Tự do như khi vào từ menu
+                    if (theme != null && kid != null) kid.StartQuiz(new List<LevelDefinition> { theme.Levels[2], theme.Levels[0], theme.Levels[1] });
+                }),
+                ("CameraMode", () =>
+                {
+                    var tbc = FindAnyObjectByType<ToolbarUI>();
+                    if (tbc != null) { tbc.SetColorPanelOpen(false); tbc.SetBackgroundPanelOpen(false); }
+                    var fdc = FindAnyObjectByType<VeCuChiTay.Drawing.FreeDrawMode>();
+                    if (fdc != null && fdc.Background != null) fdc.Background.Set(GameSettings.Current.freeBackground, save: false);
+                    // Điều khiển bằng camera: khung camera góc dưới phải (không lưu cài đặt)
+                    GameSettings.Current.inputMode = Inputs.InputMode.Camera;
+                    flow.StartFreeDraw();
+                }),
+                ("AiGuess", () => { GameSettings.Current.inputMode = Inputs.InputMode.Auto; flow.StartMode("ai_guess"); }),
                 ("Duel", () =>
                 {
                     flow.ShowMainMenu();
@@ -136,6 +207,12 @@ namespace VeCuChiTay.Evaluation
                     timed.OpponentLive.SetStrokes(new List<List<Vector2>> { Circle(new Vector2(500, 500), 300) });
                     timed.SetTimer(14f);
                     timed.SetStatus("Đối thủ đang vẽ…");
+                    // Thẻ hình mẫu (mặt mèo: đầu tròn + 2 tai) + nút cục tẩy
+                    timed.SetEraserVisible(true);
+                    timed.SetEraserSelected(true);          // đang dùng Tẩy, bảng cỡ tẩy mở
+                    timed.SetSelectedEraserSize(1);
+                    timed.SetEraserSizePanelOpen(true);
+                    timed.ShowSample(Resources.Load<Texture2D>("AI/Samples/cat"));
                 }),
                 ("DuelResult", () =>
                 {
@@ -146,12 +223,21 @@ namespace VeCuChiTay.Evaluation
                         a, "Bé — 91%", b, "Bé Na — 74%", "Chơi tiếp", "Menu", 0);
                 }),
                 ("DuelLobby", () => { if (timed != null) timed.Hide(); flow.StartMode("duel"); }),
+                ("DuelSearching", () =>
+                {
+                    var lobby = FindAnyObjectByType<DuelLobbyUI>();
+                    if (lobby == null) return;
+                    lobby.ShowSearching();
+                    lobby.SetSearchProgress(6.4f);   // "Đang tìm bạn… 7s" (đếm lên)
+                }),
                 // Tài khoản + app (lớp phủ trên menu): hồ sơ là khách của máy chủ giả / thật đang dùng
                 ("Splash", () => { flow.ShowMainMenu(); HideAccount(); Find<SplashUI>()?.Show("Đang kết nối máy chủ…"); }),
                 ("Onboarding", () => { HideAccount(); Find<OnboardingUI>()?.Show(null); }),
+                ("CameraGuide", () => { HideAccount(); Find<OnboardingUI>()?.ShowCameraGuide(); }),
                 ("Welcome", () => { HideAccount(); Find<WelcomeUI>()?.Show(); }),
                 ("Login", () => { HideAccount(); Find<LoginUI>()?.Show(null); }),
                 ("Register", () => { HideAccount(); Find<RegisterUI>()?.Show(false); }),
+                ("RegisterConsent", () => { HideAccount(); var r = Find<RegisterUI>(); if (r != null) { r.Show(false); r.StartCoroutine(ScrollBottomTicked(r)); } }),
                 ("ParentGate", () => InputDialog.ShowParentGate(() => { })),
                 ("ForgotPassword", () => { HideAccount(); Find<ForgotPasswordUI>()?.Show(""); }),
                 ("Profile", () => { HideAccount(); Find<ProfileUI>()?.Show(); }),
@@ -208,6 +294,16 @@ namespace VeCuChiTay.Evaluation
         static T Find<T>() where T : UnityEngine.Object => FindAnyObjectByType<T>(FindObjectsInactive.Include);
 
         /// <summary>Ẩn mọi màn tài khoản / app / hộp thoại nhập trước khi chụp màn kế.</summary>
+        /// <summary>Màn Tạo tài khoản cuộn xuống cuối + ô "Bố mẹ đồng ý" đã tích (sau khi Show tự cuộn về đầu).</summary>
+        static System.Collections.IEnumerator ScrollBottomTicked(RegisterUI r)
+        {
+            yield return null;
+            yield return null;
+            r.Consent = true;
+            var sc = r.GetComponentInChildren<UnityEngine.UI.ScrollRect>();
+            if (sc != null) sc.verticalNormalizedPosition = 0f;
+        }
+
         static void HideAccount()
         {
             InputDialog.Close();
@@ -261,14 +357,7 @@ namespace VeCuChiTay.Evaluation
         {
             Canvas.ForceUpdateCanvases();
             cam.Render();
-            var prev = RenderTexture.active;
-            RenderTexture.active = rt;
-            var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
-            tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
-            tex.Apply();
-            RenderTexture.active = prev;
-            File.WriteAllBytes(file, tex.EncodeToPNG());
-            Destroy(tex);
+            File.WriteAllBytes(file, RenderUtil.ReadPng(rt));
         }
     }
 }

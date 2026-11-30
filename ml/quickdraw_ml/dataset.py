@@ -2,8 +2,10 @@
 Dựng tập dữ liệu ảnh 28x28 từ nét vẽ (rasterize song song nhiều tiến trình, lưu cache .npz).
 
 - Mỗi category: per_class bức vẽ đầu tiên → chia train/val/test = 80/10/10 theo bức vẽ (không rò rỉ).
-- Train: mỗi bức vẽ sinh 2 mẫu: (1) đủ nét + augmentation, (2) DANG DỞ (giữ 30–100% số nét) + augmentation,
-  để model đoán được ngay khi bé đang vẽ.
+- Train: mỗi bức vẽ sinh 4 mẫu: (1) đủ nét + augmentation, (2) DANG DỞ (giữ 30–100% số nét) + augmentation
+  (để model đoán được ngay khi bé đang vẽ), (3)(4) như (1)(2) nhưng thêm nhiễu "vẽ bằng tay trên không"
+  (handnoise.simulate: rung, móc đầu/cuối nét, đứt nét, chấm lạc). Mọi mẫu train qua cleaning.clean — app cũng
+  làm sạch nét (StrokeCleaner) trước khi đưa vào CNN.
 - Augmentation nhẹ trên nét (trước khi rasterize): xoay ±12°, co giãn từng trục 0.85–1.15, nghiêng ±0.15.
 - Val/Test: bản đủ nét và bản dang dở (tỉ lệ cố định theo seed) để báo cáo riêng.
 """
@@ -14,7 +16,7 @@ from multiprocessing import Pool
 
 import numpy as np
 
-from . import data, rasterizer
+from . import cleaning, data, handnoise, rasterizer
 
 
 def augment(strokes, rnd):
@@ -42,9 +44,13 @@ def _job(args):
     rnd = random.Random(seed)
     strokes = [(s[0], s[1]) for s in drawing]
     if mode == "train_full":
-        s = augment(strokes, rnd)
+        s = cleaning.clean(augment(strokes, rnd))
     elif mode == "train_partial":
-        s = augment(rasterizer.truncate(strokes, rnd.uniform(0.3, 1.0)), rnd)
+        s = cleaning.clean(augment(rasterizer.truncate(strokes, rnd.uniform(0.3, 1.0)), rnd))
+    elif mode == "train_hand":
+        s = cleaning.clean(handnoise.simulate(augment(strokes, rnd), rnd, rnd.uniform(0.5, 1.4)))
+    elif mode == "train_hand_partial":
+        s = cleaning.clean(handnoise.simulate(augment(rasterizer.truncate(strokes, rnd.uniform(0.3, 1.0)), rnd), rnd))
     elif mode == "eval_partial":
         s = rasterizer.truncate(strokes, rnd.uniform(0.3, 0.8))
     else:
@@ -62,7 +68,8 @@ def build(data_dir, per_class, out_path, categories=None, workers=None, log=prin
         for i, d in enumerate(drawings):
             seed = ci * 1_000_003 + i
             if i < n_tr:
-                jobs["train"] += [(d, ci, seed, "train_full"), (d, ci, seed + 7, "train_partial")]
+                jobs["train"] += [(d, ci, seed, "train_full"), (d, ci, seed + 7, "train_partial"),
+                                  (d, ci, seed + 13, "train_hand"), (d, ci, seed + 19, "train_hand_partial")]
             elif i < n_tr + n_va:
                 jobs["val"].append((d, ci, seed, "eval_full"))
                 jobs["val_partial"].append((d, ci, seed, "eval_partial"))

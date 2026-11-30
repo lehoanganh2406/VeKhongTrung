@@ -54,6 +54,6 @@
   "spider",
   "strawberry"
  ],
- "max_abs_diff_torch_vs_onnxruntime": 2.384185791015625e-07,
+ "max_abs_diff_torch_vs_onnxruntime": 1.4901161193847656e-07,
  "bytes": 1595631
 }

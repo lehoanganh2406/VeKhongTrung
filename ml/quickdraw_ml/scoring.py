@@ -5,7 +5,7 @@ first_recognized_ms = mốc đầu tiên top-1 == đề và xác suất ≥ thre
 """
 import numpy as np
 
-from . import rasterizer
+from . import cleaning, rasterizer
 
 
 def strokes_until(strokes, times, t_ms):
@@ -26,7 +26,7 @@ class OnnxScorer:
         self.labels = labels
 
     def probs(self, strokes):
-        img = rasterizer.rasterize(strokes).astype(np.float32)[None, None]
+        img = rasterizer.rasterize(cleaning.clean(strokes)).astype(np.float32)[None, None]
         return self.sess.run(["probs"], {"input": img})[0][0]
 
     def top3(self, strokes):

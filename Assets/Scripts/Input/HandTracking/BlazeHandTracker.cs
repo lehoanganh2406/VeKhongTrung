@@ -60,7 +60,9 @@ namespace VeCuChiTay.Inputs
         readonly List<HandRoi> _trackRois = new List<HandRoi>(MaxSupportedHands);
         readonly Vector2[][] _single = { new Vector2[BlazeHandMath.NumKeypoints] };
         readonly int[] _singleIds = new int[1];
-        int _maxHands = 1, _sinceDetect, _nextId;
+        int _maxHands = 1, _sinceDetect, _nextId, _frame;
+        // Tay vừa mất dấu (vùng + mã + khung): phát hiện lại gần chỗ cũ trong 15 khung → DÙNG LẠI mã cũ (nét vẽ nối tiếp)
+        readonly List<(HandRoi roi, int id, int frame)> _lost = new List<(HandRoi, int, int)>();
         Affine2 _letterbox, _roiMatrix;
 
         static bool? s_available;
@@ -168,6 +170,8 @@ namespace VeCuChiTay.Inputs
         {
             _letterbox = BlazeHandMath.LetterboxMatrix(width, height);
             LastPresence = 0f;
+            _frame++;
+            _lost.RemoveAll(l => _frame - l.frame > 15);
             bool run = _tracks.Count == 0 || (_tracks.Count < _maxHands && ++_sinceDetect >= RedetectInterval);
             if (run) _sinceDetect = 0;
             UsedDetector = run;
@@ -189,7 +193,16 @@ namespace VeCuChiTay.Inputs
             _trackRois.Clear();
             foreach (var t in _tracks) _trackRois.Add(t.Roi);
             var found = BlazeHandMath.SelectPalms(_anchors, boxes, scores, DetectThreshold, _maxHands - _tracks.Count, _trackRois);
-            foreach (var roi in found) _tracks.Add(new Track { Roi = roi, Id = _nextId++ });
+            foreach (var roi in found)
+            {
+                int id = -1;
+                for (int i = 0; i < _lost.Count; i++)
+                {
+                    var l = _lost[i];
+                    if ((l.roi.Center - roi.Center).magnitude < Mathf.Max(l.roi.Size, roi.Size) * 0.6f) { id = l.id; _lost.RemoveAt(i); break; }
+                }
+                _tracks.Add(new Track { Roi = roi, Id = id >= 0 ? id : _nextId++ });
+            }
         }
 
         Tensor<float> ScheduleLandmarker(Color32[] pixels, int width, int height, HandRoi roi)
@@ -208,6 +221,7 @@ namespace VeCuChiTay.Inputs
             if (first) LastPresence = presence;
             if (presence < PresenceThreshold)
             {
+                _lost.Add((_tracks[t].Roi, _tracks[t].Id, _frame));
                 _tracks.RemoveAt(t);
                 return false;
             }

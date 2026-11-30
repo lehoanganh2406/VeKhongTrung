@@ -60,9 +60,9 @@ namespace VeCuChiTay.Inputs
                     }
                 }
                 if (bestI < 0) break;
+                // Cùng chỗ nhưng đổi mã (tracker bắt lại tay / MediaPipe đổi nhãn trái-phải) → vẫn là tay đó, nối nét tiếp
                 slotOfHand[bestI] = bestS;
                 taken[bestS] = true;
-                if (hands[bestI].Id >= 0 && prevId[bestS] >= 0 && hands[bestI].Id != prevId[bestS]) fresh[bestS] = true;
             }
 
             // 3) Tay mới → khe trống, ưu tiên khe KHÔNG thấy tay ở khung trước (tay cũ có thể chỉ tạm khuất)

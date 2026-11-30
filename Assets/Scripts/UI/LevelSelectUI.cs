@@ -78,7 +78,7 @@ namespace VeCuChiTay.UI
                 {
                     var dot = UIFactory.CreateImage(_scroll.Content, $"Dot_{i}_{k}", Color.white, KidArt.Get("PathDot"));
                     dot.preserveAspect = true;
-                    var tg = dot.GetComponent<ThemedGraphic>(); if (tg != null) tg.color = ThemeColor.None;
+                    UIFactory.Untheme(dot);
                     var rt = dot.rectTransform;
                     rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
                     rt.sizeDelta = new Vector2(34, 34);
@@ -174,14 +174,14 @@ namespace VeCuChiTay.UI
             b.HoverScale = 1.08f;
             var img = UIFactory.CreateImage(b.Rect, "Preview", Color.white, IconFactory.Get("letter"));
             img.preserveAspect = true;
-            var ptg = img.GetComponent<ThemedGraphic>(); if (ptg != null) ptg.color = ThemeColor.None;
+            UIFactory.Untheme(img);
             var irt = img.rectTransform;
             irt.anchorMin = new Vector2(0.24f, 0.3f); irt.anchorMax = new Vector2(0.76f, 0.82f);
             irt.offsetMin = irt.offsetMax = Vector2.zero;
             // Huy hiệu số thứ tự (góc trên phải)
             var badge = UIFactory.CreateImage(b.Rect, "NumberBadge", Color.white, KidArt.Get("CandyCircle"));
             badge.preserveAspect = true;
-            var btg = badge.GetComponent<ThemedGraphic>(); if (btg != null) btg.color = ThemeColor.None;
+            UIFactory.Untheme(badge);
             badge.rectTransform.anchorMin = new Vector2(0.66f, 0.66f); badge.rectTransform.anchorMax = new Vector2(1.06f, 1.06f);
             badge.rectTransform.offsetMin = badge.rectTransform.offsetMax = Vector2.zero;
             b.Label.transform.SetAsLastSibling();
@@ -201,13 +201,13 @@ namespace VeCuChiTay.UI
             {
                 var star = UIFactory.CreateImage(b.Rect, "Star" + s, Color.white, KidArt.Get("StarEmpty"));
                 star.preserveAspect = true;
-                var stg = star.GetComponent<ThemedGraphic>(); if (stg != null) stg.color = ThemeColor.None;
+                UIFactory.Untheme(star);
                 star.rectTransform.anchorMin = star.rectTransform.anchorMax = new Vector2(0.5f + (s - 1) * 0.3f, s == 1 ? -0.1f : -0.04f);
                 star.rectTransform.sizeDelta = new Vector2(58, 58);
             }
             var lockImg = UIFactory.CreateImage(b.Rect, "Lock", Color.white, KidArt.Get("LockBadge"));
             lockImg.preserveAspect = true;
-            var ktg = lockImg.GetComponent<ThemedGraphic>(); if (ktg != null) ktg.color = ThemeColor.None;
+            UIFactory.Untheme(lockImg);
             var krt = lockImg.rectTransform;
             krt.anchorMin = new Vector2(0.22f, 0.24f); krt.anchorMax = new Vector2(0.78f, 0.84f);
             krt.offsetMin = krt.offsetMax = Vector2.zero;

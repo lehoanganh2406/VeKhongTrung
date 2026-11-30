@@ -80,7 +80,13 @@ namespace VeCuChiTay.EditorTools
 
         static void ConfigureRenderer(System.Text.StringBuilder log)
         {
-            var urp = GraphicsSettings.defaultRenderPipeline as UniversalRenderPipelineAsset;
+            // Dự án gán URP Asset trong Quality Settings (Graphics Settings để trống) → tìm cả hai chỗ
+            var urp = GraphicsSettings.defaultRenderPipeline as UniversalRenderPipelineAsset
+                      ?? QualitySettings.renderPipeline as UniversalRenderPipelineAsset
+                      ?? GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
+            if (urp == null)
+                foreach (var guid in AssetDatabase.FindAssets("t:UniversalRenderPipelineAsset"))
+                    if ((urp = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(AssetDatabase.GUIDToAssetPath(guid))) != null) break;
             if (urp == null) { log.AppendLine("Không tìm thấy URP Asset"); return; }
             var list = urp.rendererDataList.ToArray();
             foreach (var rd in list)

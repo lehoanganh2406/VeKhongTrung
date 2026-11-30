@@ -31,11 +31,42 @@ namespace VeCuChiTay.Tests
             return new List<Vector2>(lm);
         }
 
+        /// <summary>Chụm: ngón trỏ cong ra trước, đầu ngón cái chạm đầu ngón trỏ (giống make_pinch() bản Python).</summary>
+        static List<Vector2> MakePinch(bool others = false)
+        {
+            var lm = MakeHand(false, false, others, others, others);
+            lm[6] = new Vector2(0.44f, 0.60f); lm[7] = new Vector2(0.42f, 0.54f); lm[8] = new Vector2(0.41f, 0.56f);
+            lm[3] = new Vector2(0.38f, 0.68f); lm[4] = new Vector2(0.40f, 0.58f);
+            return lm;
+        }
+
+        [Test]
+        public void Pinch_WithClosedHand_StillDraws()
+        {
+            var lm = MakePinch();
+            lm[6] = new Vector2(0.45f, 0.63f); lm[7] = new Vector2(0.44f, 0.61f); lm[8] = new Vector2(0.43f, 0.63f);
+            lm[3] = new Vector2(0.40f, 0.70f); lm[4] = new Vector2(0.42f, 0.62f);
+            Assert.AreEqual(GestureType.Draw, GestureClassifier.Classify(lm));
+            Assert.AreEqual(GestureType.Fist, GestureClassifier.Classify(MakeHand(false, false, false, false, false)));
+        }
+
+        [Test]
+        public void Pinch_IsDraw_WithHysteresis()
+        {
+            Assert.AreEqual(GestureType.Draw, GestureClassifier.Classify(MakePinch()));
+            Assert.AreEqual(GestureType.Draw, GestureClassifier.Classify(MakePinch(true)));
+            var lm = MakePinch();
+            lm[4] = new Vector2(0.33f, 0.56f);   // hé ngón cái 0.4 cỡ tay
+            Assert.AreNotEqual(GestureType.Draw, GestureClassifier.Classify(lm));
+            Assert.AreEqual(GestureType.Draw, GestureClassifier.Classify(lm, GestureType.Draw));
+        }
+
         [Test]
         public void Classify_MatchesPython()
         {
-            Assert.AreEqual(GestureType.Draw, GestureClassifier.Classify(MakeHand(false, true, false, false, false)));
-            Assert.AreEqual(GestureType.Draw, GestureClassifier.Classify(MakeHand(true, true, false, false, false)));
+            // Chỉ giơ ngón trỏ (cử chỉ vẽ cũ) giờ là di chuyển
+            Assert.AreEqual(GestureType.Hover, GestureClassifier.Classify(MakeHand(false, true, false, false, false)));
+            Assert.AreEqual(GestureType.Hover, GestureClassifier.Classify(MakeHand(true, true, false, false, false)));
             Assert.AreEqual(GestureType.Hover, GestureClassifier.Classify(MakeHand(false, true, true, false, false)));
             Assert.AreEqual(GestureType.Palm, GestureClassifier.Classify(MakeHand(true, true, true, true, true)));
             Assert.AreEqual(GestureType.Fist, GestureClassifier.Classify(MakeHand(false, false, false, false, false)));
@@ -46,7 +77,7 @@ namespace VeCuChiTay.Tests
         [Test]
         public void Classify_IsRotationInvariant()
         {
-            var lm = MakeHand(false, true, false, false, false);
+            var lm = MakePinch();
             float a = 70f * Mathf.Deg2Rad;
             Vector2 c = lm[0];
             for (int i = 0; i < lm.Count; i++)
@@ -64,6 +95,16 @@ namespace VeCuChiTay.Tests
             var outs = new List<GestureType>();
             for (int i = 0; i < 4; i++) outs.Add(s.Update(GestureType.Draw));
             CollectionAssert.AreEqual(new[] { GestureType.None, GestureType.None, GestureType.None, GestureType.Draw }, outs);
+        }
+
+        [Test]
+        public void Stabilizer_DrawEntersFast_ExitsSlow()
+        {
+            var s = new GestureStabilizer(4, 2, 6);
+            Assert.AreEqual(GestureType.None, s.Update(GestureType.Draw));
+            Assert.AreEqual(GestureType.Draw, s.Update(GestureType.Draw));
+            for (int i = 0; i < 5; i++) Assert.AreEqual(GestureType.Draw, s.Update(GestureType.Hover), "khung " + i);
+            Assert.AreEqual(GestureType.Hover, s.Update(GestureType.Hover));
         }
 
         [Test]

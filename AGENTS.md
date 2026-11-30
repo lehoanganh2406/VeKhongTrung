@@ -19,7 +19,9 @@ Game vẽ trên không trung bằng cử chỉ ngón tay. Python (MediaPipe Hand
 Mỗi frame một gói JSON:
 `{"detected": true, "x": 0.52, "y": 0.31, "gesture": "draw", "fps": 28.5, "ts": <unix ms>}`
 - x,y = landmark 8 (đầu ngón trỏ) chuẩn hóa 0–1, ảnh đã lật gương, **y đã lật (0 = dưới)**.
-- gesture: `draw` (chỉ trỏ duỗi), `hover` (trỏ + giữa), `palm` (5 ngón), `fist` (nắm), `none`.
+- gesture: `draw` (CHỤM đầu cái + đầu trỏ: khoảng cách / cỡ tay (cổ tay→gốc ngón giữa) < 0.33, đang vẽ < 0.45 — ngưỡng trễ;
+  ngón trỏ không quặp sát gốc > 0.2 cỡ tay — bàn tay khép vẫn nhận), `hover` (ngón trỏ duỗi, có/không ngón giữa, không chụm), `palm` (5 ngón), `fist` (nắm), `none`.
+  `classify(lm, prev)` / `GestureClassifier.Classify(lm, prev)` nhận cử chỉ đang giữ (stabilizer.current) cho ngưỡng trễ.
   Cử chỉ chỉ đổi khi ổn định 4 frame liên tiếp.
 - (Vẽ hai tay) thêm `"hands": [{"id","x","y","gesture"}, ...]` — mọi tay thấy được (`--hands 2` mặc định), id = 0 trái /
   1 phải theo handedness MediaPipe (`gesture_logic.hand_ids`), mỗi tay một GestureStabilizer. x/y/gesture chính = tay đầu.
@@ -124,8 +126,11 @@ Assets/Tests/EditMode/  unit test NUnit (ShapeRecognizer...)
   (ghép cặp nét theo trọng tâm) + nhãn 1.5s; nhóm hết hạn → nhận dạng để log/F1 (sự kiện `GroupRecognized`).
 - F1: `RecognitionTestPanel` chọn bất kỳ ký tự (GlyphPicker cuộn được), hiện top-3 + điểm.
 - UI mới: `ScrollArea` (kéo/lăn/con trỏ tay ở mép), `GlyphPicker`, `ConfirmDialog`.
+- Nét được làm sạch trước (StrokeCleaner: nối nét đứt, bỏ chấm lạc, làm mượt, cắt móc, RDP).
 - Test: `HandwritingRecognitionTests` in bảng độ chính xác từng ký tự (dữ liệu nhiễu: xoay ±10°, co 0.85–1.15,
-  rung, đổi thứ tự/hướng nét). Kết quả hiện tại: in hoa 96.8%, thường+Việt 98.2%, số 100%, hình 90.7%.
+  rung, đổi thứ tự/hướng nét). Kết quả hiện tại: in hoa 95.7% (33 chữ, gồm Ă Â Đ Ê Ô Ơ Ư; Ă/Â hay nhầm nhau),
+  thường+Việt 98.2%, số 100%, hình 93.1% (30 hình: thêm bình hành, nửa tròn, dấu bằng, tia chớp, xoắn ốc, gợn sóng, ziczac,
+  vô cực, mặt cười, ngôi nhà, con cá, mặt trời).
 - Kiểm tra ngoài Editor: runner reflection (scratchpad) nạp UnityEngine.CoreModule dưới .NET 6 của Unity — chỉ chạy
   được code không gọi API native (không Application.persistentDataPath, Debug.Log...).
 
@@ -192,7 +197,7 @@ CNN tự train chấm thắng thua (phía server).
 - `ml/categories.json`: 40 đề {id, en, vi, emoji}. `python -m quickdraw_ml download|train|evaluate|export|golden|all`.
 - **Rasterizer duy nhất** `ml/quickdraw_ml/rasterizer.py` (28x28, pad 2, nét 1.6 px, y xuống) ↔ C# `DrawingRasterizer` ↔
   ai-service; file golden `ml/golden/rasterizer_golden.txt` (Python test + C# test + ai-service test).
-- SketchCNN 3 conv (~0.4M tham số), train đủ nét + dang dở (30–100% nét), augmentation nhẹ. Kết quả: test top-1 92.8%,
+- SketchCNN 3 conv (~0.4M tham số), train đủ nét + dang dở (30–100% nét), augmentation nhẹ. Kết quả: test top-1 92.8% (lần 2 có nét vẽ tay: 93.2%, vẽ tay 91.3%),
   top-3 98.4%, dang dở top-1 83.2% (`ml/notes/TRAINING_NOTES.md`). ONNX opset 15, `input` [1,1,28,28] → `probs` [1,40].
 - `bot_strokes/<id>.json`: 200 bức vẽ thật + confidence + thời gian tự sinh. `ml/scripts/copy_to_targets.sh` chép sang
   `Assets/StreamingAssets/AI/` (bot rút gọn 30/đề, định dạng {x,y,t}, tọa độ 0..1000), `Assets/AI/model.onnx`,
@@ -574,7 +579,7 @@ Chỉ đổi lớp UI/visual, logic game giữ nguyên. UI vẫn là prefab sinh
 - Chọn màn: bản đồ trạm lượn sin (LevelCard = CandyCircle + Preview + NumberBadge + Star0..2 + Lock), chấm đường đi, Bi ở trạm hiện tại.
 - Màn chơi: HUD trong suốt (Về · Bi + PromptBubble đề bài · Xem mẫu/✓/Hoàn tác/Làm lại(giữ)/Âm thanh), kết quả thẻ 1240×800:
   sao bay vào (OutBounce + nốt), lời khen Rainbow, Bi, "Chơi tiếp" (to) / "Chơi lại" / "Bản đồ".
-- Tự do: hộp bút sáp trái (Menu, "…" ngăn MoreTools, Crayon0..7 bút chọn nhô ra, Undo, Clear giữ 1s).
+- Tự do: hộp bút sáp trái (Menu, "…" ngăn MoreTools, Crayon0..7 bút chọn nhô ra, Palette → bảng 60 màu, Undo, Clear giữ 1s).
 - AI đoán / Thách đấu: viên đề bài, đồng hồ vòng (xanh → vàng ≤10s → đỏ ≤5s, nhịp đập), thẻ AI đoán trắng, khung đối thủ;
   kết quả hai bục + vương miện (`ShowResult(..., winner)`). Sảnh: thẻ nút viên kẹo, tìm bạn = radar quét + avatar bay vòng.
 - Cài đặt: hàng biểu tượng tròn + KidToggle / nút chọn. Tài khoản: nền trời, bảng trắng, Bi cạnh bảng; Splash: Bi vẽ ra logo
@@ -588,3 +593,176 @@ Chỉ đổi lớp UI/visual, logic game giữ nguyên. UI vẫn là prefab sinh
 - Xem trước sprite ngoài Unity: chương trình scratchpad `artprev` gọi KidArt/MascotArt/AvatarArt.Paint → PNG.
 - ScreenshotRunner chờ ~1 s/màn (Splash 2.4 s, kết quả 2.2 s) cho hiệu ứng xong; `AIRDRAW_SHOT_DEVICES` lọc độ phân giải;
   test ScreenshotCapture có `[Timeout(1200000)]`.
+
+## Khung camera + cử chỉ chụm (sau v6)
+- Vẽ = CHỤM đầu ngón cái + đầu ngón trỏ (gesture_logic.is_pinching / GestureClassifier.IsPinching, ngưỡng trễ 0.33/0.45 cỡ tay,
+  ngón trỏ không quặp sát gốc > 0.2 — bàn tay khép vẫn nhận); chỉ giơ ngón trỏ = hover (di chuyển). Nguồn truyền cử chỉ đang giữ vào Classify(lm, prev).
+- `CameraPreviewUI` (prefab CameraPreviewScreen, UICanvas, góc dưới phải): hình webcam lật gương (RawImage uv), chấm 21 khớp
+  (đầu cái + trỏ màu theo cử chỉ), câu nhắc trạng thái; chạm → thu nhỏ thành nút tròn. Hiện khi chế độ Camera (điện thoại: khác
+  Chạm) và nguồn là InferenceHandSource; đăng ký làm vùng che PlayArea; `BottomRightReserve` → menu đẩy cột nút phụ lên.
+- PlayArea: ô ở GÓC (cách 2 mép < 6%) khoét phía mất ít diện tích hơn.
+- InferenceHandSource: lỗi tạm (camera chưa trả hình / không thấy camera) → tự thử lại mỗi 3 s (≤ 20 lần); công khai Feed,
+  HandLandmarks(k), HandGesture(k), RotationAngle, VerticallyMirrored.
+- Cài đặt mở thẳng khi bấm ⚙ (đã bỏ cổng phụ huynh theo yêu cầu; tạo tài khoản cũng bỏ câu đố — xem mục "Ảnh đại diện tải lên + ô Bố mẹ đồng ý").
+- Chụm khi bàn tay khép: INDEX_REACH 0.2 (trước 0.5) — chỉ loại ngón trỏ quặp sát gốc.
+- Chống nhấp nháy bàn tay (AI trong app): ngưỡng có tay khi bám theo `GameConfig.HandTrackPresence` 0.35 (phát hiện vẫn 0.5);
+  mất tay < `HandLostHold` 0.25 s → giữ nguyên tay + cử chỉ; điểm khớp làm mượt theo mã tay (EMA thích nghi 0.45–1);
+  GestureStabilizer(required, drawEnter 2, drawExit 6) — cả bản Python (draw_enter/draw_exit); BlazeHandTracker dùng lại mã tay
+  khi bắt lại gần chỗ cũ trong 15 khung; HandSlotAssigner KHÔNG còn coi "đổi mã cùng chỗ" là tay mới (nối nét tiếp).
+
+## Tăng độ chính xác nhận dạng nét vẽ tay (CNN + $P)
+- `Shapes/StrokeCleaner` = `ml/quickdraw_ml/cleaning.py` (golden `ml/golden/cleaning_golden.txt`, test C# + pytest): nối nét đứt,
+  bỏ chấm lạc, lấy mẫu đều + làm mượt, cắt móc đầu/cuối nét, RDP. Dùng trong `DrawingClassifier` (mọi suy luận CNN: AI đoán,
+  Tự do, Thách đấu, AR), `RecognitionPipeline.Recognize` (`CleanInput`, nét chuẩn đặt theo khung bao nét đã làm sạch) và
+  ai-service `OnnxScorer` (Dockerfile COPY thêm cleaning.py). Đổi tham số → sửa CẢ HAI bản + `golden.write_cleaning` + train lại.
+- `ml/quickdraw_ml/handnoise.py`: giả lập nét vẽ tay (rung, lệch chậm, móc, thả ngón trễ, đứt nét, chấm lạc) → augmentation
+  (dataset 4 mẫu/bức, cache `dataset_<N>_hand.npz`) + `python -m quickdraw_ml.evaluate_hand`. Vẽ tay top-1 77.3% → 91.3%.
+- AiLiveGuess: phân vân → "AI đoán: mèo hay chó?". $P nét vẽ tay 90.7% → 94.3%.
+
+## Bảng màu đầy đủ (Tự do)
+- Hộp bút: nút tròn "Palette" (biểu tượng bảng màu, trên Hoàn tác/Xóa hết) mở section `ColorPalette` (cạnh phải hộp bút):
+  `GameConfig.FullPalette` 60 màu = 12 sắc độ × 4 hàng (pastel → đậm, HSV) + hàng trung tính (trắng, 3 xám, đen, 6 màu da/nâu,
+  be); ô `Swatch<i>` tròn kẹo dẻo, tự co theo màn (72–110 đv), nút `CloseButton`. Chọn → `ToolbarUI.CustomColorSelected(Color)`
+  → `DrawingManager.CurrentColor`; nút Palette mang màu vừa chọn; chọn lại bút sáp → bỏ chọn. `SetColorPanelOpen(bool)`.
+- Test PlayMode `ColorPaletteTests`; ScreenshotRunner có màn "ColorPalette" (bảng đang mở).
+
+## Nhận dạng nét đứt / chưa khép / viết liền (Tự do)
+- `RecognitionPipeline.ChainStrokes`: nhiều nét có đầu mút gần nhau (< `GameConfig.ChainGapRatio` 0.18 × cạnh lớn, được đảo chiều)
+  nối thành MỘT đường → ShapeRecognizer hình học (hình vẽ đứt nét vẫn thành vuông/tròn/tam giác…). Tắt: `ChainGeometry = false`.
+- Mẫu $P viết liền nét (`Joined(g.Strokes)`, cờ static `JoinedTemplates`) cho chữ/hình nhiều nét — bé không thả ngón giữa các nét.
+- `ClearWinner`: điểm ≥ `PDollarAcceptLow` 0.66 và bỏ xa ứng viên khác nhóm dễ nhầm ≥ `PDollarAcceptMargin` 0.06 → vẫn nhận
+  (`AcceptByMargin`).
+- Gom nhóm nét theo thời gian + vị trí (`FreeDrawMode.SameGroup/NearGroup`): ≤ 1.5 s cùng nhóm; ≤ `StrokeGroupMaxTimeout` 4 s nếu
+  nét mới bắt đầu trong khung bao nhóm nới `StrokeGroupNearRatio` 0.35 → cùng nhóm (viết chậm bằng tay trên không không bị tách chữ).
+- Đo (giả lập, 4 mẫu/ký tự): hình đứt nét 86.7% → 90.0%, chữ viết liền 81.9% → 88.8%; nét thường giữ nguyên ~94%.
+  Test `BrokenShapes_And_ConnectedLetters_Improve`, `ChainStrokes_JoinsBrokenSquare_AndRejectsFarStrokes`.
+
+## Sửa AR màn hình vàng (iPhone)
+- Nguyên nhân: `Assets/Settings/AR_UniversalRenderer.asset` chưa từng được tạo — `ArConfigurator` tìm URP Asset ở
+  `GraphicsSettings.defaultRenderPipeline` (rỗng; dự án gán URP trong Quality Settings) nên bỏ qua bước renderer → camera AR
+  dùng Renderer2D, không vẽ ảnh camera. Đã sửa (tìm cả QualitySettings / currentRenderPipeline / FindAssets) và chạy lại:
+  URP có renderer #1 = AR_UniversalRenderer (ARBackgroundRendererFeature); thêm loader ARCore (Android) + XR Simulation
+  (Standalone) vốn đang rỗng; ARCore/ARKit requirement = Optional.
+- Chạm không đặt được: chỉ chặn khi chạm trúng NÚT (`OverButton`: DwellButton.AnyContains / raycast trúng con DwellButton), raycast
+  PlaneWithinPolygon → PlaneWithinInfinity|PlaneEstimated → không có mặt phẳng thì đặt lơ lửng 0.6 m trước camera (`FloatingPose`) + toast.
+  Câu nhắc đổi khi đã thấy mặt phẳng; lưới mặt phẳng dùng Sprites/Default (trong suốt). Nút AR gọn: cạnh Clamp(MinTouch, 84, 104).
+
+## Cục tẩy + ảnh nền (Tự do)
+- `Drawing/StrokeEraser` (hàm thuần): đầu tẩy tròn r quét theo đoạn a→b (khung trước → khung này); nét bị chạm → chia nhỏ đoạn
+  gần đầu tẩy (bước r/4) → bỏ điểm trong vùng tẩy → các khúc ≥ 2 điểm (null = không chạm). `DrawingManager.Eraser` (cử chỉ vẽ = tẩy,
+  r = `EraserRadius` + nửa độ dày nét; `GameConfig.EraserRadii` theo nút Độ dày); mỗi lần chạm-kéo-thả = một `EraseOp` (snapshot nét
+  gốc + khúc mới) → `Undo` khôi phục; thứ tự theo `Stroke.Serial` (nét tạo sau lần tẩy bị hoàn tác trước). `EraseSegment/EndErase` công khai.
+- ToolbarUI: nút tròn `Eraser` (cam, cạnh `Palette` phía trên Hoàn tác/Xóa hết, `EraserClicked`, `SetEraserSelected`); chọn bút sáp /
+  màu → tắt tẩy. FreeDrawMode vẽ vòng `EraserRing` bám con trỏ.
+- `Drawing/DrawingBackground` (sorting −49: giấy −50, băng dính −48): mẫu vẽ bằng code (`Presets`: none, grid, lines, dots, sky, sea,
+  meadow, night — `Paint` C# thuần, sinh đúng tỉ lệ ContentRect) hoặc "photo" (LocalStore.Root/Backgrounds/photo.*, hiển thị cover).
+  `GameSettings.freeBackground`. Chỉ hiện ở Tự do; PNG lưu kèm nền. Ngăn "…" → nút `Background` (biểu tượng "image") → section
+  `BackgroundPicker` (`Bg_<id>` ảnh xem trước "Thumb" + `Bg_photo`, `BackgroundSelected` / `PhotoRequested`).
+- `Core/NativeImagePicker`: iOS `Assets/Plugins/iOS/VcctImagePicker.mm` (UIImagePickerController popover, không cần quyền Ảnh),
+  Android `Assets/Plugins/Android/VcctImagePicker.java` (Fragment ẩn + ACTION_GET_CONTENT), Editor OpenFilePanel. Plugin thu nhỏ
+  cạnh dài ≤ 2048, xoay theo EXIF, ghi JPEG tạm → UnitySendMessage("VcctImagePicker", "OnPicked", path | "").
+- Test: EditMode `StrokeEraserTests` (6), PlayMode `EraserBackgroundTests` (2).
+- Cỡ cục tẩy: `GameConfig.EraserRadii` 4 cỡ (0.12/0.25/0.45/0.75), `GameSettings.eraserSize`; bấm Cục tẩy (đang tắt) → bật + mở section
+  `EraserSizes` (ô `EraserSize<i>` chấm mực to dần, cạnh phải hộp bút ngang nút Cục tẩy); bắt đầu tẩy / chọn cỡ → bảng đóng; bấm lại → tắt tẩy.
+  Nút Độ dày không còn đổi cỡ tẩy. `FreeDrawMode.SetEraserSize`.
+- AR cử chỉ (ArExhibit): CHẠM 2 LẦN chỗ trống (≤ 0.4 s, gần nhau) = đặt bức vẽ; chạm 1 lần vào bức vẽ = chọn (vòng xanh `SelectRing` + nảy);
+  kéo bức vẽ = di chuyển trên mặt phẳng ngang tại chân nó (`GroundPoint`, giữ khoảng lệch); 2 ngón = chụm phóng to + xoay (bức đang chọn,
+  chưa chọn → bức gần giữa hai ngón). `PickPlaced` theo cỡ bức vẽ chiếu ra màn hình. Chạm 1 lần chỗ trống khi chưa đặt gì → toast hướng dẫn.
+- Bấm ra ngoài = đóng (Tự do): ToolbarUI có lớp `Backdrop` trong suốt (con đầu tiên, dưới hộp bút) bật khi ngăn "…" / Bảng màu / Ảnh nền
+  mở; chạm (EventSystem UIBackdrop / InputCompat.PointerDown) hoặc bắt đầu chụm tay lên nó → `CloseAllPopups()`; vì là UI nên cú chạm đó
+  không vẽ chấm. Bảng cỡ tẩy không dùng Backdrop (chạm ra ngoài = tẩy luôn, bảng tự thu). `AnyPopupOpen`. Test `Popups_CloseWhenTappingOutside`.
+
+## Nắn hình góc bo tròn (ShapeRecognizer.CornerPolygon)
+- Lỗi: vẽ tay góc bo tròn / cạnh hơi cong → RDP tách 1 góc thành 2 đỉnh, hình vuông CV bán kính ~0.12 < CircleMaxCV → tam giác ra
+  tứ giác/giọt nước (52% đúng), vuông ra tròn (24%). Bộ dò góc theo độ cong: góc rẽ θ (vòng làm mượt ±2), cộng dồn cửa sổ ±n/16,
+  đỉnh cách nhau ≥ n/10, ngưỡng max(30°, 0.4·đỉnh lớn nhất); 3–4 góc + `sideTurn` (độ cong ở 60% giữa cạnh / tổng) <
+  `GameConfig.PolygonSideTurnMax` 0.3 + hình lồi (Σ|θ| ≤ 1.35·|Σθ|, loại chữ T/Y/N viết liền) → đa giác; đỉnh = giao các đường PCA của
+  khúc giữa cạnh. RDP khớp tốt và không tách góc (cạnh ngắn nhất ≥ 30% cạnh dài) → dùng RDP. `ShapeResult.CornerPolygon` → $P chỉ được
+  thay bằng `S:diamond` / `S:parallelogram` (không bao giờ giọt nước/đám mây/chữ o).
+- Đo (vẽ tay góc tròn, 300 mẫu): tam giác 52→91%, vuông 24→93%, chữ nhật 88→93%, tròn/ellipse giữ nguyên; bộ chung Hình 93.9→96.1%,
+  đứt nét 88.3→90.6%, viết liền 92.2→94.4%; chữ viết liền (Cả hai) 88.8→87.9%. Test `RoundedShapeTests` (3).
+
+## Ảnh đại diện tải lên + ô "Bố mẹ đồng ý"
+- `Account/AvatarPhoto`: ô cuối lưới avatar `Avatar_photo` (biểu tượng "image", lưới 6 cột) → NativeImagePicker → `LoadCircle` (cắt vuông giữa
+  ảnh, 256×256 song tuyến, khoét tròn khử răng cưa — `CircleCrop` hàm thuần, test `AvatarPhotoTests`) → PNG `LocalStore.Root/Avatars/<userId>.png`.
+  CHỈ trên máy (máy chủ vẫn giữ avatar con vật AVATARS → đối thủ/máy khác thấy con vật); chọn con vật = xóa ảnh; xóa tài khoản xóa ảnh.
+  `AvatarIcons.Current(p)/CurrentColor(p)` (menu, Hồ sơ); `AvatarPhoto.Changed` → AccountFlow làm mới viên hồ sơ. Màn Tạo tài khoản giữ
+  ảnh tạm (`_pendingPhoto`) và lưu sau khi có user id mới.
+- Tạo / liên kết tài khoản: bỏ câu đố phép nhân (InputDialog.ShowParentGate); thay bằng dòng `PrivacyCheckButton` (cả dòng bấm được) có ô vuông
+  `CheckBox` (sprite KidArt "CheckBox") → tích = ô xanh lá + `Tick` (icon "check"); chưa tích → lỗi, không gửi. Server vẫn nhận `parent_ok`.
+  `RegisterUI.Consent`. ScreenshotRunner thêm "RegisterConsent".
+
+## Trang chủ thẻ lớn + lưới, Tô màu, Kiểm tra
+- Menu (`MainMenuUI`): (bản thẻ lớn + lưới đã bỏ theo yêu cầu — xem mục "Trang chủ đảo nổi xếp vòm" bên dưới). Thêm **Kiểm tra** `Mode_Quiz`.
+- Tô màu (Tự do): `Drawing/FloodFill` (thuần: lưới 640 ô cạnh dài theo khung camera, rào = nét bán kính nửa độ dày + `GameConfig.FillGapClose`
+  0.1 → khe &lt; 0.2 tự bịt, BFS 4 hướng trong `PlayArea.ContentRect`, nở ngược `grow` ô vào rào để màu lấp dưới nét, chạm trúng nét →
+  `NearestFree`) + `Drawing/FillLayer` (1 texture, sorting = nét − 1, bản ghi đổi pixel). `DrawingManager.Filler` / `FillAt` / `HasFill` /
+  sự kiện `Filled`; FillOp có Stamp = ++_serial (EraseOp cũng ++_serial) → Hoàn tác theo thứ tự với nét; cục tẩy xóa cả màu tô (EraseOp.Fill).
+  Nút `Fill` (icon "bucket", xanh lá) hàng trên Hoàn tác cạnh Cục tẩy, Bảng màu lên hàng trên nữa. (Đã đổi: chọn bút sáp = về vẽ — xem mục "Tô màu có bảng màu tô riêng".) Tô ↔ tẩy loại trừ.
+- Kiểm tra: `GameFlow.StartQuiz` → `KidPlayController.PickQuizLevels` (màn ≥ 1 sao, trộn chủ đề, `GameConfig.QuizQuestions` 5) → `StartQuiz`;
+  chưa qua màn nào → ToastHub, ở lại menu. Trong bài: không nét mờ, ẩn DemoButton, `PlayUI.SampleCard` (thẻ "Hình mẫu" góc dưới trái, vùng che
+  PlayArea); ✓ → `StrokeJudge.JudgeQuiz` (FitToTargets: cạnh dài ↔ cạnh dài, tâm ↔ tâm; `QuizTolerance/Coverage/Precision` 0.1/0.7/0.65)
+  HOẶC nhận dạng (Both) cùng nhóm với TargetId → đúng; mỗi câu chấm 1 lần, hiện nét mẫu thật 1.3–2 s rồi câu sau; kết quả `QuizStars`
+  (5/5 → 3★, ≥60% → 2★, ≥1 → 1★), KHÔNG ghi tiến độ. Về / Bản đồ / ESC → menu, Chơi lại → bài mới (`QuizExit`/`QuizRestart`).
+- Test: EditMode `FillAndQuizTests` (7), PlayMode `FillQuizMenuTests` (2). ScreenshotRunner thêm "FreeDrawFill", "Quiz".
+
+## Trang chủ đảo nổi xếp vòm, Tô màu bật/tắt + Không màu, Thách đấu có cục tẩy / hình mẫu / tìm trận đếm lên
+- Menu: hiệu ứng đảo nổi (`StartFloating`: CẢ hòn đảo — mọi con của nút — bồng bềnh lên xuống ~4.5% cỡ đảo, chu kỳ 3.2–3.9 s lệch pha;
+  bong bóng + biểu tượng biên độ ×1.35 trễ nhịp; vị trí gốc lưu `_floatHome`) chạy cả lần hiện ĐẦU TIÊN
+  (`_entered` — root prefab vốn đã bật nên trước đây `SetVisible` bỏ qua hiệu ứng). Quay lại kiểu ĐẢO NỔI (`StyleIsland`: nền trong suốt, Island + Bubble màu + LabelPill; `Primary` = có con "Island") nhưng xếp lại:
+  màn rộng → MỘT HÀNG hình vòm (Vẽ tự do, Kiểm tra | **Bé tập vẽ** to 1.4×, sát trên | Thách đấu, AR; đảo ngoài thấp nhất), đảo nhỏ ≤ 340,
+  khe 56 (không trải kín màn); màn vuông (iPad) → Bé tập vẽ giữa trên + hàng dưới. Dải dưới cao max(`MascotHeight` 180, nút + 50): Bi +
+  bong bóng trái, mục phụ = nút tròn có chữ mực bên dưới xếp ngang bên phải (khung camera → dồn sang sau Bi, ẩn bong bóng).
+- Tô màu: nút `Fill` TẮT = trắng (thùng sơn mực), BẬT = mang màu đang tô (`ToolbarUI.SetFillColor`) + nảy (trước đây xanh lá trùng màu
+  Selected → không thấy đổi). Bảng màu có `NoColorButton` "Không màu" (icon `no_color`) → `DrawingManager.FillErase` + tự bật tô: chạm vùng =
+  XÓA màu tô cả vùng (`FillLayer.Paint` màu a = 0), hoàn tác được; nút Bảng màu hiện gạch chéo. Chọn bút / ô màu hoặc tắt tô → bỏ Không màu
+  (`ToolbarUI.ClearNoColor`).
+- Thách đấu: hai nút công cụ `PenButton` (Bút) + `EraserButton` (Tẩy) trái đồng hồ, chỉ hiện ở Thách đấu — bấm Bút = vẽ, bấm Tẩy = tẩy (KHÔNG
+  bật/tắt bằng bấm 2 lần), nút đang dùng xanh lá; bấm Tẩy mở section `DuelEraserSizes` (4 ô `EraserSize<i>`, cỡ chung `GameSettings.eraserSize`),
+  chọn cỡ / bắt đầu tẩy → bảng đóng; vòng `DuelEraserRing` bám con trỏ. `DuelController.SetEraser/SetEraserSize`; tẩy làm đổi chỉ số nét →
+  `_resync`: lần gửi kế tiếp `SendClear` rồi gửi lại toàn bộ nét. Thẻ `SampleCard` "Hình mẫu" góc dưới trái (vùng che PlayArea): ẢNH MINH HỌA MÀU
+  `Resources/AI/Samples/<id>.png` (Noto Emoji Apache-2.0, 40 đề, RawImage `SamplePhoto`); thiếu ảnh → bức vẽ bot `PickAsync(id, "hard")`.
+- Tìm trận: màn hình ĐẾM LÊN "Đang tìm bạn… Ns" từ 1 (`DuelLobbyUI.SearchSeconds`, vòng cung quay, không báo còn bao lâu); ngầm chọn mốc
+  `GameConfig.RandomBotWait()` ∈ [`MatchmakingBotMin` 10, `MatchmakingBotMax` 20] s (thay `MatchmakingWaitSeconds` cố định) → matchmaker chờ
+  người thật tới mốc, hết mốc → find_bot_match. Bot offline cũng đợi tới mốc; nút "Đấu với bot" đợi 1.5–3.5 s (`OfflineSearchMin/Max`).
+- Bảng xếp hạng = TÊN TÀI KHOẢN: client tra `GetUsersAsync` → DisplayName (cả bản ghi cũ lưu username, đổi tên cập nhật ngay; dòng của mình
+  dùng `AccountService.Profile.displayName`); server `applyRank` ghi `displayName`.
+- Test: PlayMode `FillQuizMenuTests` (nút Tô màu đổi màu, Không màu xóa + hoàn tác), `DuelSearchTests` (đếm lên, ghép bot sau mốc, cục tẩy,
+  hình mẫu); EditMode `DuelSearchTimingTests`. ScreenshotRunner: "Duel" có hình mẫu + cục tẩy, thêm "DuelSearching".
+
+## Kiểm tra thiết kế lại: chuyển câu tới / lui, Bút · Tẩy (4 cỡ) · 8 màu
+- `PlayUI` (chỉ khi làm bài kiểm tra, `SetQuizMode`): cột `QuizTools` bên phải (PenButton, EraserButton, Color0..7 = `GameConfig.Palette`,
+  ô đang chọn có vòng `SelectRing`), bảng `QuizEraserSizes` (EraserSize0..3) bật ra bên trái cột; thanh `QuizNav` dưới giữa: PrevButton ·
+  Dot0..n−1 (trắng = chưa chấm, xanh = đúng, cam = chưa đúng, câu đang làm có vòng tím; bấm để nhảy) · NextQuestionButton, `SubmitButton`
+  "Nộp bài" hiện khi đã chấm hết. Cả hai là vùng che PlayArea (GameScene).
+- `KidPlayController`: `QuizAnswer` mỗi câu (nét theo tọa độ thiết kế của màn qua `_placement.Inverse`, màu, độ dày, Result −1/0/1, Score);
+  `GoToQuestion(i)` lưu bài câu hiện tại rồi `BeginLevel` câu i (khôi phục nét). ✓ chấm (chấm lại được) → hiện mẫu 1.3–2 s → câu CHƯA chấm
+  kế tiếp; hết → ở lại, hiện "Nộp bài" → `FinishQuiz` (sao theo `QuizCorrect`). Nút Làm lại (giữ) = xóa câu này (về chưa chấm); ở bảng kết
+  quả = bài mới. Màu chọn giữ cho các câu sau; chọn màu → về Bút. Không chuyển câu khi đang hiện đáp án.
+- `Drawing/EraserCursor`: vòng đầu tẩy bám con trỏ dùng chung (Thách đấu, Kiểm tra).
+- Test: `FillQuizMenuTests.Quiz_…` thêm Tẩy + cỡ, Bút, màu, câu trước / bấm chấm số câu (bài vẽ từng câu được giữ).
+
+## Tô màu có bảng màu tô riêng (Tự do)
+- Bấm nút `Fill` → bật tô + mở section `FillPalette` ("Màu tô": `NoColorButton` "Không màu" + `FillSwatch0..59` = `GameConfig.FullPalette`);
+  đang tô bấm lại = mở/đóng bảng. Chọn ô → `ToolbarUI.FillColorSelected` → `DrawingManager.FillColor` (RIÊNG với màu bút `CurrentColor`),
+  nút Tô màu mang màu đó. "Không màu" chuyển từ Bảng màu bút sang đây.
+- Chọn BÚT (bút sáp `Crayon<i>` / ô Bảng màu bút) = về VẼ: `FreeDrawMode.SetColor` tắt tô (+ đóng bảng màu tô, bỏ Không màu) và cục tẩy.
+- Biểu tượng `bucket` vẽ lại: thùng sơn nghiêng có quai + vành, dòng sơn chảy ra + giọt + vũng sơn (dễ nhận ra hơn).
+
+## Hướng dẫn dùng camera khi chọn Camera trong Cài đặt
+- `SettingsUI.CameraChosen` (Điều khiển đổi SANG Camera từ chế độ khác) → GameScene gọi `OnboardingUI.ShowCameraGuide()`: cùng màn
+  Onboarding (Bi + bong bóng biểu tượng) nhưng 4 trang `OnboardingUI.CameraPages` — đặt máy/khoảng cách/ánh sáng + khung camera góc,
+  chụm để vẽ, ngón trỏ di chuyển + giữ 1 s trên nút để bấm, xòe tay xóa hết / giữ yên để nắn; nút cuối "Thử ngay!". Không đổi
+  `onboardingDone`; đóng xong về lại Cài đặt. Test `MenuNavigationTests.Settings_ChooseCamera_ShowsCameraGuide`.
+
+## Gộp code trùng (refactor, không đổi hành vi)
+- Hình học nét: `StrokeMath.BoundsOf(strokes, empty)` + `StrokeMath.FitToBounds` (thay bản riêng ở RecognitionPipeline — giờ chỉ chuyển
+  tiếp —, StrokeJudge, StrokeFont.Glyph.Bounds, LevelDefinition.Bounds); `StrokeMath.Centroid/PathLength/DistancePointSegment` thay bản chép
+  ở StrokeJudge, PDollarRecognizer, StrokeEraser.PointSegment (giữ tên, chuyển tiếp). KHÔNG gộp StrokeCleaner / DrawingRasterizer (port 1:1 Python).
+- UI: `KidUI.Swatch` (ô tròn kẹo dẻo không chữ), `KidUI.EraserSizePanel` (bảng cỡ tẩy dùng chung Tự do / Thách đấu / Kiểm tra),
+  `ToolbarUI.BuildPalettePanel` (bảng màu bút + bảng màu tô), `UIFactory.Untheme(c)` (thay 56 dòng ThemedGraphic → None),
+  `SoundToggle` (component nút âm thanh: menu + HUD), `DrawingManager.SetEraserSize(idx, save)`, `Drawing/EraserCursor` cho cả Tự do,
+  `RenderUtil.ReadPng(rt)` (PngExporter + ScreenshotRunner), SceneGenerator dùng `UIFactory.CreateCanvas`.
+- Test: `UiTestUtil.Click(Transform)`; MenuNavigationTests bỏ bản chép Find/WaitUntil/ClickAt/Click (giữ `Active` nghiêm — báo lỗi khi sai đường dẫn).
+- Chưa gộp (rủi ro đổi prefab / hành vi): khung màn hình bầu trời + hộp thoại modal, khung kết quả/top bar PlayUI ↔ TimedDrawUI, bộ đệm
+  sprite vẽ bằng code (KidArt/MascotArt/AvatarArt/IconFactory), Fraction viết tay, nút Back góc, đọc file golden trong test.

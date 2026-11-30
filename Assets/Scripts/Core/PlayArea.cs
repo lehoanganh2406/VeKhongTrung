@@ -80,6 +80,15 @@ namespace VeCuChiTay.Core
                 // → chỉ xét mép trái/phải. Trước đây dải ngang chạm cả mép trái nên bị coi là "cột trái" → khoét hết bề ngang.
                 if (r.width >= safePx.width * 0.9f) m = Mathf.Min(db, dt);
                 else if (r.height >= safePx.height * 0.9f) m = Mathf.Min(dl, dr);
+                else if (Mathf.Min(dl, dr) <= safePx.width * 0.06f && Mathf.Min(db, dt) <= safePx.height * 0.06f)
+                    // Ô ở GÓC (khung camera): khoét phía mất ít diện tích hơn (dải dọc nếu ô hẹp so với bề ngang)
+                {
+                    bool side = r.width / safePx.width <= r.height / safePx.height;
+                    if (side) { if (dl <= dr) left = Mathf.Max(left, r.xMax - safePx.xMin); else right = Mathf.Max(right, safePx.xMax - r.xMin); }
+                    else if (db <= dt) bottom = Mathf.Max(bottom, r.yMax - safePx.yMin);
+                    else top = Mathf.Max(top, safePx.yMax - r.yMin);
+                    continue;
+                }
                 // Panel "ôm" mép gần nhất → khoét phần đó khỏi vùng nội dung
                 if (m == dt && r.width >= safePx.width * 0.9f) top = Mathf.Max(top, safePx.yMax - r.yMin);
                 else if (m == db && r.width >= safePx.width * 0.9f) bottom = Mathf.Max(bottom, r.yMax - safePx.yMin);

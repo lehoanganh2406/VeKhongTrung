@@ -32,6 +32,7 @@ namespace VeCuChiTay.UI
             "gear", "sound_on", "sound_off", "palette", "width", "clock", "magic", "shape", "letter", "both", "teach",
             "hand", "trophy", "ai", "duel", "cube", "ar", "list", "user",
             "pencil", "eraser", "save", "bolt", "gift", "music_on", "music_off", "motion", "vibrate", "more", "map",
+            "image", "bucket", "quiz", "no_color",
         };
 
         /// <summary>Vẽ biểu tượng ở kích thước bất kỳ (icon app 1024 px) — trắng trên nền trong suốt.</summary>
@@ -242,6 +243,37 @@ namespace VeCuChiTay.UI
                 case "eraser":
                     c.Polygon(V(0.12f, 0.42f), V(0.48f, 0.78f), V(0.9f, 0.36f), V(0.54f, 0f));
                     c.Line(V(0.1f, 0.06f), V(0.9f, 0.06f), t * 0.7f);
+                    break;
+                case "bucket":  // thùng sơn nghiêng ĐỔ SƠN: thân thang + vành + quai, dòng sơn chảy xuống thành giọt + vũng (Tô màu)
+                {
+                    Vector2 ctr = new Vector2(0.4f, 0.56f);
+                    float ang = -32f * Mathf.Deg2Rad, ca = Mathf.Cos(ang), sa = Mathf.Sin(ang);
+                    Vector2 Rt(float x, float y)
+                    {
+                        float dx = x - ctr.x, dy = y - ctr.y;
+                        return V(ctr.x + dx * ca - dy * sa, ctr.y + dx * sa + dy * ca);
+                    }
+                    c.Polygon(Rt(0.18f, 0.76f), Rt(0.62f, 0.76f), Rt(0.55f, 0.3f), Rt(0.25f, 0.3f));   // thân
+                    c.Line(Rt(0.13f, 0.8f), Rt(0.67f, 0.8f), t * 1.15f);                               // vành miệng
+                    c.Arc(Rt(0.4f, 0.8f), 0.2f, -32f, 148f, t * 0.7f);                                 // quai
+                    c.Polyline(t * 1.1f, Rt(0.67f, 0.8f), V(0.84f, 0.48f), V(0.85f, 0.26f));            // dòng sơn
+                    c.Disc(V(0.85f, 0.22f), 0.075f);                                                   // giọt
+                    c.RoundRectFill(V(0.62f, 0.05f), V(0.98f, 0.13f));                                 // vũng sơn
+                    break;
+                }
+                case "quiz":   // tờ bài kiểm tra có dấu tích
+                    c.RoundRectOutline(V(0.18f, 0.08f), V(0.82f, 0.92f), t);
+                    c.Polyline(t * 1.1f, V(0.3f, 0.52f), V(0.45f, 0.36f), V(0.72f, 0.68f));
+                    c.Line(V(0.32f, 0.8f), V(0.68f, 0.8f), t * 0.8f);
+                    break;
+                case "no_color":   // "không màu": vòng tròn có gạch chéo (xóa màu tô)
+                    c.Ring(V(0.5f, 0.5f), 0.34f, t);
+                    c.Line(V(0.27f, 0.27f), V(0.73f, 0.73f), t);
+                    break;
+                case "image":  // khung ảnh: núi + mặt trời (Ảnh nền)
+                    c.RoundRectOutline(V(0.1f, 0.18f), V(0.9f, 0.82f), t);
+                    c.Polygon(V(0.18f, 0.26f), V(0.42f, 0.58f), V(0.58f, 0.38f), V(0.68f, 0.48f), V(0.82f, 0.26f));
+                    c.Disc(V(0.7f, 0.66f), 0.08f);
                     break;
                 case "save":   // đĩa mềm
                     c.Polyline(t, V(0.16f, 0.14f), V(0.16f, 0.86f), V(0.7f, 0.86f), V(0.86f, 0.7f), V(0.86f, 0.14f), V(0.16f, 0.14f));

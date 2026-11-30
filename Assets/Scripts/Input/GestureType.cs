@@ -35,7 +35,7 @@ namespace VeCuChiTay.Inputs
         {
             switch (g)
             {
-                case GestureType.Draw: return "Vẽ (ngón trỏ)";
+                case GestureType.Draw: return "Vẽ (chụm cái + trỏ)";
                 case GestureType.Hover: return "Di chuyển (trỏ + giữa)";
                 case GestureType.Palm: return "Xòe tay";
                 case GestureType.Fist: return "Nắm tay";

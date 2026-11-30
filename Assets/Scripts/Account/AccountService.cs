@@ -289,6 +289,7 @@ namespace VeCuChiTay.Account
         public async Task DeleteAccountAsync()
         {
             await CallAsync("delete_account", "{\"confirm\":\"XOA\"}");
+            AvatarPhoto.Clear(Session != null ? Session.userId : null);
             Forget();
             ClearLocalData();
         }

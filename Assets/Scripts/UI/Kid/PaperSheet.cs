@@ -26,8 +26,9 @@ namespace VeCuChiTay.UI
             p._guide = guide;
             p._paper = p.Sprite("Paper", KidArt.Get("Paper"), -50);
             p._paper.drawMode = SpriteDrawMode.Sliced;
-            p._tapeL = p.Sprite("TapeL", KidArt.Get("Tape"), -49);
-            p._tapeR = p.Sprite("TapeR", KidArt.Get("Tape"), -49);
+            // Băng dính −48: nằm trên ảnh nền Tự do (DrawingBackground −49)
+            p._tapeL = p.Sprite("TapeL", KidArt.Get("Tape"), -48);
+            p._tapeR = p.Sprite("TapeR", KidArt.Get("Tape"), -48);
             p.SetAlpha(0f);
             return p;
         }

@@ -132,6 +132,17 @@ namespace VeCuChiTay.Tests
             ExecuteEvents.Execute(handler, ped, ExecuteEvents.pointerClickHandler);
         }
 
+        /// <summary>Bấm vào object `t` (phải đang hiện) qua EventSystem, chờ 1 khung trước + 2 khung sau.</summary>
+        public static IEnumerator Click(Transform t)
+        {
+            Assert.IsNotNull(t);
+            Assert.IsTrue(t.gameObject.activeInHierarchy, t.name + " đang ẩn");
+            yield return null;
+            ClickAt(UIFactory.ScreenRect((RectTransform)t).center, t.gameObject);
+            yield return null;
+            yield return null;
+        }
+
         public static IEnumerator Click(string path)
         {
             var t = (RectTransform)Find(path);

@@ -42,6 +42,31 @@ namespace VeCuChiTay.AI
             return r;
         }
 
+        /// <summary>
+        /// Làm sạch nét (StrokeCleaner = ml/quickdraw_ml/cleaning.py) — CNN được train trên nét đã làm sạch (có cả nét
+        /// giả lập vẽ tay: rung, móc, đứt nét) nên mọi lần suy luận đều đi qua bước này.
+        /// </summary>
+        public static List<ImageStroke> Clean(IList<ImageStroke> strokes)
+        {
+            var src = new List<List<VeCuChiTay.Shapes.StrokeCleaner.P>>();
+            foreach (var s in strokes)
+            {
+                if (s.X == null || s.X.Length == 0) continue;
+                var l = new List<VeCuChiTay.Shapes.StrokeCleaner.P>(s.X.Length);
+                for (int i = 0; i < s.X.Length; i++) l.Add(new VeCuChiTay.Shapes.StrokeCleaner.P(s.X[i], s.Y[i]));
+                src.Add(l);
+            }
+            var r = new List<ImageStroke>();
+            foreach (var c in VeCuChiTay.Shapes.StrokeCleaner.Clean(src))
+            {
+                var x = new double[c.Count];
+                var y = new double[c.Count];
+                for (int i = 0; i < c.Count; i++) { x[i] = c[i].X; y[i] = c[i].Y; }
+                r.Add(new ImageStroke(x, y));
+            }
+            return r;
+        }
+
         /// <summary>Raster vào mảng float [Size·Size] (hàng 0 = trên). output có thể tái sử dụng (tránh cấp phát).</summary>
         public static float[] Rasterize(IList<ImageStroke> strokes, float[] output = null)
         {

@@ -65,9 +65,12 @@ namespace VeCuChiTay.Account
 
             acc.SessionExpired += msg => { HideAll(); _flow.ShowMainMenu(); welcome.Show(); login.Show(msg); };
             acc.ProfileChanged += RefreshMenuProfile;
+            AvatarPhoto.Changed += RefreshMenuProfile;
             var sync = ProgressSync.Instance;
             if (sync != null) sync.StatusChanged += s => _menu.SetSync(SyncBadge.Describe(s), SyncBadge.ColorOf(s));
         }
+
+        void OnDestroy() => AvatarPhoto.Changed -= RefreshMenuProfile;
 
         void HideAll()
         {
@@ -78,7 +81,7 @@ namespace VeCuChiTay.Account
         {
             var p = _acc.Profile;
             if (p == null) { _menu.SetProfile(IconFactory.Get("user"), UITheme.ButtonNormal, "Bé"); return; }
-            _menu.SetProfile(AvatarIcons.Get(p.avatar), AvatarIcons.ColorOf(p.avatar), p.displayName);
+            _menu.SetProfile(AvatarIcons.Current(p), AvatarIcons.CurrentColor(p), p.displayName);
             if (_profile.Visible) _profile.Refresh();
         }
 
@@ -98,6 +101,7 @@ namespace VeCuChiTay.Account
             if (this == null) return;
             // Hiện logo tối thiểu 0.8 giây cho mượt
             while (Time.realtimeSinceStartup - t0 < 0.8f) await Task.Yield();
+            if (this == null || _splash == null) return;   // dừng Play / đổi scene trong lúc chờ → UI đã bị hủy
             if (r.NeedUpdate) { _splash.Hide(); NeedUpdate?.Invoke(); Started = true; return; }
             _splash.Hide();
             if (r.SignedIn) EnterGame();

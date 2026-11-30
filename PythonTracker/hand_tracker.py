@@ -7,7 +7,7 @@ Mỗi frame gửi một gói JSON tới 127.0.0.1:5052:
   - x, y: đầu ngón trỏ (landmark 8) chuẩn hóa 0..1, ảnh đã lật gương, y đã lật (0 = dưới) — của tay đầu tiên.
   - hands: mọi tay (tối đa --hands, mặc định 2), id 0 = tay trái / 1 = tay phải (handedness MediaPipe).
     Unity dùng tay thứ hai để vẽ bằng HAI TAY ở chế độ Tự do.
-  - gesture: draw | hover | palm | fist | none (chỉ đổi khi ổn định 4 frame).
+  - gesture: draw (chụm ngón cái + trỏ) | hover (giơ ngón trỏ) | palm | fist | none (chỉ đổi khi ổn định 4 frame).
   - ts: thời điểm chụp frame (unix ms) để Unity đo độ trễ.
 
 Chạy:  python hand_tracker.py [--camera 0] [--port 5052] [--margin 0.1] [--hands 2] [--no-window]
@@ -132,8 +132,8 @@ def main():
                 h, w = frame.shape[:2]
                 for k, (hand_lm, hid) in enumerate(zip(all_lm, ids)):
                     lm = hand_lm.landmark
-                    raw = classify(lm)
-                    stab = stabilizers.setdefault(hid, GestureStabilizer(required=args.stable))
+                    stab = stabilizers.setdefault(hid, GestureStabilizer(required=args.stable, draw_enter=2, draw_exit=6))
+                    raw = classify(lm, stab.current)   # ngưỡng trễ khi đang chụm vẽ
                     g = stab.update(raw)
                     tip = lm[8]
                     x = remap_active_area(tip.x, args.margin)

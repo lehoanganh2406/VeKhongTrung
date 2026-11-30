@@ -430,8 +430,8 @@ MonoBehaviour:
   _title: {fileID: 5215388664162532871}
   _text: {fileID: 1839436281612327769}
   _pageText: {fileID: 8347021621701025770}
-  _next: {fileID: 261804407538695027}
-  _skip: {fileID: 6359507318961395912}
+  _next: {fileID: 731156589205615468}
+  _skip: {fileID: 261804407538695027}
 --- !u!1 &3180770188877179933
 GameObject:
   m_ObjectHideFlags: 0
@@ -1274,8 +1274,8 @@ RectTransform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 2124851154687975084}
   - {fileID: 5088895302707461399}
+  - {fileID: 5699562490144814344}
   m_Father: {fileID: 5137528605938045054}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
@@ -1309,7 +1309,7 @@ MonoBehaviour:
   m_ChildScaleWidth: 0
   m_ChildScaleHeight: 0
   m_ReverseArrangement: 0
---- !u!1001 &3261115855523078083
+--- !u!1001 &2649881453200414684
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -1513,26 +1513,21 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 1980463866738467228}
   m_SourcePrefab: {fileID: 100100000, guid: 37ca30386106d4df79779dfaed0ef936, type: 3}
---- !u!114 &261804407538695027 stripped
+--- !u!114 &731156589205615468 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 3378775245235250352, guid: 37ca30386106d4df79779dfaed0ef936, type: 3}
-  m_PrefabInstance: {fileID: 3261115855523078083}
+  m_PrefabInstance: {fileID: 2649881453200414684}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5323702579676566705}
+  m_GameObject: {fileID: 4640429424796441774}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 504f22f765dfb44e6bc90004d9ea3c82, type: 3}
   m_Name: 
   m_EditorClassIdentifier: VeCuChiTay::VeCuChiTay.UI.DwellButton
---- !u!224 &5088895302707461399 stripped
-RectTransform:
-  m_CorrespondingSourceObject: {fileID: 7772839979647034068, guid: 37ca30386106d4df79779dfaed0ef936, type: 3}
-  m_PrefabInstance: {fileID: 3261115855523078083}
-  m_PrefabAsset: {fileID: 0}
---- !u!1 &5323702579676566705 stripped
+--- !u!1 &4640429424796441774 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 7250893108771752818, guid: 37ca30386106d4df79779dfaed0ef936, type: 3}
-  m_PrefabInstance: {fileID: 3261115855523078083}
+  m_PrefabInstance: {fileID: 2649881453200414684}
   m_PrefabAsset: {fileID: 0}
 --- !u!114 &1980463866738467228
 MonoBehaviour:
@@ -1540,7 +1535,7 @@ MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5323702579676566705}
+  m_GameObject: {fileID: 4640429424796441774}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 306cc8c2b49d7114eaa3623786fc2126, type: 3}
@@ -1554,7 +1549,12 @@ MonoBehaviour:
   m_FlexibleWidth: -1
   m_FlexibleHeight: -1
   m_LayoutPriority: 1
---- !u!1001 &8548483113038232696
+--- !u!224 &5699562490144814344 stripped
+RectTransform:
+  m_CorrespondingSourceObject: {fileID: 7772839979647034068, guid: 37ca30386106d4df79779dfaed0ef936, type: 3}
+  m_PrefabInstance: {fileID: 2649881453200414684}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1001 &3261115855523078083
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -1750,10 +1750,26 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 7453296168447782237}
   m_SourcePrefab: {fileID: 100100000, guid: 37ca30386106d4df79779dfaed0ef936, type: 3}
---- !u!1 &1297609284531173130 stripped
+--- !u!114 &261804407538695027 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 3378775245235250352, guid: 37ca30386106d4df79779dfaed0ef936, type: 3}
+  m_PrefabInstance: {fileID: 3261115855523078083}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5323702579676566705}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 504f22f765dfb44e6bc90004d9ea3c82, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: VeCuChiTay::VeCuChiTay.UI.DwellButton
+--- !u!224 &5088895302707461399 stripped
+RectTransform:
+  m_CorrespondingSourceObject: {fileID: 7772839979647034068, guid: 37ca30386106d4df79779dfaed0ef936, type: 3}
+  m_PrefabInstance: {fileID: 3261115855523078083}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &5323702579676566705 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 7250893108771752818, guid: 37ca30386106d4df79779dfaed0ef936, type: 3}
-  m_PrefabInstance: {fileID: 8548483113038232696}
+  m_PrefabInstance: {fileID: 3261115855523078083}
   m_PrefabAsset: {fileID: 0}
 --- !u!114 &7453296168447782237
 MonoBehaviour:
@@ -1761,7 +1777,7 @@ MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1297609284531173130}
+  m_GameObject: {fileID: 5323702579676566705}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 306cc8c2b49d7114eaa3623786fc2126, type: 3}
@@ -1775,19 +1791,3 @@ MonoBehaviour:
   m_FlexibleWidth: -1
   m_FlexibleHeight: -1
   m_LayoutPriority: 1
---- !u!224 &2124851154687975084 stripped
-RectTransform:
-  m_CorrespondingSourceObject: {fileID: 7772839979647034068, guid: 37ca30386106d4df79779dfaed0ef936, type: 3}
-  m_PrefabInstance: {fileID: 8548483113038232696}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &6359507318961395912 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 3378775245235250352, guid: 37ca30386106d4df79779dfaed0ef936, type: 3}
-  m_PrefabInstance: {fileID: 8548483113038232696}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1297609284531173130}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 504f22f765dfb44e6bc90004d9ea3c82, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: VeCuChiTay::VeCuChiTay.UI.DwellButton

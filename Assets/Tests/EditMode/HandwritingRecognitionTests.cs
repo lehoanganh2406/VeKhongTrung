@@ -60,6 +60,84 @@ namespace VeCuChiTay.Tests
             return strokes;
         }
 
+        /// <summary>
+        /// Mẫu "vẽ bằng bàn tay trên không": như Noisy + móc đầu/cuối nét (lúc chụm/thả ngón, 4–8% khung),
+        /// đứt nét (camera mất tay) và chấm lạc — giống ml/quickdraw_ml/handnoise.py.
+        /// </summary>
+        public static List<List<Vector2>> HandNoisy(Glyph g, int seed, float scale = 5f)
+        {
+            var strokes = Noisy(g, seed, scale);
+            var rnd = new System.Random(seed * 31 + 7);
+            float R() => (float)rnd.NextDouble();
+            Rect b = RecognitionPipeline.BoundsOf(strokes);
+            float size = Mathf.Max(b.width, b.height);
+            List<Vector2> Hook(Vector2 p)
+            {
+                float a = R() * 6.2832f, len = size * (0.04f + 0.04f * R());
+                var h = new List<Vector2>();
+                for (int j = 3; j >= 1; j--) h.Add(p + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * len * j / 3f);
+                return h;
+            }
+            var outp = new List<List<Vector2>>();
+            foreach (var st in strokes)
+            {
+                var t = new List<Vector2>(st);
+                if (t.Count > 1 && R() < 0.5f) t.InsertRange(0, Hook(t[0]));
+                if (t.Count > 1 && R() < 0.5f) { var h = Hook(t[t.Count - 1]); h.Reverse(); t.AddRange(h); }
+                if (t.Count > 12 && R() < 0.2f)
+                {
+                    int c = 4 + rnd.Next(t.Count - 9);
+                    outp.Add(t.GetRange(0, c));
+                    t = t.GetRange(c + 1, t.Count - c - 1);
+                }
+                outp.Add(t);
+            }
+            if (R() < 0.15f)
+            {
+                var d = new Vector2(b.xMin + R() * b.width, b.yMin + R() * b.height);
+                outp.Add(new List<Vector2> { d, d + new Vector2(size * 0.005f, 0f) });
+            }
+            return outp;
+        }
+
+    // Nét đứt: mỗi nét bị cắt 1–2 chỗ, bỏ khoảng hở 3–8% khung; nét kín không khép (thiếu 5–12% cuối)
+    public static List<List<Vector2>> Gapped(Glyph g, int seed)
+    {
+        var src = Noisy(g, seed);
+        var rnd = new System.Random(seed * 13 + 5);
+        var b = RecognitionPipeline.BoundsOf(src); float size = Mathf.Max(b.width, b.height);
+        var outp = new List<List<Vector2>>();
+        foreach (var st in src)
+        {
+            var t = new List<Vector2>(st);
+            bool closed = Vector2.Distance(t[0], t[t.Count - 1]) < 0.1f * size;
+            if (closed) { int cut = (int)(t.Count * (0.05 + 0.07 * rnd.NextDouble())); t = t.GetRange(0, t.Count - cut); }
+            int pieces = t.Count > 30 ? 1 + rnd.Next(2) : 0;
+            for (int k = 0; k < pieces && t.Count > 20; k++)
+            {
+                int c = 8 + rnd.Next(t.Count - 16);
+                // bỏ các điểm trong khoảng hở
+                float gap = size * (0.03f + 0.05f * (float)rnd.NextDouble());
+                int e = c; float acc = 0; while (e + 1 < t.Count && acc < gap) { acc += Vector2.Distance(t[e], t[e + 1]); e++; }
+                outp.Add(t.GetRange(0, c));
+                t = t.GetRange(e, t.Count - e);
+            }
+            outp.Add(t);
+        }
+        return outp;
+    }
+    // Không thả ngón giữa các nét: các nét nối liền thành 1 nét (theo thứ tự đã xáo)
+    public static List<List<Vector2>> Connected(Glyph g, int seed)
+    {
+        var src = Noisy(g, seed);
+        var one = new List<Vector2>();
+        foreach (var st in src) one.AddRange(st);
+        return new List<List<Vector2>> { one };
+    }
+
+        static RecognitionPipeline _rawPipe;
+        static RecognitionPipeline RawPipe => _rawPipe ?? (_rawPipe = new RecognitionPipeline(includeCustom: false) { CleanInput = false });
+
         /// <summary>Hash xác định (string.GetHashCode có thể khác nhau giữa các lần chạy).</summary>
         static int StableHash(string s)
         {
@@ -68,8 +146,11 @@ namespace VeCuChiTay.Tests
             return h & 0x7fffffff;
         }
 
-        static (float acc, string table) Evaluate(Func<Glyph, bool> which, RecognizeKind kind)
+        static (float acc, string table) Evaluate(Func<Glyph, bool> which, RecognizeKind kind,
+            RecognitionPipeline pipe = null, Func<Glyph, int, List<List<Vector2>>> gen = null)
         {
+            pipe = pipe ?? Pipe;
+            gen = gen ?? ((g, seed) => Noisy(g, seed));
             var sb = new StringBuilder();
             int total = 0, correct = 0;
             var line = new StringBuilder();
@@ -81,7 +162,7 @@ namespace VeCuChiTay.Tests
                 var wrong = new Dictionary<string, int>();
                 for (int k = 0; k < SamplesPerGlyph; k++)
                 {
-                    var r = Pipe.Recognize(Noisy(g, 1000 + k * 7919 + StableHash(g.Id) % 997), kind);
+                    var r = pipe.Recognize(gen(g, 1000 + k * 7919 + StableHash(g.Id) % 997), kind);
                     if (r.IsRecognized && StrokeFont.AreConfusable(r.Id, g.Id)) ok++;
                     else
                     {
@@ -141,6 +222,83 @@ namespace VeCuChiTay.Tests
             Assert.GreaterOrEqual(acc, 0.85f, table);
         }
 
+        /// <summary>Nét vẽ tay (móc, đứt nét, chấm lạc): làm sạch nét (StrokeCleaner) phải giúp nhận dạng tốt hơn.</summary>
+        [Test, Timeout(900000)]
+        public void HandDrawn_CleaningImprovesAccuracy()
+        {
+            Func<Glyph, int, List<List<Vector2>>> hand = (g, seed) => HandNoisy(g, seed);
+            var (raw, rawTable) = Evaluate(g => true, RecognizeKind.Both, RawPipe, hand);
+            var (clean, cleanTable) = Evaluate(g => true, RecognizeKind.Both, Pipe, hand);
+            Debug.Log($"[Nét vẽ tay] KHÔNG làm sạch: {100f * raw:0.0}%  →  làm sạch: {100f * clean:0.0}%\n" + cleanTable);
+            Assert.Greater(clean, raw, "Không làm sạch:\n" + rawTable + "\nLàm sạch:\n" + cleanTable);
+            Assert.GreaterOrEqual(clean, 0.85f, cleanTable);
+        }
+
+        static float Accuracy(RecognitionPipeline pipe, Func<Glyph, bool> which, RecognizeKind kind,
+            Func<Glyph, int, List<List<Vector2>>> gen, int n = 4)
+        {
+            int tot = 0, ok = 0;
+            foreach (var g in StrokeFont.All)
+            {
+                if (!which(g)) continue;
+                for (int k = 0; k < n; k++)
+                {
+                    var r = pipe.Recognize(gen(g, 1000 + k * 7919 + g.Id.Length * 31), kind);
+                    tot++;
+                    if (r.IsRecognized && StrokeFont.AreConfusable(r.Id, g.Id)) ok++;
+                }
+            }
+            return tot > 0 ? ok / (float)tot : 0f;
+        }
+
+        /// <summary>
+        /// Hình vẽ ĐỨT NÉT / chưa khép kín (nối nét cho hình học) và chữ VIẾT LIỀN không thả ngón (mẫu liền nét + chấp nhận khi
+        /// bỏ xa ứng viên khác): bản đầy đủ phải tốt hơn bản tắt các bước này.
+        /// </summary>
+        [Test, Timeout(900000)]
+        public void BrokenShapes_And_ConnectedLetters_Improve()
+        {
+            RecognitionPipeline.JoinedTemplates = false;
+            var off = new RecognitionPipeline(includeCustom: false) { ChainGeometry = false, AcceptByMargin = false };
+            RecognitionPipeline.JoinedTemplates = true;
+            var on = Pipe;
+            float gapOff = Accuracy(off, g => !g.IsText, RecognizeKind.Shapes, Gapped);
+            float gapOn = Accuracy(on, g => !g.IsText, RecognizeKind.Shapes, Gapped);
+            float conOff = Accuracy(off, g => g.IsText, RecognizeKind.Letters, Connected);
+            float conOn = Accuracy(on, g => g.IsText, RecognizeKind.Letters, Connected);
+            Debug.Log($"[Nét đứt] hình {100f * gapOff:0.0}% → {100f * gapOn:0.0}%   [Viết liền] chữ {100f * conOff:0.0}% → {100f * conOn:0.0}%");
+            Assert.Greater(gapOn, gapOff);
+            Assert.Greater(conOn, conOff);
+            Assert.GreaterOrEqual(gapOn, 0.85f);
+            Assert.GreaterOrEqual(conOn, 0.85f);
+        }
+
+        [Test]
+        public void ChainStrokes_JoinsBrokenSquare_AndRejectsFarStrokes()
+        {
+            var square = new List<List<Vector2>>
+            {
+                new List<Vector2> { new Vector2(0, 0), new Vector2(10, 0), new Vector2(10, 9) },
+                new List<Vector2> { new Vector2(0, 1), new Vector2(0, 10), new Vector2(9, 10) },   // đảo chiều, hở 1 đơn vị
+            };
+            var chain = RecognitionPipeline.ChainStrokes(square);
+            Assert.IsNotNull(chain);
+            Assert.AreEqual(6, chain.Count);
+            var r = Pipe.Recognize(square, RecognizeKind.Shapes);
+            Assert.IsTrue(r.Id == "S:square" || r.Id == "S:rectangle", r.ToString());
+            var far = new List<List<Vector2>> { new List<Vector2> { new Vector2(0, 0), new Vector2(10, 0) },
+                                                new List<Vector2> { new Vector2(0, 8), new Vector2(10, 8) } };
+            Assert.IsNull(RecognitionPipeline.ChainStrokes(far), "hai nét song song không nối thành một đường");
+        }
+
+        [Test]
+        public void StrokeGrouping_NearGroupUsesBounds()
+        {
+            var b = new Rect(0, 0, 4, 4);
+            Assert.IsTrue(VeCuChiTay.Drawing.FreeDrawMode.NearGroup(b, new Vector2(5, 2)));    // nới 0.35 × 4 = 1.4
+            Assert.IsFalse(VeCuChiTay.Drawing.FreeDrawMode.NearGroup(b, new Vector2(7, 2)));
+        }
+
         [Test]
         public void VietnameseAlphabet_IsComplete()
         {
@@ -179,7 +337,8 @@ namespace VeCuChiTay.Tests
             var sample = Noisy(g, 3);
             var r = Pipe.Recognize(sample, RecognizeKind.Letters);
             Assert.AreEqual("U:A", r.Id, r.ToString());
-            Rect u = RecognitionPipeline.BoundsOf(sample), c = RecognitionPipeline.BoundsOf(r.Canonical);
+            // nét chuẩn đặt theo khung bao của nét ĐÃ LÀM SẠCH (móc/chấm lạc không làm phình khung)
+            Rect u = RecognitionPipeline.BoundsOf(StrokeCleaner.Clean(sample)), c = RecognitionPipeline.BoundsOf(r.Canonical);
             Assert.AreEqual(u.center.x, c.center.x, 0.01f);
             Assert.AreEqual(u.center.y, c.center.y, 0.01f);
             Assert.AreEqual(Mathf.Max(u.width, u.height), Mathf.Max(c.width, c.height), 0.01f);

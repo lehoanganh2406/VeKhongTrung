@@ -21,6 +21,8 @@ namespace VeCuChiTay.Drawing
         public string RecognizedAs;
         /// <summary>Thời điểm kết thúc nét (Time.time), dùng để gom nhóm nét.</summary>
         public float EndTime;
+        /// <summary>Số thứ tự tạo nét (DrawingManager) — để Hoàn tác biết nét mới hơn hay lần tẩy mới hơn.</summary>
+        public int Serial;
 
         public bool IsAlive => Line != null;
         public int Count => Points.Count;

@@ -5,6 +5,14 @@ import unittest
 from gesture_logic import GestureStabilizer, build_packet, classify, hand_ids, remap_active_area
 
 
+def make_pinch(others=False):
+    """Chụm: ngón trỏ cong ra trước, đầu ngón cái chạm đầu ngón trỏ; others = 3 ngón còn lại duỗi (dấu OK)."""
+    lm = make_hand(False, False, others, others, others)
+    lm[6], lm[7], lm[8] = (0.44, 0.60), (0.42, 0.54), (0.41, 0.56)
+    lm[3], lm[4] = (0.38, 0.68), (0.40, 0.58)
+    return lm
+
+
 def make_hand(thumb, index, middle, ring, pinky):
     """
     Sinh 21 landmark giả cho bàn tay dựng đứng (cổ tay ở dưới, y ảnh tăng xuống dưới).
@@ -32,9 +40,30 @@ def make_hand(thumb, index, middle, ring, pinky):
 
 
 class ClassifyTests(unittest.TestCase):
-    def test_draw(self):
-        self.assertEqual(classify(make_hand(False, True, False, False, False)), "draw")
-        self.assertEqual(classify(make_hand(True, True, False, False, False)), "draw")
+    def test_draw_is_pinch(self):
+        self.assertEqual(classify(make_pinch()), "draw")
+        self.assertEqual(classify(make_pinch(others=True)), "draw")   # dấu OK cũng vẽ
+
+    def test_pinch_with_closed_hand(self):
+        # Bàn tay khép (các ngón khác nắm), ngón trỏ cong nhiều nhưng vẫn chụm với ngón cái → vẫn vẽ
+        lm = make_pinch()
+        lm[6], lm[7], lm[8] = (0.45, 0.63), (0.44, 0.61), (0.43, 0.63)
+        lm[3], lm[4] = (0.40, 0.70), (0.42, 0.62)
+        self.assertEqual(classify(lm), "draw")
+        # Nắm chặt (ngón cái gập ngang, xa đầu ngón trỏ) → không vẽ
+        self.assertEqual(classify(make_hand(False, False, False, False, False)), "fist")
+
+    def test_pinch_hysteresis(self):
+        # Hé ngón cái ra một chút (0.4 cỡ tay): chưa vẽ thì không bắt đầu, đang vẽ thì không đứt nét
+        lm = make_pinch()
+        lm[4] = (0.33, 0.56)
+        self.assertNotEqual(classify(lm), "draw")
+        self.assertEqual(classify(lm, "draw"), "draw")
+
+    def test_pointing_only_moves(self):
+        # Chỉ giơ ngón trỏ (cử chỉ vẽ cũ) giờ là di chuyển — tránh vẽ nhầm
+        self.assertEqual(classify(make_hand(False, True, False, False, False)), "hover")
+        self.assertEqual(classify(make_hand(True, True, False, False, False)), "hover")
 
     def test_hover(self):
         self.assertEqual(classify(make_hand(False, True, True, False, False)), "hover")
@@ -51,7 +80,7 @@ class ClassifyTests(unittest.TestCase):
 
     def test_rotation_invariant(self):
         # Xoay bàn tay 70 độ quanh cổ tay: kết quả không đổi
-        lm = make_hand(False, True, False, False, False)
+        lm = make_pinch()
         a = math.radians(70)
         cx, cy = lm[0]
         rot = [(cx + (x - cx) * math.cos(a) - (y - cy) * math.sin(a),
@@ -64,6 +93,12 @@ class StabilizerTests(unittest.TestCase):
         s = GestureStabilizer(required=4)
         outs = [s.update("draw") for _ in range(4)]
         self.assertEqual(outs, ["none", "none", "none", "draw"])
+
+    def test_draw_enters_fast_exits_slow(self):
+        s = GestureStabilizer(required=4, draw_enter=2, draw_exit=6)
+        self.assertEqual([s.update("draw") for _ in range(2)], ["none", "draw"])
+        # 5 khung mất cử chỉ vẽ vẫn giữ "draw", khung thứ 6 mới thôi
+        self.assertEqual([s.update("hover") for _ in range(6)], ["draw"] * 5 + ["hover"])
 
     def test_flicker_ignored(self):
         s = GestureStabilizer(required=4, initial="draw")

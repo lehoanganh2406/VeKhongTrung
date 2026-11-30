@@ -88,12 +88,12 @@ namespace VeCuChiTay.Tests
         }
 
         [Test]
-        public void ChangedId_AtSamePlace_IsFresh()
+        public void ChangedId_AtSamePlace_ContinuesStroke()
         {
             Prev(0, true, 0.4f, 0.5f, id: 3);
             Assign(H(4, 0.41f, 0.5f));
             Assert.AreEqual(0, _slot[0]);
-            Assert.IsTrue(_fresh[0], "Tracker đổi mã = tay khác → không nối nét");
+            Assert.IsFalse(_fresh[0], "Tracker bắt lại tay ở cùng chỗ (đổi mã) → vẫn nối nét, không đứt");
         }
     }
 }

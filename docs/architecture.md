@@ -39,10 +39,10 @@ Quick, Draw! simplified ndjson (stream N dòng/đề, 40 đề)
    │  download
    ▼
 rasterizer.py (28x28, pad 2, nét 1.6 px) ──── port y hệt ───► DrawingRasterizer.cs (Unity) ─┐
-   │  + augmentation (xoay, co giãn, nghiêng) + nét dang dở (30–100% số nét)                  │ golden test
+   │  + augmentation (xoay, co giãn, nghiêng, nhiễu vẽ tay) + nét dang dở                  │ golden test
    ▼                                                                                          │ (Python/C#/
 SketchCNN (3 conv, 0.4M tham số, PyTorch, MPS/CPU) ── train 12 epoch ──► model.pt           │  ai-service)
-   │  evaluate: metrics.json, confusion_matrix.png (test top-1 92.8%, top-3 98.4%)            │
+   │  evaluate: metrics.json, confusion_matrix.png (test top-1 93.2%, top-3 98.4%; vẽ tay 91.3%)            │
    ▼  export                                                                                  │
 model.onnx (opset 15, input [1,1,28,28] → probs [1,40])  +  bot_strokes/*.json (200 bức/đề) ◄┘
    │  scripts/copy_to_targets.sh

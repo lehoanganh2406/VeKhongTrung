@@ -58,6 +58,45 @@ namespace VeCuChiTay.Play
         readonly HoldDetector _hold = new HoldDetector(GameConfig.HoldRadius, 1.5f);
         Color _brushColor;
 
+        // BÀI KIỂM TRA (StartQuiz): chuỗi GameConfig.QuizQuestions màn ĐÃ QUA (trộn chủ đề). Không có nét mờ trên giấy, không có
+        // "Xem mẫu" — chỉ thẻ "Hình mẫu" nhỏ ở góc; bé tự vẽ lại ở đâu cũng được rồi bấm ✓ → StrokeJudge.JudgeQuiz (co bức vẽ vào
+        // khung mẫu, ngưỡng dễ hơn) hoặc nhận dạng đúng ký tự/hình → đúng. Chấm xong: hiện hình mẫu thật trên giấy ~1.5 s rồi sang
+        // câu CHƯA LÀM kế tiếp. Bé đi tới / lui giữa các câu (◀ ▶ hoặc bấm chấm số câu): bài vẽ của từng câu được GIỮ LẠI
+        // (QuizAnswer, tọa độ thiết kế của màn → đổi cỡ màn hình vẫn đúng chỗ), sửa rồi bấm ✓ để chấm lại. Có Bút / Tẩy (4 cỡ) /
+        // 8 màu. Làm hết → "Nộp bài" → sao theo số câu đúng (không ghi tiến độ).
+        bool _quiz, _quizFinished, _quizEraser;
+        readonly List<LevelDefinition> _quizLevels = new List<LevelDefinition>();
+        int _quizIndex, _quizColor = -1;
+
+        /// <summary>Bài làm một câu: các nét (tọa độ thiết kế của màn) + màu/độ dày; Result −1 chưa chấm, 0 chưa đúng, 1 đúng.</summary>
+        class QuizAnswer
+        {
+            public readonly List<List<Vector2>> Strokes = new List<List<Vector2>>();
+            public readonly List<Color> Colors = new List<Color>();
+            public readonly List<float> Widths = new List<float>();
+            public int Result = -1;
+            public float Score;
+        }
+        readonly List<QuizAnswer> _answers = new List<QuizAnswer>();
+        EraserCursor _eraserCursor;
+
+        /// <summary>Đang làm bài kiểm tra.</summary>
+        public bool InQuiz => _quiz;
+        /// <summary>Câu đang làm (0..).</summary>
+        public int QuizIndex => _quizIndex;
+        /// <summary>Số câu đúng của bài kiểm tra đang làm.</summary>
+        public int QuizCorrect { get { int n = 0; foreach (var a in _answers) if (a.Result == 1) n++; return n; } }
+        /// <summary>Trạng thái câu i: −1 chưa chấm, 0 chưa đúng, 1 đúng.</summary>
+        public int QuizResult(int i) => i >= 0 && i < _answers.Count ? _answers[i].Result : -1;
+        /// <summary>Số nét đã lưu của câu i (test).</summary>
+        public int QuizSavedStrokes(int i) => i >= 0 && i < _answers.Count ? _answers[i].Strokes.Count : 0;
+        /// <summary>Thoát bài kiểm tra (nút Về / Bản đồ) — GameFlow đặt = về menu chính.</summary>
+        public Action QuizExit;
+        /// <summary>Làm bài mới (nút Chơi lại ở kết quả bài kiểm tra).</summary>
+        public Action QuizRestart;
+        /// <summary>(số câu đúng, tổng số câu, số sao)</summary>
+        public event Action<int, int, int> QuizCompleted;
+
         public void Init(DrawingManager drawing, GuideRenderer guide, DemoAnimator demo, PlayUI ui, ShapeBeautifier beautifier,
             Confetti confetti, StarBurst burst, ToastUI toast, Action onBack)
         {
@@ -71,9 +110,28 @@ namespace VeCuChiTay.Play
             _toast = toast;
             _onBack = onBack;
 
-            _ui.BackClicked += () => { Exit(); _onBack?.Invoke(); };
-            _ui.LevelsClicked += () => { Exit(); _onBack?.Invoke(); };
-            _ui.RetryClicked += () => { if (Level != null) StartLevel(Level); };
+            _ui.BackClicked += Leave;
+            _ui.LevelsClicked += Leave;
+            _ui.RetryClicked += () =>
+            {
+                if (_quiz && _quizFinished) { if (QuizRestart != null) QuizRestart(); return; }
+                if (_quiz) { ClearQuizQuestion(); return; }
+                if (Level != null) StartLevel(Level);
+            };
+            _ui.QuizPrevClicked += () => GoToQuestion(_quizIndex - 1);
+            _ui.QuizNextClicked += () => GoToQuestion(_quizIndex + 1);
+            _ui.QuizGotoClicked += GoToQuestion;
+            _ui.QuizSubmitClicked += () => { if (CanNavigate) FinishQuiz(); };
+            _ui.QuizPenClicked += () => SetQuizEraser(false);
+            _ui.QuizEraserClicked += () =>
+            {
+                if (!_quiz) return;
+                bool already = _quizEraser;
+                SetQuizEraser(true);
+                _ui.SetQuizEraserSizesOpen(!already || !_ui.QuizEraserSizesOpen);
+            };
+            _ui.QuizEraserSizeClicked += SetQuizEraserSize;
+            _ui.QuizColorClicked += SetQuizColor;
             _ui.NextClicked += () =>
             {
                 var next = Level?.Next;
@@ -82,7 +140,8 @@ namespace VeCuChiTay.Play
             _ui.DemoClicked += PlayDemo;
             _ui.CheckClicked += () =>
             {
-                if (Current == State.Writing) SubmitWriting();
+                if (_quiz && (Current == State.Writing || Current == State.Tracing)) SubmitQuiz();
+                else if (Current == State.Writing) SubmitWriting();
                 else if (Current == State.Tracing) SubmitTrace();
             };
             _ui.UndoClicked += () =>
@@ -98,7 +157,57 @@ namespace VeCuChiTay.Play
 
         // ------------------------------------------------------------------ vào / ra màn
 
+        void Leave()
+        {
+            bool quiz = _quiz;
+            Exit();
+            if (quiz) QuizExit?.Invoke();
+            else _onBack?.Invoke();
+        }
+
+        /// <summary>Bắt đầu bài kiểm tra với danh sách màn (đã qua) cho trước.</summary>
+        public void StartQuiz(IList<LevelDefinition> levels)
+        {
+            if (levels == null || levels.Count == 0) return;
+            _quizLevels.Clear();
+            _quizLevels.AddRange(levels);
+            _answers.Clear();
+            foreach (var _ in levels) _answers.Add(new QuizAnswer());
+            _quiz = true;
+            _quizFinished = false;
+            _quizEraser = false;
+            _quizColor = -1;
+            _quizIndex = 0;
+            _drawing.SetEraserSize(GameSettings.Current.eraserSize, save: false);
+            BeginLevel(_quizLevels[0]);
+        }
+
+        /// <summary>
+        /// Chọn ngẫu nhiên tối đa `count` màn đã có ≥ 1 sao (trộn mọi chủ đề, không trùng). Hàm thuần theo `stars` để test.
+        /// </summary>
+        public static List<LevelDefinition> PickQuizLevels(IEnumerable<ThemeDefinition> themes, Func<string, int> stars, int count, System.Random rng)
+        {
+            var passed = new List<LevelDefinition>();
+            foreach (var t in themes)
+                foreach (var l in t.Levels)
+                    if (l.Strokes.Count > 0 && stars(l.Id) >= 1) passed.Add(l);
+            for (int i = passed.Count - 1; i > 0; i--)
+            {
+                int j = rng.Next(i + 1);
+                (passed[i], passed[j]) = (passed[j], passed[i]);
+            }
+            if (passed.Count > count) passed.RemoveRange(count, passed.Count - count);
+            return passed;
+        }
+
         public void StartLevel(LevelDefinition level)
+        {
+            _quiz = false;
+            _drawing.Eraser = false;
+            BeginLevel(level);
+        }
+
+        void BeginLevel(LevelDefinition level)
         {
             if (level == null) return;
             StopAllCoroutines();
@@ -111,15 +220,40 @@ namespace VeCuChiTay.Play
             _timer = GameConfig.ChallengeTime;
 
             bool free = level.Type == LevelType.FreeCheck;
-            _ui.ShowHud($"{level.Index + 1}. {level.Name}");
+            _ui.ShowHud(_quiz ? $"Kiểm tra: câu {_quizIndex + 1}/{_quizLevels.Count}" : $"{level.Index + 1}. {level.Name}");
             _ui.SetDemoEnabled(true);
+            _ui.SetDemoVisible(!_quiz);
             _ui.SetTimer(GameConfig.ChallengeTimerEnabled ? _timer : -1f);
             // Bút sáp màu chủ đề, đậm hơn một chút để nổi trên giấy trắng
             _brushColor = level.Theme != null ? KidPalette.Darker(level.Theme.Color, 0.85f) : KidPalette.Blue;
             _drawing.CurrentColor = _brushColor;
             Layout();
 
-            if (free)
+            if (_quiz)
+            {
+                // Không có nét mờ: chỉ thẻ hình mẫu nhỏ ở góc + công cụ + thanh chuyển câu; bài vẽ đã lưu của câu này hiện lại
+                _guide.Clear();
+                _guide.SetVisible(false);
+                var color = level.Theme != null ? level.Theme.Color : KidPalette.Blue;
+                _ui.ShowSample(IconFactory.FromStrokes("level_" + level.Id, level.Strokes, 0.1f), color);
+                _ui.SetPrompt("");
+                _ui.SetQuizMode(true, _quizLevels.Count);
+                if (_quizColor >= 0) _drawing.CurrentColor = GameConfig.Palette[_quizColor];
+                _ui.SetQuizColor(_quizColor);
+                _ui.SetQuizTool(_quizEraser);
+                _ui.SetQuizEraserSize(_drawing.SetEraserSize(GameSettings.Current.eraserSize, save: false));
+                _drawing.Eraser = _quizEraser;
+                var ans = _answers[_quizIndex];
+                for (int i = 0; i < ans.Strokes.Count; i++)
+                {
+                    var pts = new List<Vector2>(ans.Strokes[i].Count);
+                    foreach (var p in ans.Strokes[i]) pts.Add(_placement.Apply(p));
+                    _drawing.AddStroke(pts, ans.Colors[i], ans.Widths[i]);
+                }
+                Current = free ? State.Writing : State.Tracing;
+                UpdateQuizUi();
+            }
+            else if (free)
             {
                 _guide.Clear();
                 _guide.SetVisible(false);
@@ -139,6 +273,9 @@ namespace VeCuChiTay.Play
 
         public void Exit()
         {
+            _quiz = false;
+            _quizFinished = false;
+            _drawing.Eraser = false;
             StopAllCoroutines();
             _demo.Stop();
             _drawing.InputEnabled = false;
@@ -175,7 +312,7 @@ namespace VeCuChiTay.Play
                 foreach (var p in s.Points) pts.Add(_placement.Apply(old.Inverse(p)));
                 s.SetPoints(pts);
             }
-            if (Current == State.Tracing || Current == State.Result && Level.Type == LevelType.Trace)
+            if (!_quiz && (Current == State.Tracing || Current == State.Result && Level.Type == LevelType.Trace))
                 _guide.Show(_targets, GameSettings.Current.difficulty);
         }
 
@@ -183,7 +320,13 @@ namespace VeCuChiTay.Play
 
         void Update()
         {
-            if (Current == State.Writing) UpdateWritingHold();
+            if (_quiz)
+            {
+                if (_drawing.IsErasing && _ui.QuizEraserSizesOpen) _ui.SetQuizEraserSizesOpen(false);
+                _eraserCursor ??= new EraserCursor(transform, "QuizEraserRing");
+            }
+            _eraserCursor?.Update(_drawing, _quiz && (Current == State.Tracing || Current == State.Writing));
+            if (Current == State.Writing && !(_quiz && _quizEraser)) UpdateWritingHold();
             if (GameConfig.ChallengeTimerEnabled && (Current == State.Tracing || Current == State.Writing))
             {
                 _timer -= Time.deltaTime;
@@ -219,7 +362,7 @@ namespace VeCuChiTay.Play
         /// <summary>Gợi ý trên HUD: đã tô được bao nhiêu % hình mẫu (KHÔNG tự kết thúc màn).</summary>
         void UpdateProgress()
         {
-            if (Current != State.Tracing) return;
+            if (Current != State.Tracing || _quiz) return;
             if (_drawing.Strokes.Count == 0) { _ui.SetHint("Bé vẽ theo hình mờ, vẽ xong bấm nút xanh"); return; }
             var v = Judge();
             _ui.SetHint($"Đã tô được {Mathf.RoundToInt(v.Coverage * 100f)}% hình — vẽ xong bấm nút xanh");
@@ -320,7 +463,8 @@ namespace VeCuChiTay.Play
                 stroke.TrimTo(_hold.HoldStartIndex + 1);
                 _drawing.EndStroke(requireRelease: true);
                 _hold.Reset();
-                SubmitWriting();
+                if (_quiz) SubmitQuiz();
+                else SubmitWriting();
             }
         }
 
@@ -351,6 +495,178 @@ namespace VeCuChiTay.Play
                 _toast.Show("Chưa đúng rồi, bé viết lại nhé!" + looks, 2f, new Color(1f, 0.85f, 0.5f));
                 StartCoroutine(ShakeAndRemove(new List<Stroke>(_drawing.Strokes)));
             }
+        }
+
+        // ------------------------------------------------------------------ bài kiểm tra
+
+        void SubmitQuiz()
+        {
+            if (_drawing.IsDrawing) _drawing.EndStroke(requireRelease: true);
+            var strokes = FreeDrawMode.CollectPoints(_drawing.Strokes);
+            if (strokes.Count == 0)
+            {
+                _toast.Show("Bé hãy vẽ lại hình mẫu ở góc trước nhé!", 1.5f);
+                return;
+            }
+            var v = StrokeJudge.JudgeQuiz(strokes, _targets);
+            bool ok = v.Passed;
+            float score = StrokeJudge.LevelScore(v, 0).score;
+            // Chữ / số / hình có trong thư viện: nhận dạng đúng cũng tính là đúng (bé viết kiểu khác vẫn được)
+            if (!string.IsNullOrEmpty(Level.TargetId))
+            {
+                var r = RecognitionPipeline.Shared.Recognize(strokes, RecognizeKind.Both);
+                if (r.IsRecognized && (r.Id == Level.TargetId || StrokeFont.AreConfusable(r.Id, Level.TargetId)))
+                {
+                    ok = true;
+                    score = Mathf.Max(score, r.Score * 100f);
+                }
+            }
+            var ans = _answers[_quizIndex];
+            ans.Result = ok ? 1 : 0;
+            ans.Score = score;
+            SaveQuizAnswer();
+            StartCoroutine(QuizFeedback(ok));
+        }
+
+        /// <summary>Đang ở câu (không phải lúc đang hiện đáp án / đã nộp) → được chuyển câu, đổi công cụ.</summary>
+        bool CanNavigate => _quiz && !_quizFinished && (Current == State.Tracing || Current == State.Writing);
+
+        /// <summary>Hiện hình mẫu thật trên giấy một lúc rồi sang câu CHƯA LÀM kế tiếp (hết câu → ở lại, chờ "Nộp bài").</summary>
+        IEnumerator QuizFeedback(bool ok)
+        {
+            Current = State.Result;
+            _drawing.InputEnabled = false;
+            UpdateQuizUi();
+            _ui.SetHint(ok ? "Đúng rồi! Giỏi quá!" : "Chưa giống lắm — đây là hình mẫu nè!");
+            if (ok) { SoundFX.Instance?.Ding(); Haptics.Success(); }
+            else SoundFX.Instance?.Fail();
+            _toast.Show(ok ? "Đúng rồi!" : "Chưa giống lắm — xem hình mẫu nhé!", 1.4f, ok ? new Color(0.6f, 1f, 0.7f) : new Color(1f, 0.85f, 0.5f));
+            _guide.Show(_targets, Difficulty.Easy);
+            yield return new WaitForSeconds(ok ? 1.3f : 2f);
+            _guide.Clear();
+            int next = NextUnanswered(_quizIndex);
+            if (next >= 0) { GoToQuestion(next, save: false); yield break; }
+            // Làm hết rồi: ở lại câu này (sửa được), hiện nút "Nộp bài"
+            Current = Level.Type == LevelType.FreeCheck ? State.Writing : State.Tracing;
+            _drawing.EnableInputImmediately();
+            UpdateQuizUi();
+            _ui.SetHint("Bé đã làm hết! Bấm \"Nộp bài\" — hoặc quay lại sửa câu khác");
+        }
+
+        /// <summary>Câu chưa chấm đầu tiên sau `from` (vòng lại từ đầu); −1 nếu đã chấm hết.</summary>
+        int NextUnanswered(int from)
+        {
+            for (int k = 1; k <= _answers.Count; k++)
+            {
+                int i = (from + k) % _answers.Count;
+                if (_answers[i].Result < 0) return i;
+            }
+            return -1;
+        }
+
+        /// <summary>Chuyển sang câu i (lưu bài vẽ câu hiện tại trước).</summary>
+        public void GoToQuestion(int i) => GoToQuestion(i, true);
+
+        void GoToQuestion(int i, bool save)
+        {
+            if (!_quiz || _quizFinished || i < 0 || i >= _quizLevels.Count) return;
+            if (save)
+            {
+                if (!CanNavigate || i == _quizIndex) return;
+                SaveQuizAnswer();
+            }
+            _quizIndex = i;
+            BeginLevel(_quizLevels[i]);
+        }
+
+        /// <summary>Lưu các nét của câu hiện tại (đổi về tọa độ thiết kế của màn).</summary>
+        void SaveQuizAnswer()
+        {
+            if (!_quiz || _quizIndex >= _answers.Count) return;
+            if (_drawing.IsDrawing) _drawing.EndStroke(requireRelease: true);
+            var ans = _answers[_quizIndex];
+            ans.Strokes.Clear(); ans.Colors.Clear(); ans.Widths.Clear();
+            foreach (var st in _drawing.Strokes)
+            {
+                if (st == null || !st.IsAlive || st.Count == 0) continue;
+                var pts = new List<Vector2>(st.Points.Count);
+                foreach (var p in st.Points) pts.Add(_placement.Inverse(p));
+                ans.Strokes.Add(pts);
+                ans.Colors.Add(st.Color);
+                ans.Widths.Add(st.Width);
+            }
+        }
+
+        /// <summary>Nút Làm lại (giữ) trong bài kiểm tra: xóa bài vẽ câu này, câu trở về "chưa làm".</summary>
+        void ClearQuizQuestion()
+        {
+            if (!CanNavigate) return;
+            _drawing.ClearAll();
+            _answers[_quizIndex].Result = -1;
+            SaveQuizAnswer();
+            UpdateQuizUi();
+        }
+
+        void SetQuizEraser(bool on)
+        {
+            if (!_quiz) return;
+            _quizEraser = on;
+            _drawing.Eraser = on;
+            _ui.SetQuizTool(on);
+        }
+
+        void SetQuizEraserSize(int idx)
+        {
+            _ui.SetQuizEraserSize(_drawing.SetEraserSize(idx));
+            _ui.SetQuizEraserSizesOpen(false);
+        }
+
+        /// <summary>Chọn màu bút (giữ cho các câu sau) → tự quay về Bút.</summary>
+        void SetQuizColor(int idx)
+        {
+            if (!_quiz || idx < 0 || idx >= GameConfig.Palette.Length) return;
+            _quizColor = idx;
+            _drawing.CurrentColor = GameConfig.Palette[idx];
+            _ui.SetQuizColor(idx);
+            SetQuizEraser(false);
+        }
+
+        /// <summary>Tiêu đề, gợi ý theo trạng thái câu, thanh chuyển câu.</summary>
+        void UpdateQuizUi()
+        {
+            if (!_quiz) return;
+            var status = new int[_answers.Count];
+            for (int i = 0; i < status.Length; i++) status[i] = _answers[i].Result;
+            _ui.SetQuizNav(_quizIndex, status, CanNavigate);
+            if (Current == State.Result) return;
+            int r = _answers[_quizIndex].Result;
+            _ui.SetHint(r == 1 ? "Câu này bé làm ĐÚNG rồi! Sửa rồi bấm nút xanh để chấm lại nhé"
+                : r == 0 ? "Câu này chưa đúng — vẽ lại theo hình mẫu rồi bấm nút xanh nhé"
+                : "Nhìn hình mẫu ở góc, bé tự vẽ lại rồi bấm nút xanh");
+        }
+
+        void FinishQuiz()
+        {
+            SaveQuizAnswer();
+            _quizFinished = true;
+            _drawing.InputEnabled = false;
+            _drawing.Eraser = false;
+            int total = _quizLevels.Count, correct = QuizCorrect;
+            float scoreSum = 0f;
+            foreach (var a in _answers) if (a.Result == 1) scoreSum += a.Score;
+            int stars = StrokeJudge.QuizStars(correct, total);
+            Current = State.Result;
+            _ui.ShowSample(null, Color.white);
+            _ui.SetQuizMode(false);
+            _ui.SetHint("");
+            string praise = correct == total ? "Xuất sắc! Đúng hết luôn!" : GameConfig.Praises[UnityEngine.Random.Range(0, GameConfig.Praises.Length)];
+            string detail = $"Bé vẽ đúng {correct}/{total} câu";
+            if (correct > 0) detail += $"   ·   Điểm TB: {scoreSum / correct:0}";
+            if (correct < total) detail += "\nÔn lại các màn chưa đúng ở \"Bé tập vẽ\" nhé!";
+            _ui.ShowResult(stars, praise, detail, false);
+            SoundFX.Instance?.Stars(stars);
+            if (stars > 0) _confetti.Play();
+            QuizCompleted?.Invoke(correct, total, stars);
         }
 
         // ------------------------------------------------------------------ xem mẫu

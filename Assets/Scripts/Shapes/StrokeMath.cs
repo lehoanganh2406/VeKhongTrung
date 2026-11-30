@@ -102,6 +102,39 @@ namespace VeCuChiTay.Shapes
 
         public static float Diagonal(Rect r) => r.size.magnitude;
 
+        /// <summary>
+        /// Khung bao chung của NHIỀU nét (bỏ qua nét null). Không có điểm nào → trả `empty` (mặc định Rect rỗng tại gốc).
+        /// Dùng chung cho nhận dạng, chấm bài, màn chơi, chữ mẫu.
+        /// </summary>
+        public static Rect BoundsOf(IEnumerable<IList<Vector2>> strokes, Rect empty = default)
+        {
+            Vector2 min = new Vector2(float.MaxValue, float.MaxValue), max = -min;
+            if (strokes != null)
+                foreach (var s in strokes)
+                    if (s != null) foreach (var p in s) { min = Vector2.Min(min, p); max = Vector2.Max(max, p); }
+            return min.x > max.x ? empty : Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+        }
+
+        /// <summary>
+        /// Co đều + dời các nét vào khung `target`: cạnh dài ↔ cạnh dài, tâm ↔ tâm (giữ tỉ lệ). Bỏ nét null; bức vẽ gần như một
+        /// điểm (cạnh &lt; 1e-4) → chỉ dời, không phóng.
+        /// </summary>
+        public static List<List<Vector2>> FitToBounds(IEnumerable<IList<Vector2>> strokes, Rect target)
+        {
+            Rect src = BoundsOf(strokes);
+            float sl = Mathf.Max(src.width, src.height);
+            float s = sl < 1e-4f ? 1f : Mathf.Max(target.width, target.height) / sl;
+            var r = new List<List<Vector2>>();
+            foreach (var st in strokes)
+            {
+                if (st == null) continue;
+                var t = new List<Vector2>(st.Count);
+                foreach (var p in st) t.Add((p - src.center) * s + target.center);
+                r.Add(t);
+            }
+            return r;
+        }
+
         /// <summary>Khoảng cách từ điểm p tới đoạn thẳng ab (chiếu vuông góc, kẹp trong đoạn).</summary>
         public static float DistancePointSegment(Vector2 p, Vector2 a, Vector2 b)
         {

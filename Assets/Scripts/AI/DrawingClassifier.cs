@@ -155,7 +155,7 @@ namespace VeCuChiTay.AI
         {
             if (!IsReady) return Array.Empty<AiPrediction>();
             var sw = Stopwatch.StartNew();
-            DrawingRasterizer.Rasterize(strokes, _pixels);
+            DrawingRasterizer.Rasterize(DrawingRasterizer.Clean(strokes), _pixels);   // làm sạch nét như lúc train
             float[] probs;
             using (var input = new Tensor<float>(new TensorShape(1, 1, DrawingRasterizer.Size, DrawingRasterizer.Size), _pixels))
             {
@@ -172,7 +172,7 @@ namespace VeCuChiTay.AI
         {
             if (!IsReady) return null;
             var sw = Stopwatch.StartNew();
-            DrawingRasterizer.Rasterize(strokes, _pixels);
+            DrawingRasterizer.Rasterize(DrawingRasterizer.Clean(strokes), _pixels);   // làm sạch nét như lúc train
             float[] probs;
             using (var input = new Tensor<float>(new TensorShape(1, 1, DrawingRasterizer.Size, DrawingRasterizer.Size), _pixels))
             {

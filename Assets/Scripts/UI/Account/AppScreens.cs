@@ -14,10 +14,25 @@ namespace VeCuChiTay.UI
     {
         public static readonly (string icon, string title, string text)[] Pages =
         {
-            ("hand", "Giơ NGÓN TRỎ để vẽ", "Đưa ngón trỏ trước camera và di chuyển — nét vẽ đi theo ngón tay.\nTrên điện thoại: chạm và kéo ngón tay trên màn hình."),
-            ("eye", "Hai ngón để DI CHUYỂN, xòe tay để XÓA", "Giơ ngón trỏ + ngón giữa: con trỏ di chuyển mà không vẽ.\nXòe cả bàn tay giữ 1 giây: xóa hết bảng vẽ."),
+            ("hand", "CHỤM ngón cái và ngón trỏ để vẽ", "Chụm đầu ngón cái chạm đầu ngón trỏ rồi di chuyển — nét vẽ đi theo. Thả ra là dừng vẽ.\nTrên điện thoại: chạm và kéo ngón tay trên màn hình."),
+            ("eye", "Giơ ngón trỏ để DI CHUYỂN, xòe tay để XÓA", "Giơ ngón trỏ (không chụm): con trỏ di chuyển mà không vẽ.\nXòe cả bàn tay giữ 1 giây: xóa hết bảng vẽ."),
             ("magic", "Giữ YÊN để AI nắn hình", "Vẽ xong giữ ngón tay đứng yên một chút: AI nắn thành hình tròn, chữ cái…\nGiữ con trỏ trên nút 1 giây để bấm nút."),
         };
+
+        /// <summary>
+        /// Hướng dẫn dùng CAMERA (hiện khi bé / bố mẹ chọn "Camera" trong Cài đặt): đặt máy, chụm để vẽ, ngón trỏ để di chuyển
+        /// và bấm nút bằng cách giữ con trỏ, xòe tay để xóa.
+        /// </summary>
+        public static readonly (string icon, string title, string text)[] CameraPages =
+        {
+            ("camera", "Cho camera thấy BÀN TAY", "Đặt máy đứng yên, bé ngồi cách khoảng một cánh tay (40–60 cm), chỗ đủ sáng.\nGiơ một bàn tay trước camera — khung nhỏ ở góc dưới phải cho bé thấy tay mình (chạm để thu nhỏ)."),
+            ("hand", "CHỤM ngón cái + ngón trỏ để VẼ", "Chụm đầu ngón cái chạm đầu ngón trỏ rồi di chuyển tay — nét vẽ đi theo.\nMở hai ngón ra là dừng vẽ."),
+            ("eye", "Giơ NGÓN TRỎ để di chuyển và bấm nút", "Chỉ giơ ngón trỏ: con trỏ đi theo mà không vẽ.\nĐưa con trỏ lên một nút và GIỮ YÊN 1 giây (vòng tròn chạy đầy) là bấm được nút."),
+            ("trash", "XÒE cả bàn tay để xóa hết", "Xòe năm ngón và giữ 1 giây: xóa hết bảng vẽ.\nVẽ xong giữ ngón tay đứng yên một chút: AI nắn thành hình đẹp."),
+        };
+
+        (string icon, string title, string text)[] _pages = Pages;
+        bool _cameraGuide;
 
         [SerializeField] RectTransform _root;
         [SerializeField] Image _icon, _iconBubble;
@@ -38,7 +53,7 @@ namespace VeCuChiTay.UI
             UIFactory.Stretch(_root);
             var sky = UIFactory.AddBackdrop(_root, Color.white);
             if (UIFactory.IsNew(sky)) sky.sprite = KidArt.Get("Sky");
-            var stg = sky.GetComponent<ThemedGraphic>(); if (stg != null) stg.color = ThemeColor.None;
+            UIFactory.Untheme(sky);
             var panel = UIFactory.CreateRoundedPanel(_root, "Panel", UITheme.PanelColor);
             UIFactory.Fraction(panel.rectTransform, new Vector2(0.1f, 0.05f), new Vector2(0.9f, 0.95f));
             UIHitTest.Register(panel.rectTransform);
@@ -48,7 +63,7 @@ namespace VeCuChiTay.UI
             _iconBubble = UIFactory.CreateImage(pt, "IconBubble", KidPalette.Orange, KidArt.Get("CandyCircle"));
             if (UIFactory.IsNew(_iconBubble)) _iconBubble.preserveAspect = true;
             UIFactory.Fraction(_iconBubble.rectTransform, new Vector2(0.42f, 0.58f), new Vector2(0.64f, 0.95f));
-            var btg = _iconBubble.GetComponent<ThemedGraphic>(); if (btg != null) btg.color = ThemeColor.None;
+            UIFactory.Untheme(_iconBubble);
             _icon = UIFactory.CreateImage(_iconBubble.transform, "PageIcon", Color.white, IconFactory.Get("hand"));
             if (UIFactory.IsNew(_icon)) _icon.preserveAspect = true;
             UIFactory.Fraction(_icon.rectTransform, new Vector2(0.22f, 0.26f), new Vector2(0.78f, 0.82f));
@@ -71,8 +86,18 @@ namespace VeCuChiTay.UI
 
         public void Hide() { if (_root != null) _root.gameObject.SetActive(false); }
 
-        public void Show(Action done)
+        public void Show(Action done) => Show(done, Pages, false);
+
+        /// <summary>Hướng dẫn dùng camera (Cài đặt → Điều khiển → Camera). Không đổi cờ onboardingDone.</summary>
+        public void ShowCameraGuide(Action done = null) => Show(done, CameraPages, true);
+
+        /// <summary>Đang hiện hướng dẫn camera (test).</summary>
+        public bool ShowingCameraGuide => Visible && _cameraGuide;
+
+        void Show(Action done, (string icon, string title, string text)[] pages, bool cameraGuide)
         {
+            _pages = pages;
+            _cameraGuide = cameraGuide;
             _done = done;
             _page = 0;
             _root.gameObject.SetActive(true);
@@ -82,13 +107,13 @@ namespace VeCuChiTay.UI
 
         void Render()
         {
-            var p = Pages[_page];
+            var p = _pages[_page];
             _icon.sprite = IconFactory.Get(p.icon);
             _title.text = p.title;
             _text.text = p.text;
-            _pageText.text = $"{_page + 1} / {Pages.Length}";
-            _next.SetLabel(_page == Pages.Length - 1 ? "Vẽ thôi!" : "Tiếp");
-            _skip.gameObject.SetActive(_page < Pages.Length - 1);
+            _pageText.text = (_cameraGuide ? "Dùng camera · " : "") + $"{_page + 1} / {_pages.Length}";
+            _next.SetLabel(_page == _pages.Length - 1 ? (_cameraGuide ? "Thử ngay!" : "Vẽ thôi!") : "Tiếp");
+            _skip.gameObject.SetActive(_page < _pages.Length - 1);
             if (_iconBubble != null) _iconBubble.color = PageColors[_page % PageColors.Length];
             if (_mascot != null) _mascot.SetMood(PageMoods[_page % PageMoods.Length]);
             if (_iconBubble != null) UITween.PopIn(_iconBubble.transform);
@@ -96,14 +121,17 @@ namespace VeCuChiTay.UI
 
         void Next()
         {
-            if (_page < Pages.Length - 1) { _page++; Render(); }
+            if (_page < _pages.Length - 1) { _page++; Render(); }
             else Finish();
         }
 
         void Finish()
         {
-            GameSettings.Current.onboardingDone = true;
-            GameSettings.Current.Save();
+            if (!_cameraGuide)
+            {
+                GameSettings.Current.onboardingDone = true;
+                GameSettings.Current.Save();
+            }
             _root.gameObject.SetActive(false);
             var d = _done;
             _done = null;
@@ -126,7 +154,7 @@ namespace VeCuChiTay.UI
             UIFactory.Stretch(_root);
             var sky = UIFactory.AddBackdrop(_root, Color.white);
             if (UIFactory.IsNew(sky)) sky.sprite = KidArt.Get("Sky");
-            var stg = sky.GetComponent<ThemedGraphic>(); if (stg != null) stg.color = ThemeColor.None;
+            UIFactory.Untheme(sky);
             var panel = UIFactory.CreateRoundedPanel(_root, "Panel", UITheme.PanelColor);
             UIFactory.Fraction(panel.rectTransform, new Vector2(0.18f, 0.12f), new Vector2(0.82f, 0.88f));
             UIHitTest.Register(panel.rectTransform);

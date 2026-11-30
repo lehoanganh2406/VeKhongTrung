@@ -31,7 +31,7 @@ Laptop chạy máy chủ, điện thoại / laptop khác vào CÙNG Wi-Fi.
    (IP đổi khi đổi mạng → chạy lại lệnh này rồi build lại. `make local-config` để về 127.0.0.1.)
 3. Build app (mục D) và cài lên các máy. Bản Development / Editor còn đổi được trong Cài đặt → Máy chủ (bản thử) mà không cần build lại.
 4. Thử từ điện thoại: trình duyệt mở `http://<IP laptop>:7350/healthcheck` → thấy `{}` là thông mạng.
-5. Mỗi máy đăng nhập TÀI KHOẢN KHÁC NHAU → Thách đấu → Tìm trận cùng lúc → hai người được ghép (10 s không có ai → bot).
+5. Mỗi máy đăng nhập TÀI KHOẢN KHÁC NHAU → Thách đấu → Tìm trận cùng lúc → hai người được ghép (không có ai tới mốc ngẫu nhiên 10–20 s → bot).
    Hai bản app trên CÙNG một máy tính mà cùng bấm "Chơi ngay" sẽ là cùng một tài khoản khách (cùng mã thiết bị) → một bên đăng nhập email.
 
 Wi-Fi trường học / quán cà phê thường chặn các máy nói chuyện với nhau → dùng điểm phát Wi-Fi từ điện thoại, hoặc Tailscale

@@ -18,7 +18,7 @@ namespace VeCuChiTay.UI
         {
             // Ô nhập dạng viên kẹo xanh nhạt có viền, chữ mực
             var bg = UIFactory.CreateImage(parent, name, KidPalette.Hex("#EEF4FA"), KidArt.Get("PillOutlined"));
-            if (UIFactory.IsNew(bg)) { bg.type = Image.Type.Sliced; var btg = bg.GetComponent<ThemedGraphic>(); if (btg != null) btg.color = ThemeColor.None; }
+            if (UIFactory.IsNew(bg)) { bg.type = Image.Type.Sliced; UIFactory.Untheme(bg); }
             bg.raycastTarget = true;
             UIFactory.Element(bg, -1, height);
             var input = UIFactory.GetOrAdd<InputField>(bg.gameObject);

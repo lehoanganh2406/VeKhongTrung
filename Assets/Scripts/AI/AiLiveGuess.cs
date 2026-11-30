@@ -44,7 +44,8 @@ namespace VeCuChiTay.AI
             if (_root == null) return;
             var clf = DrawingClassifier.Instance;
             bool show = _free != null && _free.Active && GameSettings.Current.aiGuess && clf != null && clf.IsReady
-                        && !_free.TeachMode && _free.Drawing.Strokes.Count > 0;
+                        && !_free.TeachMode && _free.Drawing.Strokes.Count > 0
+                        && (_free.Toolbar == null || !_free.Toolbar.AnyPopupOpen);   // bảng màu / màu tô đang mở → nhường chỗ
             if (_root.gameObject.activeSelf != show) _root.gameObject.SetActive(show);
             if (!show)
             {
@@ -58,7 +59,12 @@ namespace VeCuChiTay.AI
             {
                 if (preds.Length == 0 || _text == null) return;
                 var p = preds[0];
-                _text.text = p.Prob >= 0.25f ? $"AI đoán: {p.Vi} {p.Prob * 100f:0}%" : "AI đoán: … chưa rõ";
+                // Chắc chắn → một đáp án; phân vân giữa hai → hỏi lại "mèo hay chó?" (top-3 đúng ~96% với nét vẽ tay)
+                if (p.Prob >= 0.5f || (p.Prob >= 0.25f && (preds.Length < 2 || preds[1].Prob < 0.15f)))
+                    _text.text = $"AI đoán: {p.Vi} {p.Prob * 100f:0}%";
+                else if (p.Prob >= 0.2f && preds.Length >= 2)
+                    _text.text = $"AI đoán: {p.Vi} hay {preds[1].Vi}?";
+                else _text.text = "AI đoán: … chưa rõ";
             });
         }
     }

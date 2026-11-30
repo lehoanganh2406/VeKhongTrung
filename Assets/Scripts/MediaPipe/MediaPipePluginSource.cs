@@ -204,7 +204,7 @@ namespace VeCuChiTay.Inputs
             }
             Detected = true;
             // Cử chỉ: phân loại trên tọa độ ảnh (không phụ thuộc xoay/lật) + chống nhấp nháy 4 frame
-            Gesture = _stabilizer.Update(GestureClassifier.Classify(_landmarks));
+            Gesture = _stabilizer.Update(GestureClassifier.Classify(_landmarks, _stabilizer.Current));
             ViewportPos = CameraCoords.ToViewport(_landmarks[8], _webcam.videoRotationAngle, true, GameConfig.MobileCameraMargin);
         }
 

@@ -66,7 +66,7 @@ namespace VeCuChiTay.Play
             {
                 var t = targets[i];
                 bool dot = StrokeMath.PathLength(t) < tolerance * 1.5f;
-                var tp = dot ? new List<Vector2> { Centroid(t) } : StrokeMath.ResampleBySpacing(t, Mathf.Max(0.03f, tolerance / 3f));
+                var tp = dot ? new List<Vector2> { StrokeMath.Centroid(t) } : StrokeMath.ResampleBySpacing(t, Mathf.Max(0.03f, tolerance / 3f));
                 float radius = dot ? tolerance * 1.5f : tolerance;
                 int covered = 0;
                 List<Vector2> run = null;
@@ -117,6 +117,31 @@ namespace VeCuChiTay.Play
         }
 
         /// <summary>
+        /// Bài KIỂM TRA (vẽ từ trí nhớ, không có nét mờ): bé vẽ ở đâu, to nhỏ thế nào cũng được → co đều + dời bức vẽ sao cho
+        /// cạnh dài khung bao trùng cạnh dài khung hình mẫu, tâm trùng tâm (giữ tỉ lệ ngang/dọc của bé), rồi chấm như màn tô
+        /// với ngưỡng dễ hơn (GameConfig.QuizTolerance/QuizCoverage/QuizPrecision).
+        /// </summary>
+        public static DrawingVerdict JudgeQuiz(IList<List<Vector2>> player, IList<List<Vector2>> targets)
+        {
+            var fitted = FitToTargets(player, targets);
+            Rect t = StrokeMath.BoundsOf(targets);
+            float size = Mathf.Max(0.01f, t.size.magnitude);
+            return JudgeDrawing(fitted, targets, GameConfig.QuizTolerance * size, GameConfig.QuizCoverage, GameConfig.QuizPrecision);
+        }
+
+        /// <summary>Co đều + dời các nét của bé vào khung hình mẫu (cạnh dài ↔ cạnh dài, tâm ↔ tâm).</summary>
+        public static List<List<Vector2>> FitToTargets(IList<List<Vector2>> player, IList<List<Vector2>> targets) =>
+            StrokeMath.FitToBounds(player, StrokeMath.BoundsOf(targets));
+
+        /// <summary>Số sao bài kiểm tra theo số câu đúng: đúng hết 3★, ≥ 60% 2★, có câu đúng 1★.</summary>
+        public static int QuizStars(int correct, int total)
+        {
+            if (total <= 0 || correct <= 0) return 0;
+            float r = correct / (float)total;
+            return r >= 0.999f ? 3 : r >= 0.6f ? 2 : 1;
+        }
+
+        /// <summary>
         /// Điểm màn (0..100) và số sao: đạt thì ít nhất 1 sao (khích lệ trẻ), ≥ KidStar2 → 2 sao, ≥ KidStar3 → 3 sao.
         /// Mỗi lần bấm ✓ khi chưa xong trừ RetryPenalty.
         /// </summary>
@@ -137,12 +162,7 @@ namespace VeCuChiTay.Play
             v.Missing.Add(run);
         }
 
-        static Vector2 Centroid(IList<Vector2> pts)
-        {
-            Vector2 c = Vector2.zero;
-            foreach (var p in pts) c += p;
-            return c / Mathf.Max(1, pts.Count);
-        }
+
 
         static float NearestInk(Vector2 p, List<List<Vector2>> ink)
         {

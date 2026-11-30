@@ -23,7 +23,10 @@ namespace VeCuChiTay.UI
         [SerializeField] DwellButton _findBtn;
         [SerializeField] ScrollArea _list;
         readonly List<GameObject> _rows = new List<GameObject>();
-        float _searchTotal;
+        /// <summary>Số giây hiển thị khi đã chờ `waited` giây: bắt đầu từ 1, tăng mãi.</summary>
+        public static int SearchSeconds(float waited) => Mathf.FloorToInt(Mathf.Max(0f, waited)) + 1;
+
+        public string SearchText => _searchText != null ? _searchText.text : "";
 
         public event Action FindClicked, OfflineClicked, BackClicked, CancelClicked;
         public Func<System.Threading.Tasks.Task<List<LeaderboardEntry>>> LoadLeaderboard;
@@ -93,7 +96,7 @@ namespace VeCuChiTay.UI
         void BuildSearching()
         {
             var dim = UIFactory.CreatePanel(_root, "Searching", new Color(KidPalette.Ink.r, KidPalette.Ink.g, KidPalette.Ink.b, 0.45f));
-            var dtg = dim.GetComponent<ThemedGraphic>(); if (dtg != null) dtg.color = ThemeColor.None;
+            UIFactory.Untheme(dim);
             _searching = dim.rectTransform;
             UIFactory.MarkSection(dim, "SearchingOverlay");
             UIFactory.Stretch(_searching);
@@ -102,10 +105,10 @@ namespace VeCuChiTay.UI
             UIFactory.Place(card.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(820, 900));
             // Radar: vòng tròn + vệt quét xoay + avatar con vật bay vòng quanh
             var radar = UIFactory.CreateImage(_searching, "Radar", Color.white, KidArt.Get("RadarRings"));
-            if (UIFactory.IsNew(radar)) { radar.preserveAspect = true; var tg = radar.GetComponent<ThemedGraphic>(); if (tg != null) tg.color = ThemeColor.None; }
+            if (UIFactory.IsNew(radar)) { radar.preserveAspect = true; UIFactory.Untheme(radar); }
             UIFactory.Place(radar.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 120), new Vector2(400, 400));
             var sweep = UIFactory.CreateImage(radar.transform, "Sweep", Color.white, KidArt.Get("RadarSweep"));
-            if (UIFactory.IsNew(sweep)) { sweep.preserveAspect = true; var tg = sweep.GetComponent<ThemedGraphic>(); if (tg != null) tg.color = ThemeColor.None; }
+            if (UIFactory.IsNew(sweep)) { sweep.preserveAspect = true; UIFactory.Untheme(sweep); }
             UIFactory.Stretch(sweep.rectTransform);
             _sweep = sweep.rectTransform;
             _orbit = UIFactory.CreateRect(radar.transform, "Orbit");
@@ -118,14 +121,14 @@ namespace VeCuChiTay.UI
                 float ang = i * Mathf.PI * 0.5f + 0.4f;
                 UIFactory.Place(a.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * 175f, new Vector2(104, 104));
                 var face = UIFactory.CreateImage(a.transform, "Face", Color.white, AvatarArt.Get(animals[i]));
-                if (UIFactory.IsNew(face)) { face.preserveAspect = true; var tg = face.GetComponent<ThemedGraphic>(); if (tg != null) tg.color = ThemeColor.None; }
+                if (UIFactory.IsNew(face)) { face.preserveAspect = true; UIFactory.Untheme(face); }
                 UIFactory.Stretch(face.rectTransform, new Vector2(10, 14), new Vector2(-10, -6));
             }
             var bg = UIFactory.CreateImage(_searching, "CountdownRingBg", Color.white, KidArt.Get("RingTrack"));
             UIFactory.Place(bg.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 120), new Vector2(470, 470));
             _ring = UIFactory.CreateImage(_searching, "CountdownRing", KidPalette.Green, KidArt.Get("RingFill"));
             UIFactory.Place(_ring.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 120), new Vector2(470, 470));
-            var rtg = _ring.GetComponent<ThemedGraphic>(); if (rtg != null) rtg.color = ThemeColor.None;
+            UIFactory.Untheme(_ring);
             // Kiểu vòng tiến trình (logic) → luôn đặt
             _ring.type = Image.Type.Filled;
             _ring.fillMethod = Image.FillMethod.Radial360;
@@ -174,21 +177,22 @@ namespace VeCuChiTay.UI
 
         public void SetStatus(string s) => _status.text = "Máy chủ: " + s;
 
-        public void ShowSearching(float total)
+        /// <summary>Lớp phủ "Đang tìm bạn…": đồng hồ ĐẾM LÊN từ 1 giây (không có mốc kết thúc trên màn hình).</summary>
+        public void ShowSearching()
         {
             _root.gameObject.SetActive(true);
             _listPanel.gameObject.SetActive(false);
             _searching.gameObject.SetActive(true);
             _searching.SetAsLastSibling();
-            _searchTotal = total;
             SetSearchProgress(0f);
         }
 
         public void SetSearchProgress(float waited)
         {
-            _ring.fillAmount = 1f - Mathf.Clamp01(waited / Mathf.Max(0.01f, _searchTotal));
-            int left = Mathf.CeilToInt(Mathf.Max(0f, _searchTotal - waited));
-            _searchText.text = left > 0 ? $"Đang tìm bạn… {left}s" : "Chưa có ai — chơi với bạn Robot nhé!";
+            // Vòng tiến trình: một cung 1/3 quay tròn liên tục (không báo còn bao lâu)
+            _ring.fillAmount = 0.33f;
+            _ring.rectTransform.localEulerAngles = new Vector3(0f, 0f, -waited * 220f);
+            _searchText.text = $"Đang tìm bạn… {SearchSeconds(waited)}s";
         }
 
         /// <summary>Nút đổi tên mở màn Hồ sơ (tên do máy chủ kiểm tra: độ dài, từ ngữ, không trùng).</summary>

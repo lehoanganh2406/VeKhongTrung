@@ -10,7 +10,7 @@ RUN if ls ./wheels/*.whl >/dev/null 2>&1; then OFFLINE="--no-index"; else OFFLIN
  && pip install --default-timeout=300 --retries 10 $OFFLINE --find-links ./wheels -r requirements.txt \
  && if [ "$WITH_S3" = "true" ]; then pip install --default-timeout=300 --retries 10 boto3; fi \
  && rm -rf ./wheels
-COPY ml/quickdraw_ml/__init__.py ml/quickdraw_ml/rasterizer.py ml/quickdraw_ml/scoring.py ml/quickdraw_ml/timing.py ./quickdraw_ml/
+COPY ml/quickdraw_ml/__init__.py ml/quickdraw_ml/cleaning.py ml/quickdraw_ml/rasterizer.py ml/quickdraw_ml/scoring.py ml/quickdraw_ml/timing.py ./quickdraw_ml/
 COPY server/ai-service/app ./app
 COPY server/ai-service/models ./models
 EXPOSE 8000

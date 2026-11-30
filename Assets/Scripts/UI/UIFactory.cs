@@ -219,6 +219,17 @@ namespace VeCuChiTay.UI
             return (RectTransform)go.transform;
         }
 
+        /// <summary>
+        /// Tách graphic khỏi màu theme (ThemedGraphic.color = None) → màu đặt bằng code / trong prefab không bị theme ghi đè
+        /// (sprite màu, ảnh minh họa, màu chế độ…).
+        /// </summary>
+        public static void Untheme(Component c)
+        {
+            if (c == null) return;
+            var tg = c.GetComponent<ThemedGraphic>();
+            if (tg != null) tg.color = ThemeColor.None;
+        }
+
         /// <summary>Đặt anchor + pivot cùng một điểm và vị trí/kích thước (bỏ qua nếu object được dùng lại).</summary>
         public static RectTransform Place(RectTransform rt, Vector2 anchor, Vector2 pos, Vector2 size)
         {
@@ -607,7 +618,7 @@ namespace VeCuChiTay.UI
             if (IsNew(img))
             {
                 img.type = Image.Type.Sliced;
-                var tg = img.GetComponent<ThemedGraphic>(); if (tg != null) tg.color = ThemeColor.None;
+                UIFactory.Untheme(img);
             }
             var r = CreateImage(img.transform, "Rim", rim, KidArt.Get("CardRim"));
             if (IsNew(r))

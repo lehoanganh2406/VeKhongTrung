@@ -64,7 +64,7 @@ namespace VeCuChiTay.AR
         Action _onExit;
         Camera[] _disabledCams = Array.Empty<Camera>();
         float _lastPinch = -1f, _lastTwist;
-        bool _supported, _checked;
+        bool _supported, _checked, _planeSeen;
 
         // ------------------------------------------------------------------ hỗ trợ thiết bị
 
@@ -96,20 +96,22 @@ namespace VeCuChiTay.AR
             _onExit = onExit;
             _ui = UIFactory.CreateRect(uiParent, "ArUI");
             UIFactory.Stretch(_ui);
-            float btn = Mathf.Max(110f, UIMetrics.MinTouch);
+            // Nút gọn để không che hình camera: đủ lớn cho ngón tay (~9 mm) nhưng giới hạn trên theo đơn vị canvas
+            float btn = Mathf.Clamp(UIMetrics.MinTouch, 84f, 104f);
             var back = KidUI.RoundButton(_ui, "Back", "back", KidPalette.Blue, btn, () => _onExit?.Invoke());
             UIFactory.Place(back.Rect, new Vector2(0f, 1f), new Vector2(20, -20), Vector2.one * btn);
-            _hint = UIFactory.CreateText(_ui, "Hint", "", 34, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
-            UIFactory.Place(_hint.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -40), new Vector2(1300, 120));
+            _hint = UIFactory.CreateText(_ui, "Hint", "", 30, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+            UIFactory.Place(_hint.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -30), new Vector2(1200, 100));
             UIFactory.AddShadow(_hint);
-            var size = new Vector2(btn * 1.9f, btn);
-            var capture = KidUI.PillButton(_ui, "Capture", "camera", "Chụp ảnh", UITheme.Primary, size, () => StartCoroutine(Capture()), 32);
-            UIFactory.Place(capture.Rect, new Vector2(0.5f, 0f), new Vector2(0, 30), size);
-            var next = KidUI.PillButton(_ui, "Next", "next", "Bức khác", KidPalette.Blue, size, NextDrawing, 32);
-            UIFactory.Place(next.Rect, new Vector2(0.5f, 0f), new Vector2(size.x + 30, 30), size);
-            var clear = KidUI.PillButton(_ui, "Clear", "trash", "Xóa hết", KidPalette.TryAgain, size, ClearPlaced, 32);
+            var size = new Vector2(btn * 2.3f, btn * 0.8f);
+            float gap = 24f;
+            var capture = KidUI.PillButton(_ui, "Capture", "camera", "Chụp ảnh", UITheme.Primary, size, () => StartCoroutine(Capture()), 28);
+            UIFactory.Place(capture.Rect, new Vector2(0.5f, 0f), new Vector2(0, 24), size);
+            var next = KidUI.PillButton(_ui, "Next", "next", "Bức khác", KidPalette.Blue, size, NextDrawing, 28);
+            UIFactory.Place(next.Rect, new Vector2(0.5f, 0f), new Vector2(size.x + gap, 24), size);
+            var clear = KidUI.PillButton(_ui, "Clear", "trash", "Xóa hết", KidPalette.TryAgain, size, ClearPlaced, 28);
             clear.HoldSeconds = 1f;   // thao tác nguy hiểm → giữ 1 giây
-            UIFactory.Place(clear.Rect, new Vector2(0.5f, 0f), new Vector2(-size.x - 30, 30), size);
+            UIFactory.Place(clear.Rect, new Vector2(0.5f, 0f), new Vector2(-size.x - gap, 24), size);
             // KHÔNG đăng ký _ui (phủ kín màn hình) làm vùng chặn — trước đây làm UIHitTest.IsBlocked đúng ở MỌI điểm nên chạm
             // không bao giờ đặt được bức vẽ. Các nút tự chặn chạm (DwellButton.AnyContains + raycast EventSystem).
             _hint.raycastTarget = false;
@@ -255,63 +257,193 @@ namespace VeCuChiTay.AR
             return go;
         }
 
+        // Sprites/Default: trong suốt theo alpha của màu (URP/Unlit mặc định ĐỤC → lưới che mất mặt bàn)
         static Shader RenderUtilShader() =>
-            Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default");
+            Shader.Find("Sprites/Default") ?? Shader.Find("Universal Render Pipeline/Unlit");
 
         // ------------------------------------------------------------------ chạm: đặt, kéo, chụm, xoay
+
+        // Cử chỉ: CHẠM 2 LẦN chỗ trống = đặt bức vẽ mới · chạm 1 lần vào bức vẽ = chọn (vòng xanh dưới chân) ·
+        // kéo bức vẽ = di chuyển trên mặt phẳng ngang tại chân nó (giữ khoảng lệch → không giật về ngón tay) ·
+        // 2 ngón = chụm phóng to/thu nhỏ + xoay (bức đang chọn, chưa chọn thì bức gần giữa hai ngón nhất).
+        const float DoubleTapSeconds = 0.4f, TapSeconds = 0.3f;
+        float _downTime, _lastTapTime = -10f;
+        Vector2 _downPos, _lastTapPos;
+        bool _downOnObject, _ignorePress, _multiTouch, _tapHinted;
+        Vector3 _dragOffset;
+
+        static float TapSlop => 28f * Mathf.Max(1f, Screen.dpi / 160f);
 
         void Update()
         {
             if (!Active) return;
-            int touches = InputCompat.TouchCount;
-            if (touches >= 2)
+            bool seen = _planes != null && _planes.trackables.count > 0;
+            if (seen != _planeSeen) { _planeSeen = seen; SetHint(); }
+            if (InputCompat.TouchCount >= 2)
             {
+                _multiTouch = true;
+                _downOnObject = false;
                 HandleTwoFingers();
                 return;
             }
             _lastPinch = -1f;
             Vector2 p = InputCompat.PointerPosition;
-            if (UIHitTest.IsBlocked(p)) return;
             if (InputCompat.PointerDown)
             {
+                // Chỉ chặn khi chạm vào NÚT của màn AR (lớp trong suốt của màn khác không được chặn)
+                _ignorePress = OverButton(p);
+                if (_ignorePress) return;
+                _multiTouch = false;
+                _downPos = p;
+                _downTime = Time.unscaledTime;
                 var hit = PickPlaced(p);
-                if (hit != null) _selected = hit;
-                else if (RaycastPlane(p, out Pose pose)) Place(pose);
+                _downOnObject = hit != null;
+                if (hit != null)
+                {
+                    Select(hit);
+                    _dragOffset = GroundPoint(p, hit.position.y, out Vector3 g) ? hit.position - g : Vector3.zero;
+                }
             }
-            else if (InputCompat.PointerHeld && _selected != null && RaycastPlane(p, out Pose drag))
+            else if (InputCompat.PointerHeld && !_ignorePress && !_multiTouch && _downOnObject && _selected != null)
             {
-                _selected.position = drag.position;
+                if (GroundPoint(p, _selected.position.y, out Vector3 g))
+                {
+                    Vector3 target = g + _dragOffset;
+                    // Chặn kéo quá xa (tia gần song song mặt phẳng)
+                    if (Vector3.Distance(target, _arCam.transform.position) < 8f) _selected.position = target;
+                }
             }
+            if (InputCompat.PointerUp && !_ignorePress && !_multiTouch)
+            {
+                bool tap = Time.unscaledTime - _downTime < TapSeconds && (p - _downPos).magnitude < TapSlop;
+                if (tap && !_downOnObject)
+                {
+                    if (Time.unscaledTime - _lastTapTime < DoubleTapSeconds && (p - _lastTapPos).magnitude < TapSlop * 2f)
+                    {
+                        _lastTapTime = -10f;
+                        PlaceAt(p);
+                    }
+                    else
+                    {
+                        _lastTapTime = Time.unscaledTime;
+                        _lastTapPos = p;
+                        if (!_tapHinted && _placed.Count == 0)
+                        {
+                            _tapHinted = true;
+                            _toast?.Invoke("Chạm 2 LẦN liên tiếp để đặt bức vẽ", 2f);
+                        }
+                    }
+                }
+                _downOnObject = false;
+            }
+        }
+
+        /// <summary>Đặt bức vẽ tại điểm chạm: trên mặt phẳng nếu trúng, không thì lơ lửng trước camera.</summary>
+        void PlaceAt(Vector2 p)
+        {
+            if (RaycastPlane(p, out Pose pose)) Place(pose);
+            else
+            {
+                // Chưa thấy mặt phẳng → vẫn đặt: lơ lửng trước camera 0.6 m theo hướng chạm (bé không phải chờ quét)
+                Place(FloatingPose(p));
+                _toast?.Invoke("Chưa thấy mặt phẳng — đặt tạm trước mặt. Quét chậm mặt bàn để đặt lên bàn nhé!", 2.5f);
+            }
+        }
+
+        /// <summary>Giao điểm tia chạm với mặt phẳng ngang y = height (dùng để kéo bức vẽ, kể cả bức lơ lửng).</summary>
+        bool GroundPoint(Vector2 screen, float height, out Vector3 point)
+        {
+            point = default;
+            var ray = _arCam.ScreenPointToRay(screen);
+            var plane = new Plane(Vector3.up, new Vector3(0f, height, 0f));
+            if (!plane.Raycast(ray, out float d) || d > 20f) return false;
+            point = ray.GetPoint(d);
+            return true;
+        }
+
+        /// <summary>Chọn bức vẽ: vòng xanh dưới chân bức đang chọn, nảy nhẹ.</summary>
+        void Select(Transform t)
+        {
+            if (_selected == t) return;
+            _selected = t;
+            foreach (var x in _placed)
+            {
+                if (x == null) continue;
+                var ring = x.Find("SelectRing");
+                if (ring != null) ring.gameObject.SetActive(x == t);
+            }
+            if (t != null) StartCoroutine(Pop(t));
+            SetHint();
+        }
+
+        static IEnumerator Pop(Transform t)
+        {
+            Vector3 baseScale = t.localScale;
+            for (float e = 0f; e < 0.25f && t != null; e += Time.unscaledDeltaTime)
+            {
+                float k = 1f + 0.12f * Mathf.Sin(e / 0.25f * Mathf.PI);
+                t.localScale = baseScale * k;
+                yield return null;
+            }
+            if (t != null) t.localScale = baseScale;
         }
 
         bool RaycastPlane(Vector2 screen, out Pose pose)
         {
             pose = default;
-            if (_raycast == null || !_raycast.Raycast(screen, _hits, TrackableType.PlaneWithinPolygon)) return false;
+            // Trong đa giác mặt phẳng trước; không trúng thì nhận cả mặt phẳng ước lượng (kéo dài vô hạn) — dễ trúng hơn
+            if (_raycast == null) return false;
+            if (!_raycast.Raycast(screen, _hits, TrackableType.PlaneWithinPolygon)
+                && !_raycast.Raycast(screen, _hits, TrackableType.PlaneWithinInfinity | TrackableType.PlaneEstimated))
+                return false;
             pose = _hits[0].pose;
             return true;
         }
 
-        /// <summary>Chọn bức vẽ gần điểm chạm nhất trên màn hình (trong bán kính 120 px).</summary>
+        /// <summary>Điểm cách camera 0.6 m theo tia chạm, hạ xuống nửa chiều cao để bức vẽ nằm giữa điểm chạm.</summary>
+        Pose FloatingPose(Vector2 screen)
+        {
+            var ray = _arCam.ScreenPointToRay(screen);
+            Vector3 pos = ray.GetPoint(0.6f) - Vector3.up * (DrawingHeight * 0.5f);
+            return new Pose(pos, Quaternion.identity);
+        }
+
+        bool OverButton(Vector2 p)
+        {
+            if (DwellButton.AnyContains(p)) return true;
+            var top = UIRaycast.Top(p);
+            return top != null && top.GetComponentInParent<DwellButton>() != null;
+        }
+
+        /// <summary>
+        /// Bức vẽ dưới điểm chạm: so khoảng cách tới tâm bức vẽ trên màn hình với bán kính = cỡ bức vẽ khi chiếu ra màn hình
+        /// (bức gần/to thì vùng chạm to), tối thiểu ~60 px theo dpi.
+        /// </summary>
         Transform PickPlaced(Vector2 screen)
         {
             Transform best = null;
-            float bestD = 120f * Mathf.Max(1f, Screen.dpi / 320f);
+            float bestScore = float.MaxValue;
+            float minR = 60f * Mathf.Max(1f, Screen.dpi / 320f);
             foreach (var t in _placed)
             {
-                Vector3 sp = _arCam.WorldToScreenPoint(t.position + Vector3.up * DrawingHeight * 0.5f * t.localScale.y);
-                if (sp.z < 0) continue;
-                float d = Vector2.Distance(screen, sp);
-                if (d < bestD) { bestD = d; best = t; }
+                if (t == null) continue;
+                float h = DrawingHeight * t.localScale.y;
+                Vector3 c = _arCam.WorldToScreenPoint(t.position + Vector3.up * h * 0.5f);
+                Vector3 top = _arCam.WorldToScreenPoint(t.position + Vector3.up * h);
+                if (c.z < 0f) continue;
+                float r = Mathf.Max(minR, Vector2.Distance(c, top) * 1.1f);
+                float d = Vector2.Distance(screen, c);
+                if (d < r && d / r < bestScore) { bestScore = d / r; best = t; }
             }
             return best;
         }
 
         void HandleTwoFingers()
         {
-            if (_selected == null) return;
             var a = InputCompat.TouchPosition(0);
             var b = InputCompat.TouchPosition(1);
+            if (_selected == null) Select(PickPlaced((a + b) * 0.5f) ?? (_placed.Count > 0 ? _placed[_placed.Count - 1] : null));
+            if (_selected == null) return;
             float dist = Vector2.Distance(a, b);
             float angle = Mathf.Atan2(b.y - a.y, b.x - a.x) * Mathf.Rad2Deg;
             if (_lastPinch > 0f)
@@ -339,8 +471,12 @@ namespace VeCuChiTay.AR
             var stand = Mesh3D.Create("Stand", Mesh3D.Primitive(PrimitiveType.Cylinder, new Color(1f, 0.85f, 0.35f)), root);
             stand.transform.localScale = new Vector3(0.12f, 0.012f, 0.12f);
             stand.transform.localPosition = new Vector3(0f, 0.012f, 0f);
+            // Vòng xanh (rộng hơn đế) hiện khi bức vẽ đang được chọn
+            var ring = Mesh3D.Create("SelectRing", Mesh3D.Primitive(PrimitiveType.Cylinder, new Color(0.3f, 0.82f, 0.49f)), root);
+            ring.transform.localScale = new Vector3(0.17f, 0.004f, 0.17f);
+            ring.transform.localPosition = new Vector3(0f, 0.004f, 0f);
             _placed.Add(root);
-            _selected = root;
+            Select(root);
             AddAiLabel(root);
             SetHint();
         }
@@ -408,8 +544,10 @@ namespace VeCuChiTay.AR
         {
             string name = _item != null ? _item.title : "";
             _hint.text = _placed.Count == 0
-                ? $"Quét chậm sàn nhà / mặt bàn, rồi CHẠM để đặt \"{name}\""
-                : $"Kéo để di chuyển · 2 ngón: chụm để phóng to, xoay để quay · Đang đặt: \"{name}\"";
+                ? (_planeSeen
+                    ? $"Đã thấy mặt phẳng (lưới xanh) — CHẠM 2 LẦN vào đó để đặt \"{name}\""
+                    : $"Quét chậm sàn nhà / mặt bàn, rồi CHẠM 2 LẦN để đặt \"{name}\"")
+                : $"Chạm bức vẽ để chọn · Kéo để di chuyển · 2 ngón: xoay, phóng to · Chạm 2 lần chỗ trống: thêm \"{name}\"";
         }
 
         // ------------------------------------------------------------------ chụp ảnh

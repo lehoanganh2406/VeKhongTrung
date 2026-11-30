@@ -134,7 +134,7 @@ namespace VeCuChiTay.Recognition
             float total = 0f;
             for (int i = 0; i < k; i++)
             {
-                lengths[i] = PathLength(valid[i]);
+                lengths[i] = VeCuChiTay.Shapes.StrokeMath.PathLength(valid[i]);
                 total += lengths[i];
             }
             // Chia điểm: mỗi nét minPer điểm, phần còn lại chia theo độ dài
@@ -162,13 +162,6 @@ namespace VeCuChiTay.Recognition
                 foreach (var p in r) result.Add(new PPoint(p.x, p.y, i));
             }
             return result;
-        }
-
-        static float PathLength(List<Vector2> s)
-        {
-            float l = 0f;
-            for (int i = 1; i < s.Count; i++) l += Vector2.Distance(s[i - 1], s[i]);
-            return l;
         }
 
         /// <summary>Co đều để cạnh lớn nhất của khung bao = 1 (giữ tỉ lệ).</summary>

@@ -8,14 +8,15 @@ namespace VeCuChiTay.UI
 {
     /// <summary>
     /// Menu chính kiểu "bầu trời bút màu" (bầu trời + mây là SkyBackdrop phía sau):
-    /// - Logo nhiều màu; góc trên trái: avatar tròn + tên + số sao (mở Hồ sơ); góc trên phải: âm thanh + cài đặt
-    ///   (cài đặt qua cổng phụ huynh — GameScene nối).
-    /// - 4 chế độ lớn dạng HÒN ĐẢO NỔI có bong bóng biểu tượng trôi nhẹ: "Bé tập vẽ" TO NHẤT ở giữa phía trên;
-    ///   "Vẽ tự do", "Thách đấu", "AR" ở hàng dưới. Mục phụ (Bộ sưu tập, AI đoán hình, Thoát) là nút tròn nhỏ góc dưới phải.
-    /// - Bi Bút Chì đứng góc dưới trái với bong bóng thoại gợi ý.
+    /// - Dải trên: viên hồ sơ (avatar + tên + sao) · logo nhiều màu · âm thanh + cài đặt.
+    /// - Giữa: các chế độ dạng HÒN ĐẢO NỔI (bong bóng kẹo màu chứa biểu tượng trôi nhẹ trên đảo cỏ + viên nhãn trắng).
+    ///   Màn rộng: một hàng hình vòm — "Bé tập vẽ" TO NHẤT ở giữa, cao nhất; Vẽ tự do, Kiểm tra bên trái; Thách đấu, AR bên
+    ///   phải, thấp dần ra hai mép. Màn vuông hơn (iPad): "Bé tập vẽ" giữa phía trên, các đảo còn lại một hàng bên dưới.
+    /// - Dải dưới: Bi Bút Chì + bong bóng gợi ý bên trái; mục phụ là nút tròn nhỏ có chữ bên dưới (Bộ sưu tập, AI đoán,
+    ///   Thoát) xếp ngang bên phải.
     /// Các thẻ chuẩn (Entries) dựng sẵn trong Build → có trong prefab MainMenuScreen; lúc chạy GameScene chỉ gắn hành
-    /// động (SetAction) và ẩn thẻ không dùng. [ExecuteAlways]: tự xếp lại khi đổi tỉ lệ khung hình (tắt Auto Layout để
-    /// tự xếp tay trong Editor).
+    /// động (SetAction) và ẩn thẻ không dùng (AR khi máy không hỗ trợ → lưới tự xếp lại). [ExecuteAlways]: tự xếp lại khi
+    /// đổi tỉ lệ khung hình (tắt Auto Layout để tự xếp tay trong Editor).
     /// </summary>
     [ExecuteAlways]
     public class MainMenuUI : MonoBehaviour
@@ -25,10 +26,11 @@ namespace VeCuChiTay.UI
         {
             ("kid", "KidDraw", "Bé tập vẽ", "pencil", 0, true),
             ("free", "FreeDraw", "Vẽ tự do", "palette", 1, true),
+            ("quiz", "Quiz", "Kiểm tra", "quiz", 2, true),
             ("duel", "Duel", "Thách đấu", "duel", 4, true),
             ("ar", "ArExhibit", "AR", "ar", 5, true),
-            ("collection", "Collection3D", "Bộ sưu tập", "cube", 2, false),
-            ("ai_guess", "AiGuess", "AI đoán", "ai", 3, false),
+            ("collection", "Collection3D", "Bộ sưu tập", "cube", 3, false),
+            ("ai_guess", "AiGuess", "AI đoán", "ai", 1, false),
             ("quit", "Quit", "Thoát", "close", 6, false),
         };
 
@@ -36,6 +38,7 @@ namespace VeCuChiTay.UI
         {
             "Chào bé! Hôm nay mình vẽ gì nhỉ?",
             "Chạm vào hòn đảo to để tập vẽ nhé!",
+            "Vào \"Kiểm tra\" để ôn lại những gì đã học!",
             "Vẽ đẹp sẽ nhận được sao vàng đó!",
             "Thử thách đấu với bạn xem ai vẽ nhanh hơn!",
         };
@@ -52,6 +55,7 @@ namespace VeCuChiTay.UI
         readonly Dictionary<string, DwellButton> _byId = new Dictionary<string, DwellButton>();
         readonly Dictionary<DwellButton, bool> _isPrimary = new Dictionary<DwellButton, bool>();
         Vector2 _lastSize;
+        float _lastReserve;
         int _tip;
 
         public void Build(Transform parent, Action onSettings)
@@ -69,13 +73,11 @@ namespace VeCuChiTay.UI
             float icon = UIMetrics.AtLeast(new Vector2(124, 124)).x;
             _settingsBtn = KidUI.RoundButton(_root, "SettingsButton", "gear", KidPalette.Purple, icon, onSettings);
             UIFactory.Place(_settingsBtn.Rect, new Vector2(1f, 1f), new Vector2(-24, -20), Vector2.one * icon);
-            _soundBtn = KidUI.RoundButton(_root, "SoundButton", "sound_on", KidPalette.Blue, icon, ToggleSound);
+            _soundBtn = KidUI.RoundButton(_root, "SoundButton", "sound_on", KidPalette.Blue, icon, null);
+            SoundToggle.Attach(_soundBtn);
             UIFactory.Place(_soundBtn.Rect, new Vector2(1f, 1f), new Vector2(-40 - icon, -20), Vector2.one * icon);
 
             BuildProfile(icon);
-            RefreshSound();
-            GameSettings.Changed -= RefreshSound;
-            GameSettings.Changed += RefreshSound;
 
             _grid = UIFactory.CreateRect(_root, "ModeGrid");
             UIFactory.Anchors(_grid, Vector2.zero, Vector2.one, new Vector2(30, 20), new Vector2(-30, -190));
@@ -85,8 +87,8 @@ namespace VeCuChiTay.UI
                 _byId[e.id] = b;
             }
 
-            _mascot = MascotView.Create(_root, "Mascot", 260f, MascotView.BubbleSide.TopRight, 360f);
-            UIFactory.Place(_mascot.Rect, new Vector2(0f, 0f), new Vector2(40f, 24f), new Vector2(173f, 260f));
+            _mascot = MascotView.Create(_root, "Mascot", MascotHeight, MascotView.BubbleSide.Right, 460f);
+            UIFactory.Place(_mascot.Rect, new Vector2(0f, 0f), new Vector2(34f, 18f), new Vector2(MascotHeight * 2f / 3f, MascotHeight));
         }
 
         /// <summary>Góc trên trái: viên trắng có avatar tròn, tên bé và số sao.</summary>
@@ -123,7 +125,7 @@ namespace VeCuChiTay.UI
             if (UIFactory.IsNew(star))
             {
                 star.preserveAspect = true;
-                var tg = star.GetComponent<ThemedGraphic>(); if (tg != null) tg.color = ThemeColor.None;
+                UIFactory.Untheme(star);
                 UIFactory.Layout(star.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(icon + 4f, KidArt.CandyLip + 6f), new Vector2(40f, 40f));
             }
             _starsText = UIFactory.CreateText(_profileBtn.transform, "StarsText", "0", 30, UITheme.TextColor, TextAnchor.MiddleLeft, FontStyle.Bold);
@@ -131,14 +133,15 @@ namespace VeCuChiTay.UI
             // Huy hiệu đồng bộ (chấm + chữ nhỏ dưới viên hồ sơ)
             _syncDot = UIFactory.CreateImage(_root, "SyncDot", new Color(0.7f, 0.7f, 0.75f), RenderUtil.Circle);
             UIFactory.Place(_syncDot.rectTransform, new Vector2(0f, 1f), new Vector2(36, -34 - icon), new Vector2(22, 22));
-            var dtg = _syncDot.GetComponent<ThemedGraphic>(); if (dtg != null) dtg.color = ThemeColor.None;
+            UIFactory.Untheme(_syncDot);
             _syncText = UIFactory.CreateText(_root, "SyncText", "", 26, UITheme.TextDim, TextAnchor.MiddleLeft);
             UIFactory.Place(_syncText.rectTransform, new Vector2(0f, 1f), new Vector2(66, -26 - icon), new Vector2(420, 40));
         }
 
-        void OnDestroy() => GameSettings.Changed -= RefreshSound;
+        /// <summary>Chiều cao Bi ở dải dưới (cũng là chiều cao dải dưới).</summary>
+        const float MascotHeight = 180f;
 
-        /// <summary>Thêm một chế độ chơi (hoặc dùng lại cái cùng tên đã có trong scene). primary = hòn đảo lớn.</summary>
+        /// <summary>Thêm một chế độ chơi (hoặc dùng lại cái cùng tên đã có trong scene). primary = thẻ lớn/vừa.</summary>
         /// <param name="objectName">Tên object trong Hierarchy (tiếng Anh); bỏ trống = theo label.</param>
         public DwellButton AddEntry(string label, string icon, Color color, Action onClick, string objectName = null, bool primary = false)
         {
@@ -157,7 +160,7 @@ namespace VeCuChiTay.UI
 
         /// <summary>
         /// Hòn đảo nổi: nền nút trong suốt (vẫn nhận chạm), đảo cỏ ở dưới, bong bóng kẹo tròn màu chế độ chứa biểu tượng
-        /// lơ lửng phía trên, nhãn chữ mực trên viên trắng. Toàn bộ phóng to 1.05 khi trỏ vào.
+        /// lơ lửng phía trên, nhãn chữ mực trên viên trắng. Toàn bộ phóng to nhẹ khi trỏ vào.
         /// </summary>
         static void StyleIsland(DwellButton b, Color color)
         {
@@ -169,36 +172,40 @@ namespace VeCuChiTay.UI
             b.Background.color = new Color(1f, 1f, 1f, 0f);
             var island = UIFactory.CreateImage(b.transform, "Island", Color.white, KidArt.Get("Island"));
             island.preserveAspect = true;
+            island.raycastTarget = false;
             island.transform.SetSiblingIndex(0);
-            UIFactory.Anchors(island.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0.42f), Vector2.zero, Vector2.zero);
-            var tgI = island.GetComponent<ThemedGraphic>(); if (tgI != null) tgI.color = ThemeColor.None;
+            UIFactory.Anchors(island.rectTransform, new Vector2(0.02f, 0.1f), new Vector2(0.98f, 0.46f), Vector2.zero, Vector2.zero);
+            UIFactory.Untheme(island);
             var bubble = UIFactory.CreateImage(b.transform, "Bubble", color, KidArt.Get("CandyCircle"));
             bubble.preserveAspect = true;
+            bubble.raycastTarget = false;
             bubble.transform.SetSiblingIndex(1);
-            UIFactory.Anchors(bubble.rectTransform, new Vector2(0.18f, 0.3f), new Vector2(0.82f, 0.98f), Vector2.zero, Vector2.zero);
+            UIFactory.Anchors(bubble.rectTransform, new Vector2(0.17f, 0.33f), new Vector2(0.83f, 0.99f), Vector2.zero, Vector2.zero);
             var tgB = bubble.GetComponent<ThemedGraphic>(); if (tgB != null) tgB.color = UITheme.RoleOf(color);
             // Biểu tượng + nhãn là con của prefab khuôn → chỉ đặt anchor (không đổi cha): biểu tượng giữa bong bóng
             var irt = b.Icon.rectTransform;
-            irt.anchorMin = new Vector2(0.33f, 0.47f); irt.anchorMax = new Vector2(0.67f, 0.86f);
+            irt.anchorMin = new Vector2(0.33f, 0.5f); irt.anchorMax = new Vector2(0.67f, 0.87f);
             irt.offsetMin = irt.offsetMax = Vector2.zero;
+            b.Icon.preserveAspect = true;
             b.Icon.color = Color.white;
             var pill = UIFactory.CreateImage(b.transform, "LabelPill", Color.white, KidArt.Get("PillOutlined"));
             pill.type = Image.Type.Sliced;
-            var tgP = pill.GetComponent<ThemedGraphic>(); if (tgP != null) tgP.color = ThemeColor.None;
-            UIFactory.Anchors(pill.rectTransform, new Vector2(0.1f, 0.02f), new Vector2(0.9f, 0.2f), Vector2.zero, Vector2.zero);
+            pill.raycastTarget = false;
+            UIFactory.Untheme(pill);
+            UIFactory.Anchors(pill.rectTransform, new Vector2(0.06f, 0f), new Vector2(0.94f, 0.17f), Vector2.zero, Vector2.zero);
             pill.transform.SetSiblingIndex(2);
             var lrt = b.Label.rectTransform;
-            lrt.anchorMin = new Vector2(0.1f, 0.02f); lrt.anchorMax = new Vector2(0.9f, 0.2f);
+            lrt.anchorMin = new Vector2(0.06f, 0f); lrt.anchorMax = new Vector2(0.94f, 0.17f);
             lrt.offsetMin = new Vector2(12, 6); lrt.offsetMax = new Vector2(-12, -4);
             b.Label.color = KidPalette.Ink;
-            b.Label.fontSize = UITheme.ScaleFontSize(44);
+            b.Label.fontSize = UITheme.ScaleFontSize(46);
             b.Label.resizeTextMaxSize = b.Label.fontSize;
             var o = b.Label.GetComponent<Outline>(); if (o != null) o.enabled = false;
             var tg = b.Label.GetComponent<ThemedGraphic>();
-            if (tg != null) { tg.fontSize = ThemeFontSize.Custom; tg.baseSize = 44; tg.color = ThemeColor.Text; }
+            if (tg != null) { tg.fontSize = ThemeFontSize.Custom; tg.baseSize = 46; tg.color = ThemeColor.Text; }
         }
 
-        /// <summary>Mục phụ: nút tròn kẹo nhỏ + chữ mực bên dưới.</summary>
+        /// <summary>Mục phụ: nút tròn kẹo nhỏ + chữ mực trên viên trắng nhỏ ngay bên dưới (không đè lên nhau).</summary>
         static void StyleSmall(DwellButton b, Color color)
         {
             b.Background.sprite = KidArt.Get("CandyCircle");
@@ -206,16 +213,21 @@ namespace VeCuChiTay.UI
             b.Background.preserveAspect = true;
             b.NormalColor = color;
             b.HoverScale = 1.08f;
+            b.AutoContrast = false;   // chữ nằm DƯỚI nút (trên nền trời) → luôn chữ mực, biểu tượng trắng
+            b.Icon.color = Color.white;
             var irt = b.Icon.rectTransform;
-            irt.anchorMin = new Vector2(0.22f, 0.3f); irt.anchorMax = new Vector2(0.78f, 0.82f);
+            irt.anchorMin = new Vector2(0.24f, 0.3f); irt.anchorMax = new Vector2(0.76f, 0.82f);
             irt.offsetMin = irt.offsetMax = Vector2.zero;
+            b.Icon.preserveAspect = true;
             var lrt = b.Label.rectTransform;
-            lrt.anchorMin = new Vector2(-0.4f, -0.42f); lrt.anchorMax = new Vector2(1.4f, -0.02f);
+            lrt.anchorMin = new Vector2(-0.3f, -0.4f); lrt.anchorMax = new Vector2(1.3f, -0.04f);
             lrt.offsetMin = lrt.offsetMax = Vector2.zero;
+            b.Label.color = KidPalette.Ink;
+            var o = b.Label.GetComponent<Outline>(); if (o != null) o.enabled = false;
             b.Label.fontSize = UITheme.ScaleFontSize(30);
             b.Label.resizeTextMaxSize = b.Label.fontSize;
             var tg = b.Label.GetComponent<ThemedGraphic>();
-            if (tg != null) { tg.fontSize = ThemeFontSize.Custom; tg.baseSize = 30; }
+            if (tg != null) { tg.fontSize = ThemeFontSize.Custom; tg.baseSize = 30; tg.color = ThemeColor.Text; }
         }
 
         /// <summary>Gắn hành động cho thẻ chuẩn (id trong Entries).</summary>
@@ -244,53 +256,86 @@ namespace VeCuChiTay.UI
         {
             if (_grid == null || !autoLayout) return;
             var size = _grid.rect.size;
-            if (size == _lastSize || size.x < 10) return;
+            float reserve = CameraPreviewUI.BottomRightReserve;
+            if ((size == _lastSize && Mathf.Approximately(reserve, _lastReserve)) || size.x < 10) return;
+            _lastReserve = reserve;
             _entries.RemoveAll(e => e == null);
             _lastSize = size;
-            var big = _entries.FindAll(e => e.gameObject.activeSelf && Primary(e));
+            var cards = _entries.FindAll(e => e.gameObject.activeSelf && Primary(e));
             var small = _entries.FindAll(e => e.gameObject.activeSelf && !Primary(e));
-            LayoutIslands(big, size);
-            LayoutSmall(small, size);
+            LayoutHome(cards, small, size, reserve);
         }
 
         /// <summary>
-        /// Đảo đầu tiên (Bé tập vẽ) to nhất ở giữa phía trên; các đảo còn lại xếp một hàng phía dưới, căn giữa.
-        /// Kích thước theo chỗ trống (chừa góc dưới trái cho Bi, góc dưới phải cho mục phụ).
+        /// Bố cục: dải dưới cao MascotHeight (Bi + bong bóng trái, nút tròn mục phụ phải); phần trên dành cho các đảo.
+        /// - Màn rộng (chỗ trống rộng ≥ 2.3 lần cao): MỘT HÀNG hình vòm — đảo đầu (Bé tập vẽ) to nhất ở giữa sát trên; các
+        ///   đảo còn lại chia đều hai bên, càng ra mép càng thấp (vòm).
+        /// - Màn vuông hơn: đảo đầu giữa phía trên, các đảo còn lại một hàng căn giữa bên dưới.
+        /// Đảo là ô vuông (rộng = cao); cỡ tính theo chỗ trống để không đảo nào chạm nhau / chạm dải dưới.
+        /// Khung camera góc dưới phải (CameraPreviewUI.BottomRightReserve) → nút mục phụ dồn sang trái ngay sau Bi (ẩn bong bóng).
         /// </summary>
-        void LayoutIslands(List<DwellButton> islands, Vector2 size)
+        void LayoutHome(List<DwellButton> islands, List<DwellButton> small, Vector2 size, float reserve)
         {
-            if (islands.Count == 0) return;
-            int rest = islands.Count - 1;
-            // Hàng dưới nằm giữa cột Bi + bong bóng (trái) và cột nút phụ (phải)
-            float leftReserve = Mathf.Min(420f, size.x * 0.24f);
-            float rightReserve = Mathf.Max(110f, UIMetrics.MinTouch) + 50f;
-            float rowW = size.x - leftReserve - rightReserve;
-            float gap = 30f;
-            float small = Mathf.Min((rowW - gap * Mathf.Max(0, rest - 1)) / Mathf.Max(1, rest), size.y * 0.46f);
-            float bigH = Mathf.Min(size.y - small - 10f, small * 1.45f);
-            small = Mathf.Max(small, UIMetrics.MinTouch * 1.6f);
-            Set(islands[0], new Vector2(size.x * 0.5f, -bigH * 0.5f), new Vector2(bigH, bigH));
-            float total = rest * small + (rest - 1) * gap;
-            for (int i = 0; i < rest; i++)
+            float d = Mathf.Max(100f, UIMetrics.MinTouch);       // nút tròn mục phụ
+            float rowH = Mathf.Max(MascotHeight, d + 50f);        // dải dưới (nút + chữ bên dưới)
+            float gap = 56f;                                      // thoáng giữa các đảo (không trải kín màn hình)
+            float mainH = size.y - rowH - 16f;
+            if (islands.Count > 0)
             {
-                float x = leftReserve + (rowW - total) * 0.5f + i * (small + gap) + small * 0.5f;
-                // hàng dưới hơi lượn: hai đảo ngoài thấp hơn đảo giữa một chút
-                float wave = rest >= 3 && (i == 0 || i == rest - 1) ? small * 0.08f : 0f;
-                Set(islands[i + 1], new Vector2(x, -size.y + small * 0.5f + 6f - wave), new Vector2(small, small));
+                int rest = islands.Count - 1;
+                const float bigK = 1.4f;                          // đảo lớn = 1.4 × đảo nhỏ
+                // Một hàng: 2 nửa hai bên đảo lớn
+                float sRow = (size.x - gap * rest) / (rest + bigK);
+                sRow = Mathf.Min(sRow, mainH / bigK);
+                // Hai hàng: đảo lớn trên, hàng dưới các đảo nhỏ
+                float sTwo = rest > 0 ? Mathf.Min((size.x - gap * (rest - 1)) / rest, mainH / (1f + bigK * 0.92f)) : mainH / bigK;
+                bool oneRow = rest == 0 || sRow >= sTwo * 0.95f;
+                if (oneRow)
+                {
+                    float s = Mathf.Min(sRow, 340f), big = s * bigK;
+                    int left = Mathf.CeilToInt(rest / 2f), right = rest - left;
+                    float total = big + rest * s + rest * gap;
+                    float x = (size.x - total) * 0.5f;
+                    float drop = Mathf.Max(0f, mainH - big);      // đảo lớn sát trên, đảo nhỏ trải xuống tới đáy vùng giữa
+                    var order = new List<DwellButton>();
+                    for (int i = 0; i < left; i++) order.Add(islands[1 + i]);
+                    order.Add(islands[0]);
+                    for (int i = 0; i < right; i++) order.Add(islands[1 + left + i]);
+                    int mid = left;
+                    for (int i = 0; i < order.Count; i++)
+                    {
+                        bool isBig = i == mid;
+                        float w = isBig ? big : s;
+                        // Vòm: đảo cạnh đảo lớn thấp hơn một nửa phần dư, đảo ngoài cùng sát đáy
+                        int far = Mathf.Abs(i - mid);
+                        int maxFar = Mathf.Max(left, right);
+                        float bottom = isBig ? big : mainH - (maxFar > 1 ? (maxFar - far) / (float)(maxFar) * Mathf.Min(drop, s * 0.35f) : 0f);
+                        float cy = isBig ? -big * 0.5f : -(bottom - s * 0.5f);
+                        Set(order[i], new Vector2(x + w * 0.5f, cy), new Vector2(w, w));
+                        x += w + gap;
+                    }
+                }
+                else
+                {
+                    float s = Mathf.Min(sTwo, 380f), big = Mathf.Min(s * bigK, mainH - s - 10f);
+                    Set(islands[0], new Vector2(size.x * 0.5f, -big * 0.5f), new Vector2(big, big));
+                    float total = rest * s + Mathf.Max(0, rest - 1) * gap;
+                    for (int i = 0; i < rest; i++)
+                    {
+                        float x = (size.x - total) * 0.5f + i * (s + gap) + s * 0.5f;
+                        Set(islands[i + 1], new Vector2(x, -mainH + s * 0.5f), new Vector2(s, s));
+                    }
+                }
             }
-        }
-
-        /// <summary>Mục phụ: nút tròn nhỏ xếp ngang ở góc dưới phải (chữ bên dưới).</summary>
-        void LayoutSmall(List<DwellButton> items, Vector2 size)
-        {
-            float d = Mathf.Max(110f, UIMetrics.MinTouch);
-            float gap = 46f;
-            for (int i = 0; i < items.Count; i++)
-            {
-                int k = items.Count - 1 - i;
-                // cột dọc ở mép phải nếu hàng dưới không đủ chỗ
-                Set(items[i], new Vector2(size.x - d * 0.5f - 10f, -size.y + d * 0.5f + 46f + k * (d + gap)), new Vector2(d, d));
-            }
+            // Dải dưới: nút tròn mục phụ xếp ngang (chữ dưới nút) — sát phải, hoặc ngay sau Bi khi có khung camera
+            float pitch = d * 1.75f;
+            float totalW = small.Count * pitch;
+            bool camera = reserve > 1f;
+            float startX = camera ? MascotHeight * 2f / 3f + 40f : size.x - totalW;
+            float cyRow = -size.y + rowH - d * 0.5f - 4f;
+            for (int i = 0; i < small.Count; i++)
+                Set(small[i], new Vector2(startX + i * pitch + pitch * 0.5f, cyRow), new Vector2(d, d));
+            if (_mascot != null && camera && Application.isPlaying) _mascot.HideBubble();   // nhường chỗ cho nút mục phụ
         }
 
         static void Set(DwellButton b, Vector2 center, Vector2 s)
@@ -332,43 +377,59 @@ namespace VeCuChiTay.UI
             if (_syncDot != null) _syncDot.color = color;
         }
 
-        void ToggleSound()
-        {
-            GameSettings.Current.soundOn = !GameSettings.Current.soundOn;
-            GameSettings.Current.Save();
-        }
-
-        void RefreshSound()
-        {
-            if (_soundBtn != null) UIFactory.SetIcon(_soundBtn, GameSettings.Current.soundOn ? "sound_on" : "sound_off");
-        }
-
         public void SetVisible(bool v)
         {
             bool was = _root.gameObject.activeSelf;
             _root.gameObject.SetActive(v);
             if (!v) return;
             _lastSize = Vector2.zero;
-            if (was) return;
-            // Vào menu: trượt + mờ vào, các đảo bật ra lần lượt, bong bóng trôi nhẹ, Bi chào
+            // Lần đầu hiện menu (root trong prefab vốn đã bật) cũng phải chạy hiệu ứng → nhớ bằng _entered
+            if (was && _entered) return;
+            _entered = true;
+            // Vào menu: trượt + mờ vào, các đảo bật ra lần lượt, bong bóng trôi lên xuống, Bi chào
             UITween.SlideFadeIn(_root, new Vector2(-120f, 0f));
             Update();
             var items = new List<Transform>();
             foreach (var e in _entries) if (e != null && e.gameObject.activeSelf) items.Add(e.transform);
             UITween.StaggerIn(items, 0.05f);
-            int k = 0;
-            foreach (var e in _entries)
-            {
-                var bubble = e != null ? e.transform.Find("Bubble") as RectTransform : null;
-                if (bubble != null) UITween.Float(bubble, 10f, 2.6f, (k++ * 0.31f) % 1f, Vector2.zero);
-            }
+            StartFloating();
             if (_mascot != null)
             {
                 _mascot.SetMood(MascotMood.Happy);
-                _mascot.Say(Tips[_tip++ % Tips.Length]);
+                if (CameraPreviewUI.BottomRightReserve <= 1f) _mascot.Say(Tips[_tip++ % Tips.Length]);
             }
             RefreshStars();
         }
+
+        bool _entered;
+
+        /// <summary>
+        /// Hiệu ứng đảo nổi: CẢ HÒN ĐẢO (đảo cỏ + bong bóng + biểu tượng + viên nhãn) bồng bềnh lên xuống chậm như trôi trên
+        /// trời; bong bóng nhấp nhô thêm một chút so với đảo (trễ nhịp nhẹ) cho cảm giác nhẹ tênh. Mỗi đảo lệch pha nhau.
+        /// Chỉ dịch các CON (vị trí nút do bố cục quản) — vị trí gốc mỗi con lưu một lần (_floatHome) để gọi lại không bị trôi.
+        /// </summary>
+        void StartFloating()
+        {
+            int k = 0;
+            foreach (var e in _entries)
+            {
+                if (e == null || e.transform.Find("Island") == null) continue;
+                float phase = (k++ * 0.37f) % 1f;
+                float size = Mathf.Max(e.Rect.sizeDelta.y, 200f);
+                float amp = size * 0.045f;                 // đảo nhỏ ~14 đv, đảo lớn ~20 đv
+                float period = 3.2f + (k % 3) * 0.35f;     // nhịp hơi khác nhau → không nhún đồng loạt
+                foreach (Transform c in e.transform)
+                {
+                    var rt = c as RectTransform;
+                    if (rt == null) continue;
+                    bool light = c.name == "Bubble" || (e.Icon != null && c == e.Icon.transform);
+                    if (!_floatHome.TryGetValue(rt, out var home)) _floatHome[rt] = home = rt.anchoredPosition;
+                    UITween.Float(rt, light ? amp * 1.35f : amp, period, light ? (phase + 0.08f) % 1f : phase, home);
+                }
+            }
+        }
+
+        readonly Dictionary<RectTransform, Vector2> _floatHome = new Dictionary<RectTransform, Vector2>();
 
         void RefreshStars()
         {

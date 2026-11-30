@@ -6,6 +6,7 @@ dữ liệu qua UDP) và **điện thoại** (chạm, hoặc camera qua plugin M
 - **Tự do**: vẽ tự do; viết chữ hoặc vẽ hình rồi **giữ yên** ngón tay ở cuối nét → cả nhóm nét được nắn thành
   chữ / hình chuẩn kèm nhãn "Chữ A", "Số 5", "Ngôi sao"…
 - **Bé tập vẽ** (nút "Vẽ theo mẫu"): chọn **chủ đề** → chọn **màn** → tự vẽ theo hình mẫu mờ → bấm ✓ để chấm → 1–3 sao, pháo giấy, sticker.
+- **Kiểm tra**: ôn lại — 5 màn ngẫu nhiên trong các màn ĐÃ QUA (trộn chủ đề), chỉ có thẻ "Hình mẫu" nhỏ ở góc (không có nét mờ, không có Xem mẫu); bé vẽ lại từ trí nhớ ở đâu, to nhỏ thế nào cũng được → chấm từng câu → sao theo số câu đúng.
 
 Không có camera? Dùng **chuột** (desktop) hoặc **chạm** (điện thoại) — game tự chuyển.
 
@@ -101,7 +102,7 @@ thiết bị* → tin cậy nhà phát triển. Khi app hỏi quyền **Camera**
 ## 1.5. AI nhận dạng bức vẽ — pipeline train (/ml)
 
 CNN tự train trên **Google Quick, Draw!** (CC BY 4.0), 40 đề thân thiện trẻ em (`ml/categories.json`).
-Kết quả test: **top-1 92.8%, top-3 98.4%**, nét vẽ dang dở top-1 83.2% — chi tiết `ml/notes/TRAINING_NOTES.md`.
+Kết quả test: **top-1 93.2%, top-3 98.4%**, nét vẽ dang dở top-1 83.9%; nét **vẽ bằng tay trên không** (giả lập: rung, móc, đứt nét) top-1 **91.3%** (model cũ 77.3%) — train thêm nét giả lập vẽ tay + làm sạch nét (`cleaning.py` = `StrokeCleaner.cs`) trước khi suy luận. Chi tiết `ml/notes/TRAINING_NOTES.md`.
 
 ```bash
 cd ml
@@ -166,10 +167,11 @@ menu **AirDraw → Configure App Identity** (Configure Mobile Build tự gọi);
 
 ## 1.8. Chế độ Thách đấu
 
-Menu → **Thách đấu** → (đổi tên) → **Tìm trận**: ghép ngẫu nhiên 2 người vẽ cùng một đề trong 40 giây (bot vẽ chậm lại ×2.2–3.4 theo nhịp tay người, luôn xong trong 34 s); 10 giây không có ai
-→ ghép với **BOT AI** (hiển thị như người chơi). Thấy nét đối thủ realtime, thanh "AI đoán" của mình chạy trên máy;
+Menu → **Thách đấu** → (đổi tên) → **Tìm trận**: ghép ngẫu nhiên 2 người vẽ cùng một đề trong 40 giây (bot vẽ chậm lại ×2.2–3.4 theo nhịp tay người, luôn xong trong 34 s); màn tìm trận
+đếm lên 1, 2, 3… giây, ngầm chọn mốc ngẫu nhiên 10–20 giây — chưa có ai tới mốc thì ghép với **BOT AI** (hiển thị như người chơi).
+Trong trận có thẻ **Hình mẫu** nhỏ ở góc (một bức vẽ mẫu của đề) và **Cục tẩy** như Vẽ tự do. Thấy nét đối thủ realtime, thanh "AI đoán" của mình chạy trên máy;
 kết quả do **server** chấm (AI nhận ra sớm hơn thắng): thắng/thua/hòa, điểm hạng (+25/−10), hai bức vẽ cạnh nhau.
-Có **Bảng xếp hạng** và **Lịch sử trận**. Mất mạng / không có server → tự chuyển **bot offline** (chấm bằng AI trên máy).
+Có **Bảng xếp hạng** (hiện tên tài khoản) và **Lịch sử trận**. Mất mạng / không có server → tự chuyển **bot offline** (chấm bằng AI trên máy).
 - Nakama Unity SDK cài tự động qua UPM git URL (`https://github.com/heroiclabs/nakama-unity.git?path=/Packages/Nakama#v3.22.1`).
   Nếu Unity không tải được (không có git/mạng): Package Manager → + → Add package from git URL với địa chỉ trên;
   khi thiếu SDK, code online không biên dịch (define `NAKAMA_SDK`) và game chỉ có bot offline.
@@ -303,12 +305,13 @@ vào log, mã thoát 0 nếu không có lỗi. Ảnh nhiều độ phân giải:
   nét cuối → cả nhóm được **nắn** thành nét chuẩn, đúng vị trí/kích thước, nhãn hiện 1.5 giây. Không nhận ra →
   giữ nét gốc, hiện "Chưa nhận ra, thử lại nhé!".
 - Nhận dạng: hình cơ bản (thẳng, tròn, ellipse, tam giác, tứ giác, chữ nhật, vuông), ngôi sao, trái tim, mũi tên,
-  hình thoi, ngũ giác, lục giác, trăng khuyết, dấu tích, dấu cộng, đám mây, giọt nước; chữ in hoa A–Z, chữ thường
-  a–z, 29 chữ cái tiếng Việt (ă â đ ê ô ơ ư), chữ số 0–9.
-- Thanh công cụ (tự xếp dọc/ngang): Màu · Độ dày · Hoàn tác · Xóa hết · Lưu ảnh (PNG đúng độ phân giải màn hình,
+  hình thoi, ngũ giác, lục giác, trăng khuyết, dấu tích, dấu cộng, đám mây, giọt nước, hình bình hành, nửa hình tròn,
+  dấu bằng, tia chớp, xoắn ốc, gợn sóng, ziczac, vô cực, mặt cười, ngôi nhà, con cá, mặt trời (30 hình); chữ in hoa A–Z
+  và Ă Â Đ Ê Ô Ơ Ư, chữ thường a–z, 29 chữ cái tiếng Việt (ă â đ ê ô ơ ư), chữ số 0–9.
+- Thanh công cụ (tự xếp dọc/ngang): Màu (8 bút sáp + nút **Bảng màu** 60 màu: 12 sắc độ × 4 độ đậm, xám, đen, màu da, nâu) · **Cục tẩy** (tẩy từng phần nét như iPad, hoàn tác được) · **Tô màu** (thùng sơn: bấm vào mở **bảng màu tô** riêng, nút mang màu đang tô; chạm vào vùng có nét bao quanh → tô kín, khe hở nhỏ tự bịt, hoàn tác được; ô **Không màu** → chạm vùng để xóa màu tô; chọn bút sáp để vẽ tiếp) · **Ảnh nền** (kẻ ô, vở kẻ dòng, chấm bi, bầu trời, biển, đồng cỏ, đêm sao hoặc ảnh từ máy) · Độ dày · Hoàn tác · Xóa hết · Lưu ảnh (PNG đúng độ phân giải màn hình,
   `persistentDataPath/Drawings`) · Thời gian giữ yên · **Tự nhận** (bật/tắt nắn) · **Loại** (Hình / Chữ / Cả hai) ·
   **Dạy mẫu** · AI đoán · **2 tay** · Menu.
-- **Vẽ hai tay** (nút **2 tay**, mặc định bật, chỉ khi điều khiển bằng camera): giơ cả hai ngón trỏ → mỗi tay vẽ một nét
+- **Vẽ hai tay** (nút **2 tay**, mặc định bật, chỉ khi điều khiển bằng camera): chụm ngón cái + trỏ ở cả hai tay → mỗi tay vẽ một nét
   cùng lúc (cùng màu, cùng độ dày); tay thứ hai có con trỏ riêng (có vòng tròn mờ). Tay chính (tay thấy trước) vẫn điều
   khiển nút, xòe tay để xóa. Giữ yên để nắn áp dụng cho nét bắt đầu gần nhất. Mỗi tay giữ đúng nét của nó nhờ gán "khe"
   theo mã tay của tracker / vị trí gần nhất (`HandSlotAssigner`) — tay mới xuất hiện không nối vào nét của tay kia.
@@ -344,8 +347,8 @@ vào log, mã thoát 0 nếu không có lỗi. Ảnh nhiều độ phân giải:
 
 | Cử chỉ (camera) | Hình tay | Gửi | Tác dụng |
 |---|---|---|---|
-| Vẽ | Chỉ duỗi **ngón trỏ** (ngón cái tùy ý) | `draw` | Vẽ nét; giữ yên cuối nét để nắn |
-| Di chuyển | Duỗi **trỏ + giữa** | `hover` | Di chuyển con trỏ, chọn nút (giữ 1 giây trên nút) |
+| Vẽ | **Chụm** đầu ngón cái chạm đầu ngón trỏ (ngón khác tùy ý) | `draw` | Vẽ nét; thả ra = dừng; giữ yên cuối nét để nắn |
+| Di chuyển | Duỗi **ngón trỏ** (một mình hoặc cùng ngón giữa), không chụm | `hover` | Di chuyển con trỏ, chọn nút (giữ 1 giây trên nút) |
 | Xòe tay | Duỗi cả **5 ngón** | `palm` | Giữ 1 giây = **xóa hết** (Tự do) |
 | Nắm tay | Gập hết 4 ngón | `fist` | Dừng vẽ |
 | Không rõ | Tư thế khác / mất tay | `none` | Không làm gì |
@@ -354,7 +357,7 @@ Tự do + nút **2 tay**: hai bàn tay cùng dùng các cử chỉ trên, mỗi 
 
 Chuột: giữ chuột trái = vẽ, bấm để chọn. Chạm: chạm giữ = vẽ, chạm-thả trên nút = chọn, kéo để cuộn danh sách.
 Phím: `ESC` / nút Back Android = lùi màn · `F1` = bảng kiểm thử nhận dạng · `F2` = nhãn debug.
-Cài đặt (bánh răng, **qua cổng phụ huynh**: bố mẹ trả lời phép nhân a × b): Âm thanh, Nhạc nền, Rung, Giảm chuyển động,
+Cài đặt (bánh răng): Âm thanh, Nhạc nền, Rung, Giảm chuyển động,
 Điều khiển (Tự động / Camera / Chuột-Chạm), Độ khó, Độ khó bot, AI đoán khi vẽ, Tiến độ, Dạy mẫu.
 Thao tác nguy hiểm (Xóa hết, Làm lại, Thoát app, xóa trong AR) phải **giữ nút 1 giây** (vòng cam chạy quanh nút).
 

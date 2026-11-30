@@ -97,7 +97,7 @@ namespace VeCuChiTay.UI
             {
                 var img = UIFactory.CreateImage(card.Rect, name, color, sprite);
                 img.preserveAspect = true;
-                var tg = img.GetComponent<ThemedGraphic>(); if (tg != null) tg.color = ThemeColor.None;
+                UIFactory.Untheme(img);
                 img.rectTransform.anchorMin = min; img.rectTransform.anchorMax = max;
                 img.rectTransform.offsetMin = img.rectTransform.offsetMax = Vector2.zero;
                 return img;
@@ -118,12 +118,12 @@ namespace VeCuChiTay.UI
             var st = UIFactory.CreateText(card.Rect, "Stars", "0/0", 32, Color.white, TextAnchor.MiddleLeft, FontStyle.Bold);
             st.rectTransform.anchorMin = new Vector2(0.43f, 0.235f); st.rectTransform.anchorMax = new Vector2(0.78f, 0.34f);
             st.rectTransform.offsetMin = st.rectTransform.offsetMax = Vector2.zero;
-            var stg = st.GetComponent<ThemedGraphic>(); if (stg != null) stg.color = ThemeColor.None;
+            UIFactory.Untheme(st);
             UIFactory.AddShadow(st);
             // Tên chủ đề trên viên trắng
             var pill = UIFactory.CreateImage(card.Rect, "LabelPill", Color.white, KidArt.Get("PillOutlined"));
             pill.type = Image.Type.Sliced;
-            var ptg = pill.GetComponent<ThemedGraphic>(); if (ptg != null) ptg.color = ThemeColor.None;
+            UIFactory.Untheme(pill);
             pill.rectTransform.anchorMin = new Vector2(0.02f, 0f); pill.rectTransform.anchorMax = new Vector2(0.98f, 0.19f);
             pill.rectTransform.offsetMin = pill.rectTransform.offsetMax = Vector2.zero;
             card.Label.transform.SetAsLastSibling();

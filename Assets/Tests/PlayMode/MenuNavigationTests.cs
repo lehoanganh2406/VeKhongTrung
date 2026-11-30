@@ -12,6 +12,8 @@ using VeCuChiTay.Core;
 using VeCuChiTay.Evaluation;
 using VeCuChiTay.UI;
 
+using static VeCuChiTay.Tests.UiTestUtil;
+
 namespace VeCuChiTay.Tests
 {
     /// <summary>
@@ -20,7 +22,6 @@ namespace VeCuChiTay.Tests
     /// </summary>
     public class MenuNavigationTests
     {
-        const string Ui = "UICanvas/SafeArea/";
 
         [UnitySetUp]
         public IEnumerator LoadMain()
@@ -30,69 +31,18 @@ namespace VeCuChiTay.Tests
             Assert.IsNotNull(EventSystem.current, "Scene Main phải có EventSystem");
         }
 
-        // ------------------------------------------------------------------ tiện ích
+        // ------------------------------------------------------------------ tiện ích (Find / WaitUntil / ClickAt / Click: UiTestUtil)
 
-        static Transform Find(string path)
-        {
-            int slash = path.IndexOf('/');
-            var root = GameObject.Find(path.Substring(0, slash));
-            Assert.IsNotNull(root, "Không thấy " + path.Substring(0, slash));
-            var t = root.transform.Find(path.Substring(slash + 1));
-            Assert.IsNotNull(t, "Không thấy " + path);
-            return t;
-        }
-
+        /// <summary>Như UiTestUtil.Active nhưng object PHẢI tồn tại (sai đường dẫn → báo lỗi, không lặng lẽ trả false).</summary>
         static bool Active(string path) => Find(path).gameObject.activeInHierarchy;
-
-        static IEnumerator WaitUntil(Func<bool> cond, float timeout, string message)
-        {
-            float t0 = Time.realtimeSinceStartup;
-            while (!cond())
-            {
-                if (Time.realtimeSinceStartup - t0 > timeout) Assert.Fail(message + $" (sau {timeout}s)");
-                yield return null;
-            }
-        }
-
-        /// <summary>Click như người dùng: raycast tại điểm → handler của object trên cùng phải là target.</summary>
-        static void ClickAt(Vector2 screen, GameObject expected)
-        {
-            var es = EventSystem.current;
-            var ped = new PointerEventData(es) { position = screen, button = PointerEventData.InputButton.Left };
-            var results = new List<RaycastResult>();
-            es.RaycastAll(ped, results);
-            Assert.IsNotEmpty(results, $"Không có UI nào tại {screen} (mong đợi {expected.name})");
-            var top = results[0];
-            var handler = ExecuteEvents.GetEventHandler<IPointerClickHandler>(top.gameObject);
-            Assert.AreEqual(expected, handler, $"Cú bấm vào '{expected.name}' bị '{top.gameObject.name}' che/nhận thay");
-            ped.pointerCurrentRaycast = ped.pointerPressRaycast = top;
-            ped.pointerPress = ped.rawPointerPress = handler;
-            ped.eligibleForClick = true;
-            ExecuteEvents.Execute(handler, ped, ExecuteEvents.pointerDownHandler);
-            ExecuteEvents.Execute(handler, ped, ExecuteEvents.pointerUpHandler);
-            ExecuteEvents.Execute(handler, ped, ExecuteEvents.pointerClickHandler);
-        }
-
-        static IEnumerator Click(string path)
-        {
-            var t = (RectTransform)Find(path);
-            Assert.IsTrue(t.gameObject.activeInHierarchy, path + " đang ẩn");
-            yield return null;   // mỗi khung hình chỉ một nút được kích hoạt
-            ClickAt(UIFactory.ScreenRect(t).center, t.gameObject);
-            yield return null;
-            yield return null;
-        }
 
         static GameScreen Screen => GameScene.Instance.Flow.CurrentScreen;
 
-        /// <summary>Bấm ⚙ → cổng phụ huynh (a × b) hiện ra → trả lời đúng → Cài đặt mở.</summary>
+        /// <summary>Bấm ⚙ → Cài đặt mở ngay.</summary>
         IEnumerator OpenSettingsThroughParentGate()
         {
             yield return Click(Ui + "MainMenuScreen/MainMenu/SettingsButton");
-            Assert.IsTrue(InputDialog.Visible, "Bấm ⚙ phải hỏi cổng phụ huynh trước");
-            Assert.IsFalse(Active(Ui + "SettingsScreen/Settings"), "Chưa qua cổng phụ huynh thì chưa mở Cài đặt");
-            InputDialog.Answer(InputDialog.ExpectedAnswer);
-            yield return null;
+            Assert.IsFalse(InputDialog.Visible, "Bấm ⚙ mở thẳng Cài đặt, không hỏi phụ huynh");
         }
 
         // ------------------------------------------------------------------ test
@@ -164,6 +114,32 @@ namespace VeCuChiTay.Tests
             Assert.IsTrue(Active(Ui + "SettingsScreen/Settings"), "Hủy không được đóng Cài đặt");
             yield return Click(Ui + "SettingsScreen/Settings/Panel/CloseButton");
             Assert.IsFalse(Active(Ui + "SettingsScreen/Settings"));
+        }
+
+        [UnityTest]
+        public IEnumerator Settings_ChooseCamera_ShowsCameraGuide()
+        {
+            GameSettings.Current.inputMode = Inputs.InputMode.Auto;
+            yield return OpenSettingsThroughParentGate();
+            const string guide = Ui + "OnboardingScreen/Onboarding";
+            Assert.IsFalse(Active(guide));
+            yield return Click(Ui + "SettingsScreen/Settings/Panel/RowScroll/Content/Row_InputMode/Option1");
+            Assert.AreEqual(Inputs.InputMode.Camera, GameSettings.Current.inputMode);
+            Assert.IsTrue(Active(guide), "Chọn Camera phải hiện hướng dẫn dùng camera");
+            var onboarding = UnityEngine.Object.FindAnyObjectByType<OnboardingUI>();
+            Assert.IsTrue(onboarding.ShowingCameraGuide);
+            bool doneBefore = GameSettings.Current.onboardingDone;
+            for (int i = 0; i < OnboardingUI.CameraPages.Length; i++)
+                yield return Click(guide + "/Panel/Buttons/NextButton");
+            Assert.IsFalse(Active(guide), "Hết trang (Thử ngay!) → đóng hướng dẫn");
+            Assert.AreEqual(doneBefore, GameSettings.Current.onboardingDone, "Hướng dẫn camera không đổi cờ onboarding");
+            Assert.IsTrue(Active(Ui + "SettingsScreen/Settings"), "Đóng hướng dẫn → về lại Cài đặt");
+            // Bấm lại Camera khi đang là Camera → không hiện lại
+            yield return Click(Ui + "SettingsScreen/Settings/Panel/RowScroll/Content/Row_InputMode/Option1");
+            Assert.IsFalse(Active(guide));
+            yield return Click(Ui + "SettingsScreen/Settings/Panel/RowScroll/Content/Row_InputMode/Option0");
+            yield return Click(Ui + "SettingsScreen/Settings/Panel/CloseButton");
+            GameSettings.Current.inputMode = Inputs.InputMode.Auto;
         }
 
         /// <summary>Chụp ảnh kiểm chứng 7 độ phân giải → docs/screenshots (chỉ chạy khi gọi tên).</summary>

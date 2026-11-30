@@ -12,7 +12,14 @@ import math
 
 WRIST = 0
 THUMB_MCP, THUMB_IP, THUMB_TIP = 2, 3, 4
+INDEX_MCP, INDEX_TIP, MIDDLE_MCP = 5, 8, 9
 PINKY_MCP = 17
+# Chụm (vẽ): khoảng cách đầu ngón cái – đầu ngón trỏ, chia cho cỡ bàn tay (cổ tay → gốc ngón giữa) để không phụ thuộc
+# xa/gần camera. Ngưỡng trễ: bắt đầu chụm < 0.33, đang vẽ thì chỉ nhả khi > 0.45 → nét không đứt vì rung tay.
+PINCH_ON, PINCH_OFF = 0.33, 0.45
+# Ngón trỏ không quặp sát gốc (đầu ngón cách gốc ngón trỏ > 0.2 cỡ bàn tay) — vẫn nhận chụm khi các ngón khác nắm lại
+# (bàn tay khép); nắm chặt hẳn thì đầu ngón cái thường cách đầu ngón trỏ > 0.33 nên không vẽ nhầm.
+INDEX_REACH = 0.2
 # (đầu ngón, khớp PIP) cho 4 ngón: trỏ, giữa, áp út, út
 FINGERS = [(8, 6), (12, 10), (16, 14), (20, 18)]
 
@@ -56,25 +63,41 @@ def finger_states(lm):
     return (thumb_extended(lm), *fingers)
 
 
-def classify(lm):
+def hand_size(lm):
+    """Cỡ bàn tay = cổ tay → gốc ngón giữa (ổn định khi ngón co duỗi)."""
+    return max(1e-6, dist(lm[WRIST], lm[MIDDLE_MCP]))
+
+
+def is_pinching(lm, prev=None):
     """
-    Phân loại cử chỉ thô từ 21 landmark:
+    Chụm ngón cái + ngón trỏ: |đầu cái − đầu trỏ| / cỡ tay < PINCH_ON (đang vẽ thì < PINCH_OFF — ngưỡng trễ)
+    VÀ ngón trỏ vươn ra (không phải nắm tay).
+    """
+    size = hand_size(lm)
+    limit = PINCH_OFF if prev == "draw" else PINCH_ON
+    return (dist(lm[THUMB_TIP], lm[INDEX_TIP]) / size < limit
+            and dist(lm[INDEX_TIP], lm[INDEX_MCP]) / size > INDEX_REACH)
+
+
+def classify(lm, prev=None):
+    """
+    Phân loại cử chỉ thô từ 21 landmark (prev = cử chỉ đang giữ, cho ngưỡng trễ của "chụm"):
+      - draw : CHỤM đầu ngón cái và đầu ngón trỏ (các ngón khác tùy ý) — vẽ chỉ khi chụm → giơ tay/ra hiệu không vẽ nhầm
       - palm : cả 5 ngón duỗi (xòe tay)
       - fist : 4 ngón (trỏ..út) đều gập (nắm tay), ngón cái tùy ý
-      - draw : chỉ ngón trỏ duỗi (ngón cái tùy ý cho tự nhiên)
-      - hover: ngón trỏ + ngón giữa duỗi, áp út + út gập
+      - hover: ngón trỏ duỗi (một mình hoặc cùng ngón giữa), áp út + út gập — di chuyển con trỏ, không vẽ
       - none : các trường hợp khác
     """
     if lm is None or len(lm) < 21:
         return "none"
+    if is_pinching(lm, prev):
+        return "draw"
     thumb, index, middle, ring, pinky = finger_states(lm)
     if thumb and index and middle and ring and pinky:
         return "palm"
     if not (index or middle or ring or pinky):
         return "fist"
-    if index and not middle and not ring and not pinky:
-        return "draw"
-    if index and middle and not ring and not pinky:
+    if index and not ring and not pinky:
         return "hover"
     return "none"
 
@@ -82,11 +105,14 @@ def classify(lm):
 class GestureStabilizer:
     """
     Chống nhấp nháy cử chỉ: cử chỉ đầu ra chỉ đổi khi cử chỉ mới
-    xuất hiện liên tiếp `required` frame (mặc định 4).
+    xuất hiện liên tiếp `required` frame (mặc định 4). Riêng cử chỉ vẽ: vào sau `draw_enter` frame, thôi vẽ sau
+    `draw_exit` frame (vào nhanh, ra chậm → nét không đứt vì nhấp nháy). Giống GestureStabilizer bản C#.
     """
 
-    def __init__(self, required=4, initial="none"):
+    def __init__(self, required=4, initial="none", draw_enter=None, draw_exit=None):
         self.required = required
+        self.draw_enter = draw_enter or required
+        self.draw_exit = draw_exit or required
         self.current = initial
         self._candidate = initial
         self._count = 0
@@ -101,7 +127,8 @@ class GestureStabilizer:
         else:
             self._candidate = raw
             self._count = 1
-        if self._count >= self.required:
+        need = self.draw_enter if raw == "draw" else self.draw_exit if self.current == "draw" else self.required
+        if self._count >= need:
             self.current = raw
             self._count = 0
         return self.current

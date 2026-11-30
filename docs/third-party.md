@@ -18,3 +18,7 @@ nhân vật hay hình có bản quyền.
 
 Toán pre/post-processing BlazeHand viết lại theo mẫu "BlazeDetectionSample/Hand" của Unity (inference-engine-samples,
 Apache-2.0), lấy mẫu ảnh trên CPU thay cho compute shader để chạy mọi thiết bị.
+
+**Ảnh "Hình mẫu" Thách đấu** (`Assets/Resources/AI/Samples/<id>.png`, 40 ảnh 256×256): ảnh PNG của bộ **Noto Emoji**
+(Google, https://github.com/googlefonts/noto-emoji, thẻ v2.047, thư mục `png/512`) — phần ảnh theo **Apache License 2.0**
+(phông chữ của bộ này mới là OFL). Đã thu nhỏ từ 512 px; tên tệp = id đề trong `categories.json`.

@@ -40,6 +40,7 @@ namespace VeCuChiTay.Recognition
     ///     (thẳng, tròn, ellipse, tam giác, tứ giác, chữ nhật, vuông). Độ tin cậy đủ cao → dùng luôn.
     ///  2) Còn lại → PDollarRecognizer (đa nét, không phụ thuộc thứ tự/hướng nét) trên các template
     ///     từ StrokeFont + ShapeLibrary + mẫu người dùng đã dạy, lọc theo loại (Hình / Chữ / Cả hai).
+    ///  0) Nét được làm sạch trước (StrokeCleaner: nối nét đứt, bỏ chấm lạc, làm mượt, cắt móc, rút gọn).
     ///  3) Điểm thấp hơn ngưỡng → không nhận ra (giữ nét gốc).
     /// Nét chuẩn được co đều theo cạnh lớn nhất và đặt vào giữa khung bao của nét gốc.
     /// </summary>
@@ -54,6 +55,15 @@ namespace VeCuChiTay.Recognition
         readonly ShapeRecognizer _geom = new ShapeRecognizer();
         readonly PDollarRecognizer _pdollar = new PDollarRecognizer();
         public PDollarRecognizer PDollar => _pdollar;
+        /// <summary>Làm sạch nét (StrokeCleaner) trước khi nhận dạng — tắt để so sánh trong test.</summary>
+        public bool CleanInput = true;
+        /// <summary>Nối các nét đứt (đầu mút gần nhau) thành một đường để nhận dạng hình học.</summary>
+        public bool ChainGeometry = true;
+        /// <summary>Chấp nhận $P dưới ngưỡng nếu bỏ xa ứng viên khác (xem GameConfig.PDollarAcceptLow).</summary>
+        public bool AcceptByMargin = true;
+
+        /// <summary>Thêm mẫu viết liền nét cho chữ/hình nhiều nét (đặt trước khi dựng — dùng ở constructor).</summary>
+        public static bool JoinedTemplates = true;
 
         public RecognitionPipeline(bool includeCustom = true)
         {
@@ -73,6 +83,8 @@ namespace VeCuChiTay.Recognition
         {
             _pdollar.AddTemplate(g.Id, g.Strokes);
             foreach (var alt in g.Alternates) _pdollar.AddTemplate(g.Id, alt);
+            // Viết liền nét (không thả ngón giữa các nét — hay gặp khi vẽ bằng tay trước camera)
+            if (JoinedTemplates && g.Strokes.Count > 1) _pdollar.AddTemplate(g.Id, Joined(g.Strokes));
             if (!g.IsText) return;
             _pdollar.AddTemplate(g.Id, Transform(g.Strokes, 0.75f, 0f));
             _pdollar.AddTemplate(g.Id, Transform(g.Strokes, 1.3f, 0f));
@@ -144,18 +156,21 @@ namespace VeCuChiTay.Recognition
                 total += StrokeMath.PathLength(s);
             }
             if (valid.Count == 0 || total < 1e-3f) return r;
+            // Làm sạch nét vẽ tay (rung, móc đầu/cuối, đứt nét, chấm lạc) trước khi so khớp
+            if (CleanInput) valid = StrokeCleaner.Clean(valid);
 
             // $P trên mọi template phù hợp (dùng cho bước 2 và để có danh sách top-3)
             var matches = _pdollar.Recognize(valid, id => KindAllowed(id, kind) && (extraFilter == null || extraFilter(id)), int.MaxValue);
 
-            // 1) Một nét → nhận dạng hình học
-            if (valid.Count == 1 && kind != RecognizeKind.Letters)
+            // 1) Một nét (hoặc nhiều nét ĐỨT nối được thành một đường liền) → nhận dạng hình học
+            List<Vector2> single = valid.Count == 1 ? valid[0] : (ChainGeometry ? ChainStrokes(valid) : null);
+            if (single != null && kind != RecognizeKind.Letters)
             {
-                var geo = _geom.Recognize(valid[0]);
+                var geo = _geom.Recognize(single);
                 r.Geometric = geo;
                 string gid = GeometricId(geo.Type);
                 if (geo.IsRecognized && geo.Confidence >= GameConfig.GeometricAccept && gid != null &&
-                    (extraFilter == null || extraFilter(gid)) && !PDollarClearlyBetter(matches, gid))
+                    (extraFilter == null || extraFilter(gid)) && !PDollarClearlyBetter(matches, gid, geo))
                 {
                     r.IsRecognized = true;
                     r.Id = gid;
@@ -176,7 +191,7 @@ namespace VeCuChiTay.Recognition
             if (r.IsRecognized || matches.Count == 0) return r;
 
             var best = matches[0];
-            if (best.Score < GameConfig.PDollarAccept)
+            if (best.Score < GameConfig.PDollarAccept && !(AcceptByMargin && ClearWinner(matches)))
             {
                 r.Score = best.Score;
                 return r;   // 3) chưa nhận ra
@@ -192,39 +207,92 @@ namespace VeCuChiTay.Recognition
         }
 
         /// <summary>
+        /// Điểm hơi thấp (≥ PDollarAcceptLow — nét vẽ tay nhiều nhiễu / nối liền các nét) nhưng ứng viên tốt nhất bỏ xa
+        /// ứng viên KHÁC nhóm dễ nhầm ít nhất PDollarAcceptMargin → vẫn chấp nhận.
+        /// </summary>
+        static bool ClearWinner(List<PMatch> matches)
+        {
+            var best = matches[0];
+            if (best.Score < GameConfig.PDollarAcceptLow) return false;
+            foreach (var m in matches)
+            {
+                if (m.Label == best.Label || StrokeFont.AreConfusable(m.Label, best.Label)) continue;
+                return best.Score - m.Score >= GameConfig.PDollarAcceptMargin;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// NỐI NÉT ĐỨT: bắt đầu từ nét dài nhất, lần lượt nối nét có đầu mút gần đầu/cuối chuỗi nhất (được đảo chiều),
+        /// khoảng hở &lt; GameConfig.ChainGapRatio · cạnh lớn nhất khung bao. Trả về null nếu không nối được TẤT CẢ thành một đường.
+        /// (Hình vẽ bằng tay hay bị đứt do camera mất tay / thả ngón giữa chừng.)
+        /// </summary>
+        public static List<Vector2> ChainStrokes(IList<List<Vector2>> strokes)
+        {
+            if (strokes.Count < 2) return strokes.Count == 1 ? strokes[0] : null;
+            Rect b = BoundsOf(strokes);
+            float maxGap = GameConfig.ChainGapRatio * Mathf.Max(b.width, b.height);
+            var rest = new List<List<Vector2>>();
+            int longest = 0;
+            for (int i = 0; i < strokes.Count; i++)
+                if (StrokeMath.PathLength(strokes[i]) > StrokeMath.PathLength(strokes[longest])) longest = i;
+            var chain = new List<Vector2>(strokes[longest]);
+            for (int i = 0; i < strokes.Count; i++) if (i != longest) rest.Add(strokes[i]);
+            while (rest.Count > 0)
+            {
+                int bi = -1; bool atEnd = true, reverse = false; float bd = maxGap;
+                Vector2 head = chain[0], tail = chain[chain.Count - 1];
+                for (int i = 0; i < rest.Count; i++)
+                {
+                    var s = rest[i];
+                    Vector2 a = s[0], z = s[s.Count - 1];
+                    float d;
+                    if ((d = Vector2.Distance(tail, a)) < bd) { bd = d; bi = i; atEnd = true; reverse = false; }
+                    if ((d = Vector2.Distance(tail, z)) < bd) { bd = d; bi = i; atEnd = true; reverse = true; }
+                    if ((d = Vector2.Distance(head, z)) < bd) { bd = d; bi = i; atEnd = false; reverse = false; }
+                    if ((d = Vector2.Distance(head, a)) < bd) { bd = d; bi = i; atEnd = false; reverse = true; }
+                }
+                if (bi < 0) return null;
+                var seg = new List<Vector2>(rest[bi]);
+                if (reverse) seg.Reverse();
+                if (atEnd) chain.AddRange(seg); else chain.InsertRange(0, seg);
+                rest.RemoveAt(bi);
+            }
+            return chain;
+        }
+
+        /// <summary>Nối các nét theo thứ tự viết thành MỘT nét (khi bé không thả ngón giữa các nét).</summary>
+        public static List<List<Vector2>> Joined(IList<List<Vector2>> strokes)
+        {
+            var one = new List<Vector2>();
+            foreach (var s in strokes) one.AddRange(s);
+            return new List<List<Vector2>> { one };
+        }
+
+        /// <summary>
         /// Hình học chỉ biết các hình cơ bản: ngũ giác, lục giác bị coi là "tròn", hình thoi / giọt nước là "tứ giác"...
         /// Nếu $P tìm được một hình KHÁC có điểm cao hơn rõ rệt so với điểm $P của chính hình hình học → tin $P.
         /// </summary>
-        static bool PDollarClearlyBetter(List<PMatch> matches, string geomId)
+        static bool PDollarClearlyBetter(List<PMatch> matches, string geomId, ShapeResult geo = null)
         {
             if (matches.Count == 0 || matches[0].Label == geomId) return false;
             var best = matches[0];
+            // Góc rõ + cạnh thẳng (bộ dò góc theo độ cong): chỉ cho $P thay bằng hình CÙNG số góc (hình thoi, bình hành…),
+            // không bao giờ bằng hình tròn trịa (giọt nước, đám mây, nửa tròn, chữ o…) — lỗi "vẽ tam giác ra giọt nước".
+            if (geo != null && geo.CornerPolygon && !PolygonAlternates.Contains(best.Label)) return false;
             if (best.Score < GameConfig.PDollarAccept) return false;
             float geomScore = 0f;
             foreach (var m in matches) if (m.Label == geomId) { geomScore = m.Score; break; }
             return best.Score >= geomScore + GameConfig.PDollarOverGeometricMargin;
         }
 
-        public static Rect BoundsOf(IList<List<Vector2>> strokes)
-        {
-            Vector2 min = new Vector2(float.MaxValue, float.MaxValue), max = -min;
-            foreach (var s in strokes) foreach (var p in s) { min = Vector2.Min(min, p); max = Vector2.Max(max, p); }
-            return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
-        }
+        /// <summary>Hình mở rộng có góc mà $P được phép thay cho tứ giác/tam giác của bộ dò góc.</summary>
+        static readonly HashSet<string> PolygonAlternates = new HashSet<string> { "S:diamond", "S:parallelogram" };
 
-        /// <summary>Co đều nét chuẩn theo cạnh lớn nhất và đặt vào giữa khung bao đích.</summary>
-        public static List<List<Vector2>> FitToBounds(IList<List<Vector2>> strokes, Rect target)
-        {
-            Rect src = BoundsOf(strokes);
-            float s = Mathf.Max(target.width, target.height) / Mathf.Max(1e-4f, Mathf.Max(src.width, src.height));
-            var r = new List<List<Vector2>>();
-            foreach (var st in strokes)
-            {
-                var t = new List<Vector2>(st.Count);
-                foreach (var p in st) t.Add((p - src.center) * s + target.center);
-                r.Add(t);
-            }
-            return r;
-        }
+        /// <summary>Khung bao nhiều nét (= StrokeMath.BoundsOf).</summary>
+        public static Rect BoundsOf(IList<List<Vector2>> strokes) => StrokeMath.BoundsOf(strokes);
+
+        /// <summary>Co đều nét chuẩn theo cạnh lớn nhất và đặt vào giữa khung bao đích (= StrokeMath.FitToBounds).</summary>
+        public static List<List<Vector2>> FitToBounds(IList<List<Vector2>> strokes, Rect target) => StrokeMath.FitToBounds(strokes, target);
     }
 }

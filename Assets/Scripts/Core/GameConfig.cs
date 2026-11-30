@@ -23,6 +23,12 @@ namespace VeCuChiTay.Core
         public static float MobileCameraMargin = 0.1f;
         /// <summary>Nhận diện bàn tay trong app (BlazeHand / Inference Engine): ưu tiên GPU (compute shader), không có thì CPU.</summary>
         public static bool HandTrackingPreferGpu = true;
+        /// <summary>Ngưỡng "có tay" khi đang BÁM THEO (thấp hơn ngưỡng phát hiện 0.5 → ít mất tay giữa chừng).</summary>
+        public static float HandTrackPresence = 0.35f;
+        /// <summary>Lỡ mất tay ngắn hơn chừng này (giây) → giữ nguyên tay + cử chỉ (không ngắt nét vẽ).</summary>
+        public static float HandLostHold = 0.25f;
+        /// <summary>Số khung để BẮT ĐẦU vẽ / để THÔI vẽ (vào nhanh, ra chậm → nét không đứt vì nhấp nháy).</summary>
+        public static int HandDrawEnterFrames = 2, HandDrawExitFrames = 6;
         /// <summary>Quá thời gian này (giây) không có gói UDP thì chuyển sang chuột.</summary>
         public static float InputTimeout = 1.0f;
         /// <summary>Hệ số làm mượt hàm mũ (0..1) quy về 60 fps. Lớn = bám nhanh, nhỏ = mượt.</summary>
@@ -49,8 +55,46 @@ namespace VeCuChiTay.Core
             new Color(0.17f, 0.18f, 0.26f), // mực (đen dịu)
         };
         public static readonly string[] PaletteNames = { "Xanh dương", "Đỏ", "Cam", "Vàng", "Xanh lá", "Tím", "Hồng", "Đen" };
+        /// <summary>Số cột của BẢNG MÀU đầy đủ (nút "Bảng màu" trong hộp bút) — mỗi cột một sắc độ.</summary>
+        public const int FullPaletteColumns = 12;
+        /// <summary>
+        /// BẢNG MÀU đầy đủ (60 màu, 5 hàng × 12): 12 sắc độ (đỏ → hồng tím) × 4 hàng sáng → tối
+        /// (pastel, tươi nhạt, tươi, đậm) + hàng màu trung tính: trắng, xám, đen, các màu da và nâu.
+        /// </summary>
+        public static readonly Color[] FullPalette = BuildFullPalette();
+
+        static Color[] BuildFullPalette()
+        {
+            var r = new System.Collections.Generic.List<Color>();
+            float[,] rows = { { 0.3f, 1f }, { 0.6f, 1f }, { 0.88f, 0.96f }, { 0.9f, 0.6f } };   // (bão hòa, độ sáng)
+            for (int row = 0; row < rows.GetLength(0); row++)
+                for (int h = 0; h < FullPaletteColumns; h++)
+                    r.Add(Color.HSVToRGB(h / (float)FullPaletteColumns, rows[row, 0], rows[row, 1]));
+            string[] neutral = { "#FFFFFF", "#C8CDD6", "#8A93A3", "#4A5060", "#1E1F26", "#FBE0C8", "#F1C09A", "#D4945F",
+                                 "#A86B3C", "#7A4A26", "#4E2F18", "#E9D8A6" };
+            foreach (var hex in neutral)   // tự đọc #RRGGBB (không gọi API native → test ngoài Unity vẫn chạy)
+            {
+                int v = System.Convert.ToInt32(hex.Substring(1), 16);
+                r.Add(new Color(((v >> 16) & 255) / 255f, ((v >> 8) & 255) / 255f, (v & 255) / 255f));
+            }
+            return r.ToArray();
+        }
         public static readonly float[] BrushWidths = { 0.06f, 0.12f, 0.22f };
         public static readonly string[] BrushWidthNames = { "Mảnh", "Vừa", "Đậm" };
+        /// <summary>Bán kính đầu cục tẩy (world): Nhỏ / Vừa / To / Rất to — chọn ở bảng cỡ tẩy cạnh nút Cục tẩy.</summary>
+        public static readonly float[] EraserRadii = { 0.12f, 0.25f, 0.45f, 0.75f };
+        public const int DefaultEraserSize = 1;
+        /// <summary>Tô màu (Tự do): nét được làm dày thêm chừng này (world) khi tìm vùng kín → khe hở &lt; 2× giá trị vẫn bị bịt.</summary>
+        public const float FillGapClose = 0.1f;
+
+        // ------------------------------------------------------------------ Kiểm tra (ôn lại màn đã qua)
+        /// <summary>Số câu mỗi bài kiểm tra (lấy ngẫu nhiên trong các màn đã có ≥ 1 sao, trộn mọi chủ đề).</summary>
+        public const int QuizQuestions = 5;
+        /// <summary>
+        /// Chấm bài kiểm tra: bé vẽ TỪ TRÍ NHỚ (không có nét mờ, vẽ chỗ nào / to nhỏ tùy ý) → bức vẽ được co + dời cho khớp khung
+        /// hình mẫu rồi chấm như màn tô nhưng dễ hơn: dung sai (× đường chéo), độ phủ tối thiểu mỗi nét, độ chính xác.
+        /// </summary>
+        public const float QuizTolerance = 0.1f, QuizCoverage = 0.7f, QuizPrecision = 0.65f;
         public static int DefaultColorIndex = 0;
         public static int DefaultWidthIndex = 1;
         /// <summary>Xòe bàn tay giữ bao lâu (giây) để xóa hết.</summary>
@@ -81,16 +125,29 @@ namespace VeCuChiTay.Core
         public static float SquareMaxRatio = 1.15f;
         /// <summary>Sai số trung bình tối đa (theo đường chéo) để chấp nhận đa giác.</summary>
         public static float PolygonMaxError = 0.06f;
+        /// <summary>Bộ dò góc theo độ cong: tỉ lệ độ cong tối đa nằm ở khúc GIỮA các cạnh (đa giác ≈ 0, hình tròn ≈ 0.6).</summary>
+        public static float PolygonSideTurnMax = 0.3f;
 
         // ---------------- Nhận dạng chữ viết tay / $P ----------------
         /// <summary>Các nét cách nhau không quá chừng này (giây) được gom vào cùng một nhóm (một chữ).</summary>
         public static float StrokeGroupTimeout = 1.5f;
+        /// <summary>
+        /// Nét mới bắt đầu GẦN nhóm đang viết (trong khung bao nhóm nới thêm StrokeGroupNearRatio × cạnh lớn) vẫn thuộc nhóm
+        /// nếu cách nét trước ≤ StrokeGroupMaxTimeout giây — vẽ bằng tay trên không chậm hơn (thả ngón, đưa tay sang nét sau).
+        /// </summary>
+        public static float StrokeGroupMaxTimeout = 4f;
+        public static float StrokeGroupNearRatio = 0.35f;
         /// <summary>Số điểm resample của $P.</summary>
         public static int PDollarPoints = 32;
         /// <summary>Khoảng cách trung bình mỗi điểm (khung bao = 1) ứng với điểm số 0.</summary>
         public static float PDollarDistanceScale = 0.25f;
         /// <summary>Điểm $P tối thiểu để chấp nhận kết quả.</summary>
         public static float PDollarAccept = 0.72f;
+        /// <summary>Dưới PDollarAccept nhưng ≥ ngưỡng này và bỏ xa ứng viên khác ≥ PDollarAcceptMargin → vẫn nhận.</summary>
+        public static float PDollarAcceptLow = 0.66f;
+        public static float PDollarAcceptMargin = 0.06f;
+        /// <summary>Nối nét đứt cho nhận dạng hình học: khoảng hở &lt; tỉ lệ này × cạnh lớn nhất khung bao.</summary>
+        public static float ChainGapRatio = 0.18f;
         /// <summary>Độ tin cậy tối thiểu của nhận dạng hình học (nhóm 1 nét) để dùng luôn kết quả.</summary>
         public static float GeometricAccept = 0.3f;
         /// <summary>Nhóm 1 nét: $P thắng hình học nếu điểm hình $P khác cao hơn điểm $P của hình học ít nhất chừng này.</summary>
@@ -149,8 +206,20 @@ namespace VeCuChiTay.Core
         public static float BotPaceEasy = 3.4f, BotPaceNormal = 2.8f, BotPaceHard = 2.2f;
 
         // ---------------- Thách đấu online (Nakama) ----------------
-        /// <summary>Chờ tìm người chơi bao lâu trước khi ghép với BOT.</summary>
-        public static float MatchmakingWaitSeconds = 10f;
+        /// <summary>
+        /// Tìm trận: màn hình chỉ ĐẾM LÊN (1, 2, 3… giây, không giới hạn); ngầm chọn ngẫu nhiên một mốc trong
+        /// [MatchmakingBotMin, MatchmakingBotMax] giây — chưa có người thật tới mốc đó thì ghép với máy (BOT).
+        /// </summary>
+        public static float MatchmakingBotMin = 10f, MatchmakingBotMax = 20f;
+        /// <summary>Bấm "Đấu với bot" (offline): giả lập tìm ngắn ngẫu nhiên trong khoảng này (giây).</summary>
+        public static float OfflineSearchMin = 1.5f, OfflineSearchMax = 3.5f;
+
+        /// <summary>Mốc ghép BOT ngẫu nhiên cho một lần tìm trận.</summary>
+        public static float RandomBotWait(System.Random rng = null)
+        {
+            double u = rng != null ? rng.NextDouble() : UnityEngine.Random.value;
+            return MatchmakingBotMin + (float)u * Mathf.Max(0f, MatchmakingBotMax - MatchmakingBotMin);
+        }
         /// <summary>Gửi nét vẽ theo lô mỗi chừng này giây.</summary>
         public static float StrokeBatchInterval = 0.1f;
         /// <summary>Đo ping mỗi chừng này giây khi đang trong trận (ghi log đánh giá).</summary>

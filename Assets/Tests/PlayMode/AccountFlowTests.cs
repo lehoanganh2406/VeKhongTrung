@@ -50,12 +50,15 @@ namespace VeCuChiTay.Tests
             Type(R + "NameInput", "Bé Liên Kết");
             Type(R + "EmailInput", "lienket@nha.vn");
             Type(R + "PasswordInput", "matkhau123");
-            yield return Click(R + "PrivacyCheckButton");
+            // Chưa đánh dấu ô "Bố mẹ đồng ý" → báo lỗi, không tạo tài khoản
             yield return Click(R + "SubmitButton");
-            Assert.IsTrue(VeCuChiTay.UI.InputDialog.Visible, "Phải hỏi cổng phụ huynh");
-            VeCuChiTay.UI.InputDialog.Answer("1");   // sai
-            Assert.IsTrue(VeCuChiTay.UI.InputDialog.Visible, "Trả lời sai không được qua");
-            VeCuChiTay.UI.InputDialog.Answer(VeCuChiTay.UI.InputDialog.ExpectedAnswer);
+            Assert.AreEqual(AccountState.Guest, Acc.State, "Chưa tích ô đồng ý không được liên kết");
+            var tick = GameObject.Find(R + "PrivacyCheckButton/CheckBox/Tick").GetComponent<UnityEngine.UI.Image>();
+            Assert.IsFalse(tick.enabled, "Chưa bấm thì chưa có dấu tích");
+            yield return Click(R + "PrivacyCheckButton");
+            Assert.IsTrue(tick.enabled, "Bấm vào dòng đồng ý phải hiện dấu tích");
+            yield return Click(R + "SubmitButton");
+            Assert.IsFalse(VeCuChiTay.UI.InputDialog.Visible, "Không còn hỏi câu đố phụ huynh khi tạo tài khoản");
             yield return WaitUntil(() => Acc.State == AccountState.Member, 5f, "Liên kết email không thành công");
             Assert.AreEqual(guestId, Acc.Session.userId, "Liên kết phải giữ nguyên user id");
             Assert.AreEqual(3, ProgressData.GetStars("upper_A"), "Tiến độ khách phải còn nguyên");

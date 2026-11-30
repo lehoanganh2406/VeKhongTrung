@@ -41,7 +41,7 @@ namespace VeCuChiTay.UI
             {
                 var img = UIFactory.CreateImage(m._rig, n, Color.white, MascotArt.Get(sprite));
                 UIFactory.Stretch(img.rectTransform);
-                var tg = img.GetComponent<ThemedGraphic>(); if (tg != null) tg.color = ThemeColor.None;
+                UIFactory.Untheme(img);
                 img.raycastTarget = false;
                 img.preserveAspect = true;
                 return img;
@@ -63,7 +63,7 @@ namespace VeCuChiTay.UI
             if (UIFactory.IsNew(bg))
             {
                 bg.type = Image.Type.Sliced;
-                var tg = bg.GetComponent<ThemedGraphic>(); if (tg != null) tg.color = ThemeColor.None;
+                UIFactory.Untheme(bg);
                 float h = Mathf.Max(130f, height * 0.42f);
                 switch (side)
                 {
@@ -85,7 +85,7 @@ namespace VeCuChiTay.UI
             _tail = tail.rectTransform;
             if (UIFactory.IsNew(tail))
             {
-                var tg = tail.GetComponent<ThemedGraphic>(); if (tg != null) tg.color = ThemeColor.None;
+                UIFactory.Untheme(tail);
                 // Đuôi chỉ xuống-trái (bên phải Bi); bong bóng bên trái → lật ngang; phía trên → chỉ xuống giữa
                 float sx = side == BubbleSide.Left ? -1f : 1f;
                 var anchor = side == BubbleSide.Top ? new Vector2(0.5f, 0f) : side == BubbleSide.Left ? new Vector2(1f, 0f) : new Vector2(0f, 0f);

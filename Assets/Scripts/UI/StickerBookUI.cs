@@ -21,7 +21,7 @@ namespace VeCuChiTay.UI
             UIFactory.Stretch(_root);
             var sky = UIFactory.AddBackdrop(_root, Color.white);
             if (UIFactory.IsNew(sky)) sky.sprite = KidArt.Get("Sky");
-            var stg = sky.GetComponent<ThemedGraphic>(); if (stg != null) stg.color = ThemeColor.None;
+            UIFactory.Untheme(sky);
             UIHitTest.Register(_root);
 
             float icon = Mathf.Max(120f, UIMetrics.MinTouch);
@@ -88,7 +88,7 @@ namespace VeCuChiTay.UI
             var t = UIFactory.CreateText(cell.transform, "Name", "Sticker", 30, UITheme.TextColor, TextAnchor.MiddleCenter, FontStyle.Bold);
             UIFactory.Anchors(t.rectTransform, new Vector2(0.06f, 0.06f), new Vector2(0.94f, 0.26f), Vector2.zero, Vector2.zero);
             var lk = UIFactory.CreateImage(cell.transform, "Lock", Color.white, KidArt.Get("LockBadge"));
-            var ltg = lk.GetComponent<ThemedGraphic>(); if (ltg != null) ltg.color = ThemeColor.None;
+            UIFactory.Untheme(lk);
             lk.preserveAspect = true;
             UIFactory.Anchors(lk.rectTransform, new Vector2(0.32f, 0.4f), new Vector2(0.68f, 0.8f), Vector2.zero, Vector2.zero);
             return cell.gameObject;

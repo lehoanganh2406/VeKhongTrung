@@ -8,6 +8,25 @@ namespace VeCuChiTay.Core
     /// </summary>
     public static class RenderUtil
     {
+        /// <summary>Đọc RenderTexture (đã vẽ xong) → PNG RGB24; khôi phục RenderTexture.active, hủy texture tạm.</summary>
+        public static byte[] ReadPng(RenderTexture rt)
+        {
+            var prev = RenderTexture.active;
+            var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+            try
+            {
+                RenderTexture.active = rt;
+                tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+                tex.Apply();
+                return tex.EncodeToPNG();
+            }
+            finally
+            {
+                RenderTexture.active = prev;
+                Object.Destroy(tex);
+            }
+        }
+
         static Material _lineMaterial;
         static Sprite _circle, _ring, _triangle, _white, _star, _rounded;
 

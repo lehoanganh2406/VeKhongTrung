@@ -36,7 +36,7 @@ namespace VeCuChiTay.UI
             UIFactory.Element(circle, 170f, 170f);
             _avatarImage = UIFactory.CreateImage(circle.transform, "AvatarImage", Color.white, AvatarIcons.Get("cat"));
             if (UIFactory.IsNew(_avatarImage)) _avatarImage.preserveAspect = true;
-            var atg = _avatarImage.GetComponent<ThemedGraphic>(); if (atg != null) atg.color = ThemeColor.None;
+            UIFactory.Untheme(_avatarImage);
             UIFactory.Stretch(_avatarImage.rectTransform, new Vector2(16, 22), new Vector2(-16, -10));
             var col = UIFactory.CreateRect(head, "NameColumn");
             var v = UIFactory.GetOrAdd<VerticalLayoutGroup>(col.gameObject);
@@ -53,7 +53,7 @@ namespace VeCuChiTay.UI
             _saveName = Button(_content, "SaveNameButton", "Lưu tên", SaveName, KidPalette.Blue, Mathf.Max(90f, UIMetrics.MinTouch));
 
             Info(_content, "AvatarLabel", "Đổi hình đại diện:", 30, UITheme.TextColor, TextAnchor.MiddleLeft, 50);
-            _avatars = AvatarPicker(_content, "AvatarGrid", PickAvatar);
+            _avatars = AvatarPicker(_content, "AvatarGrid", PickAvatar, PickPhoto);
             BuildStatTiles();
             _statsText = Info(_content, "StatsText", "", 26, UITheme.TextDim, TextAnchor.MiddleLeft, 40);
             _accountText = Info(_content, "AccountText", "", 30, UITheme.TextDim, TextAnchor.MiddleLeft, 70);
@@ -95,9 +95,11 @@ namespace VeCuChiTay.UI
             var p = acc != null ? acc.Profile : null;
             if (p == null) return;
             _name.text = p.displayName;
-            _avatarImage.sprite = AvatarIcons.Get(p.avatar);
-            _avatarImage.transform.parent.GetComponent<Image>().color = AvatarIcons.ColorOf(p.avatar);
-            SelectAvatar(_avatars, p.avatar);
+            _avatarImage.sprite = AvatarIcons.Current(p);
+            _avatarImage.transform.parent.GetComponent<Image>().color = AvatarIcons.CurrentColor(p);
+            var photo = AvatarPhoto.Get(p.userId);
+            SetPhotoIcon(_avatars.Find(b => b.name == "Avatar_" + AvatarPhoto.Id), photo);
+            SelectAvatar(_avatars, photo != null ? AvatarPhoto.Id : p.avatar);
             int lvXp = 50 * (p.level - 1) * (p.level - 1), next = Math.Max(lvXp + 1, p.nextLevelXp);
             _levelText.text = $"Cấp {p.level}   ·   {p.xp} XP   ·   Điểm hạng {p.rankPoints}";
             _xpFill.rectTransform.anchorMax = new Vector2(Mathf.Clamp01((p.xp - lvXp) / (float)(next - lvXp)), 1f);
@@ -142,7 +144,7 @@ namespace VeCuChiTay.UI
                 var glyph = UIFactory.CreateImage(badge.transform, "Glyph", Color.white, IconFactory.Get(s.icon));
                 if (UIFactory.IsNew(glyph)) glyph.preserveAspect = true;
                 UIFactory.Anchors(glyph.rectTransform, new Vector2(0.22f, 0.26f), new Vector2(0.78f, 0.8f), Vector2.zero, Vector2.zero);
-                var gtg = glyph.GetComponent<ThemedGraphic>(); if (gtg != null) gtg.color = ThemeColor.None;
+                UIFactory.Untheme(glyph);
                 if (KidPalette.NeedsDarkText(KidPalette.Bright[s.color])) glyph.color = KidPalette.Ink;
                 _statValues[i] = UIFactory.CreateText(tile.transform, "Value", "0", 56, UITheme.TextColor, TextAnchor.MiddleCenter, FontStyle.Bold);
                 UIFactory.Anchors(_statValues[i].rectTransform, new Vector2(0.46f, 0.42f), new Vector2(0.96f, 0.92f), Vector2.zero, Vector2.zero);
@@ -153,10 +155,22 @@ namespace VeCuChiTay.UI
 
         void SaveName() => Run(_saveName, () => Acc.UpdateProfileAsync(_name.text, null), () => { Refresh(); ToastHub.Show("Đã lưu tên!"); });
 
+        /// <summary>Chọn con vật: bỏ ảnh tự tải lên (nếu có) + lưu con vật lên máy chủ.</summary>
         void PickAvatar(string a)
         {
-            if (Acc == null || !Acc.HasServerSession) { SetError(AccountErrors.Of("NOT_AVAILABLE")); return; }
+            if (Acc == null) return;
+            bool hadPhoto = AvatarPhoto.Has();
+            AvatarPhoto.Clear();
+            if (Acc.Profile != null && Acc.Profile.avatar == a) { Refresh(); if (hadPhoto) ToastHub.Show("Đã đổi hình đại diện!"); return; }
+            if (!Acc.HasServerSession) { Refresh(); SetError(AccountErrors.Of("NOT_AVAILABLE")); return; }
             Run(null, () => Acc.UpdateProfileAsync(null, a), Refresh);
+        }
+
+        /// <summary>Ảnh từ thư viện máy → lưu trên máy theo tài khoản (máy chủ vẫn giữ con vật cho đối thủ thấy).</summary>
+        void PickPhoto(Texture2D circle)
+        {
+            if (AvatarPhoto.Save(circle)) { Refresh(); ToastHub.Show("Đã đổi hình đại diện!"); }
+            else SetError("Không lưu được ảnh — bé thử lại nhé.");
         }
 
         void ChangePassword() => Run(_changePassword, () => Acc.ChangePasswordAsync(_oldPassword.text, _newPassword.text), () =>

@@ -34,7 +34,7 @@ namespace VeCuChiTay.Tests
             {
                 foreach (var it in golden)
                 {
-                    var img = DrawingRasterizer.Rasterize(it.strokes);
+                    var img = DrawingRasterizer.Rasterize(DrawingRasterizer.Clean(it.strokes));   // như DrawingClassifier + OnnxScorer (làm sạch nét)
                     using (var input = new Tensor<float>(new TensorShape(1, 1, 28, 28), img))
                     {
                         worker.Schedule(input);

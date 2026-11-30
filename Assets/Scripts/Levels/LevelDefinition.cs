@@ -19,16 +19,7 @@ namespace VeCuChiTay.Levels
         public readonly List<List<Vector2>> Strokes = new List<List<Vector2>>();
         public readonly List<string> StrokeHints = new List<string>();
 
-        public Rect Bounds
-        {
-            get
-            {
-                Vector2 min = new Vector2(float.MaxValue, float.MaxValue), max = -min;
-                foreach (var s in Strokes) foreach (var p in s) { min = Vector2.Min(min, p); max = Vector2.Max(max, p); }
-                if (min.x > max.x) return new Rect(0, 0, 1, 1);
-                return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
-            }
-        }
+        public Rect Bounds => VeCuChiTay.Shapes.StrokeMath.BoundsOf(Strokes, new Rect(0, 0, 1, 1));
 
         public LevelDefinition Next => Theme != null && Index + 1 < Theme.Levels.Count ? Theme.Levels[Index + 1] : null;
     }

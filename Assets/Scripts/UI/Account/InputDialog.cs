@@ -41,7 +41,7 @@ namespace VeCuChiTay.UI
             if (UIFactory.IsNew(lockImg))
             {
                 lockImg.preserveAspect = true;
-                var ltg = lockImg.GetComponent<ThemedGraphic>(); if (ltg != null) ltg.color = ThemeColor.None;
+                UIFactory.Untheme(lockImg);
             }
             UIFactory.Place(lockImg.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, 46f), new Vector2(110, 110));
             UIFactory.Fraction(panel.rectTransform, new Vector2(0.24f, 0.18f), new Vector2(0.76f, 0.82f));

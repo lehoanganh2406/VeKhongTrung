@@ -14,7 +14,8 @@ namespace VeCuChiTay.Drawing
     /// Chế độ Tự do:
     /// - Nối thanh công cụ với DrawingManager; xòe tay giữ 1s = xóa hết.
     /// - GOM NHÓM NÉT: các nét vẽ liên tiếp kể từ lần nắn/xóa gần nhất, cách nhau không quá
-    ///   GameConfig.StrokeGroupTimeout giây, thuộc cùng một nhóm (một chữ có thể nhiều nét: A, E, đ, ô...).
+    ///   GameConfig.StrokeGroupTimeout giây — hoặc tới StrokeGroupMaxTimeout giây nếu nét mới bắt đầu gần nhóm —
+    ///   thuộc cùng một nhóm (một chữ có thể nhiều nét: A, E, đ, ô...).
     /// - Đang vẽ mà giữ yên (HoldDetector) → cắt phần rung, nhận dạng CẢ NHÓM bằng RecognitionPipeline,
     ///   nắn thành nét chuẩn (đúng vị trí, kích thước khung bao) + nhãn "Chữ A" trong 1.5 giây.
     /// - Nhóm hết hạn (không vẽ thêm) cũng được nhận dạng (không nắn) để thống kê / bảng kiểm thử F1.
@@ -22,6 +23,11 @@ namespace VeCuChiTay.Drawing
     /// - HAI TAY (nút "2 tay", GameSettings.twoHands): camera thấy hai bàn tay → mỗi tay vẽ một nét cùng lúc
     ///   (DrawingManager.MultiHand). Giữ yên để nắn áp dụng cho nét bắt đầu gần nhất; nét của tay kia đang vẽ dở
     ///   không bị nắn theo mà chuyển sang nhóm sau.
+    /// - CỤC TẨY: nút trong hộp bút bật/tắt DrawingManager.Eraser (chọn bút sáp / màu → tự tắt); vòng tròn đầu tẩy
+    ///   bám con trỏ; cỡ đầu tẩy theo nút Độ dày (GameConfig.EraserRadii).
+    /// - TÔ MÀU: nút thùng sơn bật DrawingManager.Filler + mở BẢNG MÀU TÔ riêng (FillColor, "Không màu" = xóa màu tô) rồi chạm
+    ///   vào vùng được các nét bao quanh → vùng đó được tô kín. Chọn bút sáp / màu bút = quay về VẼ. Tô và tẩy loại trừ nhau.
+    /// - ẢNH NỀN: DrawingBackground (mẫu vẽ bằng code hoặc ảnh từ máy qua NativeImagePicker), chỉ hiện ở Tự do.
     /// </summary>
     public class FreeDrawMode : MonoBehaviour
     {
@@ -42,6 +48,10 @@ namespace VeCuChiTay.Drawing
         float _lastStrokeEnd;
         bool _endingByHold;
 
+        DrawingBackground _background;
+        EraserCursor _eraserCursor;
+        bool _eraserHinted, _fillHinted;
+
         float _palmTimer;
         bool _palmConsumed;   // đã xóa trong lần xòe tay này → chờ hạ tay
 
@@ -52,6 +62,7 @@ namespace VeCuChiTay.Drawing
         public ToolbarUI Toolbar => _toolbar;
         public ToastUI Toast => _toast;
         public IReadOnlyList<Stroke> CurrentGroup => _group;
+        public DrawingBackground Background => _background;
 
         public void Init(DrawingManager drawing, ToolbarUI toolbar, ToastUI toast, ToastUI shapeLabel,
             ShapeBeautifier beautifier, Camera cam, Action onMenu)
@@ -64,8 +75,49 @@ namespace VeCuChiTay.Drawing
             _cam = cam;
             _onMenu = onMenu;
 
-            _toolbar.ColorSelected += i => _drawing.CurrentColor = GameConfig.Palette[i];
+            _toolbar.ColorSelected += i => SetColor(GameConfig.Palette[i]);
+            _toolbar.CustomColorSelected += SetColor;   // bảng màu đầy đủ
+            _toolbar.NoColorSelected += () =>
+            {
+                // "Không màu" (bảng màu tô) = xóa màu tô của vùng được chạm
+                _drawing.FillErase = true;
+                SetFill(true);
+                _toolbar.SetFillSelected(true);
+                _toast.ShowAtScreen("Không màu: chạm vào vùng đã tô để xóa màu vùng đó",
+                    new Vector2(Screen.width * 0.58f, Screen.height * 0.86f), 2.4f);
+            };
+            _toolbar.FillColorSelected += c =>
+            {
+                _drawing.FillColor = c;
+                _drawing.FillErase = false;
+                SetFill(true);
+                _toolbar.SetFillSelected(true);
+            };
+            // Bấm Tô màu: bật chế độ tô + mở bảng MÀU TÔ riêng (đang tô → bấm lại = mở/đóng bảng). Về vẽ: chọn bút sáp.
+            _toolbar.FillClicked += () =>
+            {
+                bool already = _drawing.Filler;
+                SetFill(true);
+                _toolbar.SetFillPanelOpen(!already || !_toolbar.FillPanelOpen);
+            };
+            _drawing.Filled += ok =>
+            {
+                if (ok) SoundFX.Instance?.Click();
+                else _toast.Show("Bé chạm vào BÊN TRONG vùng muốn tô nhé!", 1.6f);
+            };
             _toolbar.WidthSelected += i => _drawing.CurrentWidth = GameConfig.BrushWidths[i];
+            // Bấm Cục tẩy: đang tắt → bật + mở bảng cỡ tẩy; đang bật → tắt (về bút)
+            _toolbar.EraserClicked += () =>
+            {
+                bool on = !_drawing.Eraser;
+                SetEraser(on);
+                _toolbar.SetEraserSizePanelOpen(on);
+            };
+            _toolbar.EraserSizeSelected += i => SetEraserSize(i);
+            _toolbar.BackgroundSelected += id => _background.Set(id);
+            _toolbar.PhotoRequested += PickPhoto;
+            _background = DrawingBackground.Create(transform);
+            _toolbar.SetSelectedBackground(_background.Current);
             _toolbar.HoldSelected += s =>
             {
                 GameConfig.HoldDuration = s;
@@ -84,7 +136,9 @@ namespace VeCuChiTay.Drawing
             _drawing.Cleared += () => _group.Clear();
 
             _drawing.CurrentColor = GameConfig.Palette[GameConfig.DefaultColorIndex];
+            _toolbar.SetFillColor(_drawing.FillColor);
             _drawing.CurrentWidth = GameConfig.BrushWidths[GameConfig.DefaultWidthIndex];
+            SetEraserSize(GameSettings.Current.eraserSize, save: false);
             _toolbar.SetSelectedColor(GameConfig.DefaultColorIndex);
             _toolbar.SetSelectedWidth(GameConfig.DefaultWidthIndex);
             _toolbar.SetSelectedHold(GameConfig.HoldDuration);
@@ -121,7 +175,7 @@ namespace VeCuChiTay.Drawing
                 st.twoHands = !st.twoHands;
                 st.Save();
                 ApplyTwoHands();
-                _toast.Show(st.twoHands ? "Đã BẬT vẽ hai tay: giơ cả hai ngón trỏ trước camera" : "Đã TẮT vẽ hai tay", 2f);
+                _toast.Show(st.twoHands ? "Đã BẬT vẽ hai tay: chụm ngón cái + trỏ ở cả hai tay" : "Đã TẮT vẽ hai tay", 2f);
             });
             _toolbar.AddMenuButton();
             GameSettings.Changed += RefreshRecognitionButtons;
@@ -151,12 +205,17 @@ namespace VeCuChiTay.Drawing
             _drawing.ClearAll();
             _drawing.CurrentColor = GameConfig.Palette[GameConfig.DefaultColorIndex];
             _toolbar.SetSelectedColor(GameConfig.DefaultColorIndex);
+            _toolbar.SetFillColor(_drawing.FillColor);
             _drawing.InputEnabled = true;
+            SetEraser(false);
+            SetFill(false);
+            _background.Visible = true;
+            _toolbar.SetSelectedBackground(_background.Current);
             ApplyTwoHands();
             _toolbar.SetVisible(true);
             _toast.Show(Application.isMobilePlatform
                 ? $"Chạm để vẽ — viết chữ hoặc vẽ hình rồi giữ yên {GameConfig.HoldDuration:0.#}s để nắn"
-                : $"Giơ ngón trỏ để vẽ — viết chữ hoặc vẽ hình rồi giữ yên {GameConfig.HoldDuration:0.#}s để nắn", 3f);
+                : $"Chụm ngón cái + ngón trỏ để vẽ — viết chữ hoặc vẽ hình rồi giữ yên {GameConfig.HoldDuration:0.#}s để nắn", 3f);
         }
 
         public void Exit()
@@ -164,6 +223,9 @@ namespace VeCuChiTay.Drawing
             Active = false;
             TeachMode = false;
             _drawing.InputEnabled = false;
+            SetEraser(false);
+            SetFill(false);
+            _background.Visible = false;
             _drawing.MultiHand = false;
             HandInput.WantTwoHands = false;
             _drawing.ClearAll();
@@ -180,10 +242,100 @@ namespace VeCuChiTay.Drawing
 
         void Update()
         {
+            UpdateEraserRing();
             if (!Active) return;
             UpdatePalmClear();
             UpdateHold();
             UpdateGroupTimeout();
+        }
+
+        // ------------------------------------------------------------------ cục tẩy + ảnh nền
+
+        /// <summary>Bật/tắt cục tẩy (nút sáng lên; lần đầu hiện hướng dẫn).</summary>
+        /// <summary>Bật/tắt chế độ tô màu (tắt cục tẩy; lần đầu hiện hướng dẫn).</summary>
+        public void SetFill(bool on)
+        {
+            if (_drawing == null) return;
+            if (on) SetEraser(false);
+            if (!on)
+            {
+                // Tắt tô → bỏ "Không màu", đóng bảng màu tô
+                _drawing.FillErase = false;
+                _toolbar.ClearNoColor();
+                _toolbar.SetFillPanelOpen(false);
+            }
+            _drawing.Filler = on;
+            _toolbar.SetFillSelected(on);
+            if (on)
+            {
+                _hold.Reset();
+                if (!_fillHinted)
+                {
+                    _fillHinted = true;
+                    _toast.ShowAtScreen("Tô màu: chọn màu tô, rồi chạm vào vùng có nét bao quanh. Muốn vẽ tiếp thì chọn bút sáp",
+                        new Vector2(Screen.width * 0.58f, Screen.height * 0.86f), 2.8f);
+                }
+            }
+        }
+
+        /// <summary>Chọn BÚT (bút sáp / bảng màu bút) = quay về VẼ: tắt tô màu và cục tẩy.</summary>
+        void SetColor(Color c)
+        {
+            _drawing.CurrentColor = c;
+            SetFill(false);
+            SetEraser(false);
+        }
+
+        public void SetEraser(bool on)
+        {
+            if (_drawing == null) return;
+            if (on && _drawing.Filler) SetFill(false);
+            _drawing.Eraser = on;
+            _toolbar.SetEraserSelected(on);
+            if (on)
+            {
+                _hold.Reset();
+                if (!_eraserHinted)
+                {
+                    _eraserHinted = true;
+                    // Hiện ở phía trên (dưới đáy là bảng cỡ tẩy)
+                    _toast.ShowAtScreen(Application.isMobilePlatform
+                        ? "Cục tẩy: chọn cỡ, rồi chạm và kéo lên nét để xóa"
+                        : "Cục tẩy: chọn cỡ, rồi chụm ngón tay và kéo qua nét để xóa",
+                        new Vector2(Screen.width * 0.58f, Screen.height * 0.86f), 2.5f);
+                }
+            }
+        }
+
+        /// <summary>Đổi cỡ cục tẩy (chỉ số GameConfig.EraserRadii), lưu vào cài đặt.</summary>
+        public void SetEraserSize(int idx, bool save = true) => _toolbar.SetSelectedEraserSize(_drawing.SetEraserSize(idx, save));
+
+        /// <summary>Vòng tròn đầu tẩy bám theo con trỏ (EraserCursor dùng chung); bắt đầu tẩy → thu bảng cỡ tẩy lại cho đỡ che.</summary>
+        void UpdateEraserRing()
+        {
+            if (_drawing != null && _drawing.IsErasing && _toolbar.EraserSizePanelOpen) _toolbar.SetEraserSizePanelOpen(false);
+            _eraserCursor ??= new EraserCursor(transform, "EraserRing");
+            _eraserCursor.Update(_drawing, Active);
+        }
+
+        /// <summary>"Ảnh từ máy": mở thư viện ảnh → dùng làm nền.</summary>
+        void PickPhoto()
+        {
+            if (!NativeImagePicker.IsSupported)
+            {
+                _toast.Show("Chọn ảnh từ máy chỉ có trên điện thoại / máy tính bảng", 2.5f);
+                return;
+            }
+            NativeImagePicker.Pick(path =>
+            {
+                if (path == null || _background == null) return;   // hủy chọn
+                if (_background.SetPhoto(path))
+                {
+                    _toolbar.SetSelectedBackground(DrawingBackground.PhotoId);
+                    _toast.Show("Đã đổi ảnh nền!", 1.5f, new Color(0.6f, 1f, 0.7f));
+                }
+                else _toast.Show("Không mở được ảnh này, chọn ảnh khác nhé", 2.5f, new Color(1f, 0.6f, 0.5f));
+            });
         }
 
         // ------------------------------------------------------------------ gom nhóm nét
@@ -192,8 +344,8 @@ namespace VeCuChiTay.Drawing
         {
             _hold.Reset();
             if (!Active) return;
-            // Nét mới đến quá muộn → nhóm cũ đã xong
-            if (!TeachMode && _group.Count > 0 && Time.time - _lastStrokeEnd > GameConfig.StrokeGroupTimeout)
+            // Nét mới đến quá muộn (hoặc hơi muộn mà ở xa nhóm) → nhóm cũ đã xong
+            if (!TeachMode && _group.Count > 0 && !SameGroup(Time.time - _lastStrokeEnd, s.Count > 0 ? s.Points[0] : (Vector2?)null))
                 FinalizeGroup();
             _group.Add(s);
         }
@@ -207,7 +359,24 @@ namespace VeCuChiTay.Drawing
         void UpdateGroupTimeout()
         {
             if (TeachMode || _drawing.IsDrawing || _group.Count == 0) return;
-            if (Time.time - _lastStrokeEnd > GameConfig.StrokeGroupTimeout) FinalizeGroup();
+            if (Time.time - _lastStrokeEnd > GameConfig.StrokeGroupMaxTimeout) FinalizeGroup();
+        }
+
+        /// <summary>
+        /// Gom nhóm theo THỜI GIAN + VỊ TRÍ: ≤ StrokeGroupTimeout giây → cùng nhóm; ≤ StrokeGroupMaxTimeout giây và điểm đầu nét
+        /// mới nằm trong khung bao nhóm (nới StrokeGroupNearRatio × cạnh lớn) → cùng nhóm; còn lại → nhóm mới.
+        /// </summary>
+        bool SameGroup(float gap, Vector2? start)
+        {
+            if (gap <= GameConfig.StrokeGroupTimeout) return true;
+            if (gap > GameConfig.StrokeGroupMaxTimeout || start == null) return false;
+            return NearGroup(RecognitionPipeline.BoundsOf(CollectPoints(_group)), start.Value);
+        }
+
+        public static bool NearGroup(Rect groupBounds, Vector2 p)
+        {
+            float m = GameConfig.StrokeGroupNearRatio * Mathf.Max(groupBounds.width, groupBounds.height);
+            return p.x >= groupBounds.xMin - m && p.x <= groupBounds.xMax + m && p.y >= groupBounds.yMin - m && p.y <= groupBounds.yMax + m;
         }
 
         /// <summary>Nhóm kết thúc mà không giữ yên: chỉ nhận dạng (để thống kê / kiểm thử), không nắn.</summary>

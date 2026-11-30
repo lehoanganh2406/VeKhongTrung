@@ -88,3 +88,23 @@ python -m venv .venv && .venv/bin/pip install -r requirements.txt   # hoặc dù
 bash scripts/copy_to_targets.sh
 # Docker: docker compose -f docker-compose.ml.yml run --rm ml all
 ```
+
+
+## Lần train 2 — nét vẽ bằng bàn tay trên không (cleaning + handnoise)
+Vấn đề: model train trên nét chuột Quick, Draw! nhưng app vẽ bằng camera + AI bàn tay → nét rung, có "móc" ở đầu/cuối
+(lúc chụm/thả ngón), đứt nét khi mất tay, chấm lạc. Đo bằng `python -m quickdraw_ml.evaluate_hand` (4000 bức test,
+nét giả lập `handnoise.simulate`):
+
+| Model / đầu vào | Nét gốc top-1 | Vẽ tay top-1 | Vẽ tay top-3 |
+|---|---|---|---|
+| Model cũ, nét thô | 92.4% | 77.3% | 92.6% |
+| Model cũ + làm sạch nét | 92.1% | 85.5% | 96.0% |
+| **Model mới + làm sạch nét** | **92.5%** | **91.3%** | **97.6%** |
+
+- `cleaning.py` (port 1:1 `Assets/Scripts/Shapes/StrokeCleaner.cs`, golden `ml/golden/cleaning_golden.txt`): nối nét đứt
+  (< 4% khung), bỏ chấm lạc (< 1.5%), lấy mẫu đều 1% + trung bình trượt ±2, cắt móc (góc > 95° đo giữa điểm i±4, trong
+  min(15% độ dài nét, 8% khung) ở mỗi đầu), RDP ε = 2/256 khung. App (DrawingClassifier) và ai-service (scoring) đều làm sạch.
+- Dataset: mỗi bức vẽ train 4 mẫu (đủ / dang dở / đủ + vẽ tay / dang dở + vẽ tay), tất cả qua cleaning. 12 epoch MPS ~52 s/epoch.
+- Kết quả test chuẩn: top-1 93.2%, top-3 98.4%, dang dở top-1 83.9% (`output/metrics.json`, `output/hand_metrics.json`).
+- Nhận dạng chữ/hình $P (Tự do) cũng làm sạch nét: test `HandDrawn_CleaningImprovesAccuracy` (móc, đứt nét, chấm lạc)
+  90.7% → 94.3%.

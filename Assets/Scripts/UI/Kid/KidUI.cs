@@ -42,7 +42,7 @@ namespace VeCuChiTay.UI
         public static Text RainbowTitle(Transform parent, string name, string text, int size)
         {
             var t = UIFactory.CreateText(parent, name, Rainbow(text), size, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
-            var tg = t.GetComponent<ThemedGraphic>(); if (tg != null) tg.color = ThemeColor.None;
+            UIFactory.Untheme(t);
             if (UIFactory.IsNew(t))
             {
                 var o = t.gameObject.AddComponent<Outline>();
@@ -53,6 +53,58 @@ namespace VeCuChiTay.UI
                 sh.effectDistance = new Vector2(0, -9);
             }
             return t;
+        }
+
+        /// <summary>Ô màu tròn kẹo dẻo không chữ (bảng màu, màu tô, ô cỡ tẩy…). Màu là dữ liệu → luôn đặt.</summary>
+        public static DwellButton Swatch(Transform parent, string name, Color color, float size, Action onClick, float hoverScale = 1.12f)
+        {
+            var b = UIFactory.CreateButton(parent, name, "", Vector2.one * size, onClick);
+            if (UIFactory.IsNew(b))
+            {
+                b.Background.sprite = KidArt.Get("CandyCircle");
+                b.Background.type = Image.Type.Simple;
+                b.Background.preserveAspect = true;
+                b.HoverScale = hoverScale;
+            }
+            b.NormalColor = color;
+            return b;
+        }
+
+        /// <summary>
+        /// Bảng cỡ tẩy (dùng chung Tự do / Thách đấu / Kiểm tra): panel trắng bo tròn đánh dấu section `section` + các ô tròn trắng
+        /// "EraserSize&lt;i&gt;" có chấm mực to dần theo GameConfig.EraserRadii, xếp một hàng ngang. `size` = cỡ panel vừa khít
+        /// (người gọi tự Place). Panel tạo ra đang ẨN.
+        /// </summary>
+        public static RectTransform EraserSizePanel(Transform parent, string name, string section, float cell,
+            System.Collections.Generic.List<DwellButton> buttons, Action<int> onPick, out Vector2 size)
+        {
+            const float gap = 14f, pad = 16f;
+            buttons.Clear();
+            var panel = UIFactory.CreateRoundedPanel(parent, name, UITheme.PanelColor);
+            var rt = panel.rectTransform;
+            UIFactory.MarkSection(panel, section);
+            UIHitTest.Register(rt);
+            int n = GameConfig.EraserRadii.Length;
+            float maxR = GameConfig.EraserRadii[n - 1];
+            size = new Vector2(n * cell + (n - 1) * gap + 2 * pad, cell + 2 * pad);
+            for (int i = 0; i < n; i++)
+            {
+                int idx = i;
+                var b = Swatch(rt, "EraserSize" + i, Color.white, cell, () => onPick?.Invoke(idx), 1.1f);
+                UIFactory.Place(b.Rect, new Vector2(0f, 0.5f), new Vector2(pad + i * (cell + gap), 0f), Vector2.one * cell);
+                var dot = UIFactory.CreateImage(b.Rect, "Dot", KidPalette.Ink, KidArt.Get("CandyCircle"));
+                if (UIFactory.IsNew(dot))
+                {
+                    dot.raycastTarget = false;
+                    dot.preserveAspect = true;
+                    float k = Mathf.Lerp(0.16f, 0.62f, GameConfig.EraserRadii[i] / maxR);   // chấm to dần theo bán kính
+                    float m = (1f - k) * 0.5f;
+                    UIFactory.Anchors(dot.rectTransform, new Vector2(m, m + 0.03f), new Vector2(1f - m, 1f - m + 0.03f), Vector2.zero, Vector2.zero);
+                }
+                buttons.Add(b);
+            }
+            rt.gameObject.SetActive(false);
+            return rt;
         }
 
         /// <summary>Nút tròn kẹo dẻo (biểu tượng lớn, không chữ hoặc chữ nhỏ dưới).</summary>
@@ -109,14 +161,14 @@ namespace VeCuChiTay.UI
             {
                 bg.type = Image.Type.Sliced;
                 bg.rectTransform.sizeDelta = size;
-                var tg = bg.GetComponent<ThemedGraphic>(); if (tg != null) tg.color = ThemeColor.None;
+                UIFactory.Untheme(bg);
             }
             var star = UIFactory.CreateImage(bg.transform, "Star", Color.white, KidArt.Get("StarGold"));
             if (UIFactory.IsNew(star))
             {
                 star.preserveAspect = true;
                 UIFactory.Layout(star.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(8f, 2f), new Vector2(size.y * 0.95f, size.y * 0.95f));
-                var tg = star.GetComponent<ThemedGraphic>(); if (tg != null) tg.color = ThemeColor.None;
+                UIFactory.Untheme(star);
             }
             var t = UIFactory.CreateText(bg.transform, "CountText", "0", Mathf.RoundToInt(size.y * 0.6f), UITheme.TextColor, TextAnchor.MiddleCenter, FontStyle.Bold);
             UIFactory.Stretch(t.rectTransform, new Vector2(size.y + 6f, 2f), new Vector2(-16f, -2f));
@@ -141,7 +193,7 @@ namespace VeCuChiTay.UI
                 if (UIFactory.IsNew(s))
                 {
                     s.preserveAspect = true;
-                    var tg = s.GetComponent<ThemedGraphic>(); if (tg != null) tg.color = ThemeColor.None;
+                    UIFactory.Untheme(s);
                     UIFactory.Place(s.rectTransform, new Vector2(0.5f, 0.5f), new Vector2((i - 1) * (size + gap), i == 1 ? size * 0.12f : 0f), Vector2.one * size);
                 }
                 stars[i] = s;
@@ -202,7 +254,7 @@ namespace VeCuChiTay.UI
             if (UIFactory.IsNew(knob))
             {
                 knob.preserveAspect = true;
-                var tg = knob.GetComponent<ThemedGraphic>(); if (tg != null) tg.color = ThemeColor.None;
+                UIFactory.Untheme(knob);
                 UIFactory.Layout(t._knob, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(size.y * 0.5f, 0f), Vector2.one * (size.y * 0.92f));
             }
             b.SetOnClick(() => t.Set(!t._on, true));

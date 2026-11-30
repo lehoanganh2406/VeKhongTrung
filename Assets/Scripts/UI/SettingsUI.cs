@@ -21,6 +21,8 @@ namespace VeCuChiTay.UI
         public event Action Closed;
         /// <summary>Nút "Mở bảng Dạy mẫu".</summary>
         public event Action OpenTeachClicked;
+        /// <summary>Vừa đổi "Điều khiển" sang Camera (từ chế độ khác) → hiện hướng dẫn dùng camera.</summary>
+        public event Action CameraChosen;
 
         public bool Visible => _root != null && _root.gameObject.activeSelf;
 
@@ -62,7 +64,13 @@ namespace VeCuChiTay.UI
             AddChoiceRow("InputMode", "hand", KidPalette.Purple, "Điều khiển",
                 new[] { HandInput.ModeName(InputMode.Auto), "Camera", HandInput.ModeName(InputMode.Pointer) },
                 () => (int)GameSettings.Current.inputMode,
-                i => { GameSettings.Current.inputMode = (InputMode)i; GameSettings.Current.Save(); });
+                i =>
+                {
+                    bool toCamera = (InputMode)i == InputMode.Camera && GameSettings.Current.inputMode != InputMode.Camera;
+                    GameSettings.Current.inputMode = (InputMode)i;
+                    GameSettings.Current.Save();
+                    if (toCamera) CameraChosen?.Invoke();   // GameScene: hiện hướng dẫn dùng camera
+                });
             AddChoiceRow("Difficulty", "star", KidPalette.Yellow, "Độ khó", new[] { "Dễ", "Vừa", "Khó" },
                 () => (int)GameSettings.Current.difficulty,
                 i => { GameSettings.Current.difficulty = (Difficulty)i; GameSettings.Current.Save(); });
@@ -179,7 +187,7 @@ namespace VeCuChiTay.UI
                 glyph.preserveAspect = true;
                 UIFactory.Anchors(glyph.rectTransform, new Vector2(0.22f, 0.26f), new Vector2(0.78f, 0.8f), Vector2.zero, Vector2.zero);
                 glyph.color = KidPalette.NeedsDarkText(color) ? KidPalette.Ink : Color.white;
-                var tg = glyph.GetComponent<ThemedGraphic>(); if (tg != null) tg.color = ThemeColor.None;
+                UIFactory.Untheme(glyph);
             }
             var t = UIFactory.CreateText(row, "LabelText", label, 40, UITheme.TextColor, TextAnchor.MiddleLeft, FontStyle.Bold);
             UIFactory.Element(t.rectTransform, 430f, h);

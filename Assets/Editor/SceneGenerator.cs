@@ -427,6 +427,7 @@ namespace VeCuChiTay.EditorTools
                     }) },
             new ScreenSpec { name = "Lobby3DScreen", layer = Layer.UI, fill = h => WithTemp<Lobby3D>(c => c.BuildLabels(h)) },
             new ScreenSpec { name = "CollectionScreen", layer = Layer.UI, fill = h => WithTemp<CollectionViewer>(c => c.BuildUI(h)) },
+            new ScreenSpec { name = "CameraPreviewScreen", layer = Layer.UI, fill = h => Add<CameraPreviewUI>(h).Build(h) },
             // --- Tài khoản (trên cùng UICanvas) ---
             new ScreenSpec { name = "WelcomeScreen", layer = Layer.UI, fill = h => Add<WelcomeUI>(h).Build(h) },
             new ScreenSpec { name = "LoginScreen", layer = Layer.UI, fill = h => Add<LoginUI>(h).Build(h) },
@@ -624,18 +625,11 @@ namespace VeCuChiTay.EditorTools
             return cam;
         }
 
-        static Canvas CreateCanvas(string name, int order, bool raycaster, UIThemeAsset theme, UITemplateLibrary lib)
+        /// <summary>Canvas giống lúc chạy (UIFactory.CreateCanvas: Overlay, scaler thích nghi, GraphicRaycaster) + bộ gắn theme.</summary>
+        static Canvas CreateCanvas(string name, int order, UIThemeAsset theme, UITemplateLibrary lib)
         {
-            var go = new GameObject(name, typeof(RectTransform));
-            var canvas = go.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = order;
-            var scaler = go.AddComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = GameConfig.ReferenceResolution;
-            scaler.matchWidthOrHeight = 0.5f;
-            go.AddComponent<AdaptiveCanvasScaler>();
-            go.AddComponent<GraphicRaycaster>();   // cả CursorCanvas: hộp thoại xác nhận nằm ở đó
+            var canvas = UIFactory.CreateCanvas(name, order);
+            var go = canvas.gameObject;
             if (theme != null)
             {
                 var binder = go.AddComponent<UIThemeBinder>();
@@ -685,9 +679,9 @@ namespace VeCuChiTay.EditorTools
             Child(game, "AI", typeof(AiLiveGuess), typeof(AiGuessController), typeof(DuelController));
             Child(game, "ThreeD", typeof(Stage3D), typeof(Lobby3D), typeof(CollectionViewer));
 
-            var ui = CreateCanvas("UICanvas", 10, true, theme, lib);
+            var ui = CreateCanvas("UICanvas", 10, theme, lib);
             SafeArea(ui.transform);
-            var cursor = CreateCanvas("CursorCanvas", 1000, false, null, null);
+            var cursor = CreateCanvas("CursorCanvas", 1000, null, null);
             SafeArea(cursor.transform);
             AddMissingScreens(scene);
             WireGameScene(scene, true);
