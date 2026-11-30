@@ -189,6 +189,26 @@ namespace VeCuChiTay.Core
         };
         /// <summary>Tổng số sao cần để mở từng sticker con vật.</summary>
         public static readonly int[] StickerThresholds = { 3, 10, 20, 35, 50, 70, 95, 125, 160, 200 };
+        /// <summary>Số nhãn dán tải lên từ máy giữ tối đa (đầy → xóa ảnh cũ nhất).</summary>
+        public const int MaxUserStickers = 9;
+        /// <summary>Cạnh dài tối đa (px) của ảnh nhãn dán tải lên (bộ chọn ảnh thu nhỏ trước khi trả về).</summary>
+        public const int UserStickerMaxSize = 512;
+
+        // ---------------- Di chuyển / phóng to (Tự do) ----------------
+        /// <summary>Nhấn giữ yên bao lâu (giây) trên nét / nhãn thì "nhấc" nó lên để kéo đi.</summary>
+        public const float LongPressTime = 0.45f;
+        /// <summary>Lệch quá khoảng này (world) trong lúc giữ → coi là đang vẽ, không nhấc.</summary>
+        public const float LongPressRadius = 0.12f;
+        /// <summary>Khoảng hở (world, cộng nửa độ dày hai nét) vẫn coi hai nét là DÍNH NHAU → kéo cùng một hình.</summary>
+        public const float MoveGroupGap = 0.06f;
+        /// <summary>Chạm cách nét bao xa (world, cộng nửa độ dày) vẫn tính là chạm trúng nét.</summary>
+        public const float PickTolerance = 0.12f;
+        /// <summary>Cạnh dài nhỏ nhất / lớn nhất (world) của nhãn dán khi phóng to / thu nhỏ.</summary>
+        public const float StickerMinSize = 0.5f, StickerMaxSize = 7f;
+        /// <summary>Đường kính chấm kéo đổi cỡ ở góc khung nhãn đang chọn (world).</summary>
+        public const float StickerHandleSize = 0.42f;
+        /// <summary>Đường kính thùng rác góc dưới phải tờ giấy (world) — kéo nhãn / hình vào để xóa.</summary>
+        public const float TrashSize = 0.95f;
 
         // ---------------- AI nhận dạng bức vẽ (CNN) ----------------
         /// <summary>Số lần suy luận tối đa mỗi giây khi đang vẽ.</summary>

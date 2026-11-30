@@ -1,4 +1,4 @@
-# Kiến trúc hệ thống — Vẽ Cử Chỉ Tay (AirDraw)
+# Kiến trúc hệ thống — Lớp Vẽ Của Bé (AirDraw)
 
 ## 1. Toàn cảnh
 

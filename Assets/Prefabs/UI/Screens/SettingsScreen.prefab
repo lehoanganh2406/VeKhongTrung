@@ -6294,7 +6294,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 498855160028137677}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 0}
+  m_Script: {fileID: 11500000, guid: 86c92d67763c49279a846d7030832066, type: 3}
   m_Name: 
   m_EditorClassIdentifier: VeCuChiTay::VeCuChiTay.UI.KidToggle
   _button: {fileID: 5278855130699316227}
@@ -6710,7 +6710,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1977115196296079867}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 0}
+  m_Script: {fileID: 11500000, guid: 86c92d67763c49279a846d7030832066, type: 3}
   m_Name: 
   m_EditorClassIdentifier: VeCuChiTay::VeCuChiTay.UI.KidToggle
   _button: {fileID: 6115350708256283957}
@@ -7547,7 +7547,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 3991931604415439352}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 0}
+  m_Script: {fileID: 11500000, guid: 86c92d67763c49279a846d7030832066, type: 3}
   m_Name: 
   m_EditorClassIdentifier: VeCuChiTay::VeCuChiTay.UI.KidToggle
   _button: {fileID: 8703268397084562742}
@@ -8122,7 +8122,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 4914588922378367578}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 0}
+  m_Script: {fileID: 11500000, guid: 86c92d67763c49279a846d7030832066, type: 3}
   m_Name: 
   m_EditorClassIdentifier: VeCuChiTay::VeCuChiTay.UI.KidToggle
   _button: {fileID: 836024988764145300}
@@ -9146,7 +9146,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 8814515862216300637}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 0}
+  m_Script: {fileID: 11500000, guid: 86c92d67763c49279a846d7030832066, type: 3}
   m_Name: 
   m_EditorClassIdentifier: VeCuChiTay::VeCuChiTay.UI.KidToggle
   _button: {fileID: 3890401595740875923}

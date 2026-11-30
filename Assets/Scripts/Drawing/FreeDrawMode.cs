@@ -94,6 +94,16 @@ namespace VeCuChiTay.Drawing
                 _toolbar.SetFillSelected(true);
             };
             // Bấm Tô màu: bật chế độ tô + mở bảng MÀU TÔ riêng (đang tô → bấm lại = mở/đóng bảng). Về vẽ: chọn bút sáp.
+            // Nhãn dán: mở bảng → nạp hình + trạng thái khóa; chọn nhãn đã mở → chế độ dán (chạm lên giấy để dán)
+            _toolbar.StickerPanelOpened += RefreshStickerPanel;
+            _toolbar.StickerPicked += PickSticker;
+            _toolbar.UserStickerPicked += PickUserSticker;
+            _toolbar.StickerUploadRequested += UploadSticker;
+            _drawing.Stamped += ok =>
+            {
+                if (ok) SoundFX.Instance?.Click();
+                else _toast.Show("Bé dán nhãn lên tờ giấy nhé!", 1.4f);
+            };
             _toolbar.FillClicked += () =>
             {
                 bool already = _drawing.Filler;
@@ -133,6 +143,25 @@ namespace VeCuChiTay.Drawing
             _drawing.StrokeStarted += OnStrokeStarted;
             _drawing.StrokeEnded += OnStrokeEnded;
             _drawing.StrokeRemoved += s => _group.Remove(s);
+            // Nhấc nét / nhãn lên để kéo: tiếng "pop" + rung nhẹ
+            _drawing.PickedUp += () =>
+            {
+                SoundFX.Instance?.Click();
+                Haptics.Tap();
+            };
+            // Đang dán mà chạm thùng rác → thôi dán, nhãn đã dán giữ nguyên
+            _drawing.StampCancelled += () =>
+            {
+                SetStamp(false);
+                SoundFX.Instance?.Click();
+                _toast.Show("Thôi dán nhãn — chọn bút sáp để vẽ tiếp nhé", 1.6f);
+            };
+            // Bỏ vào thùng rác: tiếng xóa + nhắc có thể hoàn tác
+            _drawing.ItemDeleted += () =>
+            {
+                SoundFX.Instance?.Clear();
+                _toast.Show("Đã bỏ vào thùng rác — bấm Hoàn tác nếu muốn lấy lại", 1.8f);
+            };
             _drawing.Cleared += () => _group.Clear();
 
             _drawing.CurrentColor = GameConfig.Palette[GameConfig.DefaultColorIndex];
@@ -207,8 +236,10 @@ namespace VeCuChiTay.Drawing
             _toolbar.SetSelectedColor(GameConfig.DefaultColorIndex);
             _toolbar.SetFillColor(_drawing.FillColor);
             _drawing.InputEnabled = true;
+            _drawing.AllowMove = true;   // nhấn giữ kéo nét / nhãn, phóng to nhãn — chỉ ở Tự do
             SetEraser(false);
             SetFill(false);
+            SetStamp(false);
             _background.Visible = true;
             _toolbar.SetSelectedBackground(_background.Current);
             ApplyTwoHands();
@@ -223,8 +254,10 @@ namespace VeCuChiTay.Drawing
             Active = false;
             TeachMode = false;
             _drawing.InputEnabled = false;
+            _drawing.AllowMove = false;
             SetEraser(false);
             SetFill(false);
+            SetStamp(false);
             _background.Visible = false;
             _drawing.MultiHand = false;
             HandInput.WantTwoHands = false;
@@ -243,6 +276,7 @@ namespace VeCuChiTay.Drawing
         void Update()
         {
             UpdateEraserRing();
+            UpdateStampGhost();
             if (!Active) return;
             UpdatePalmClear();
             UpdateHold();
@@ -256,7 +290,7 @@ namespace VeCuChiTay.Drawing
         public void SetFill(bool on)
         {
             if (_drawing == null) return;
-            if (on) SetEraser(false);
+            if (on) { SetEraser(false); _drawing.Stamper = false; }
             if (!on)
             {
                 // Tắt tô → bỏ "Không màu", đóng bảng màu tô
@@ -278,18 +312,143 @@ namespace VeCuChiTay.Drawing
             }
         }
 
-        /// <summary>Chọn BÚT (bút sáp / bảng màu bút) = quay về VẼ: tắt tô màu và cục tẩy.</summary>
+        /// <summary>Chọn BÚT (bút sáp / bảng màu bút) = quay về VẼ: tắt tô màu, dán nhãn và cục tẩy.</summary>
         void SetColor(Color c)
         {
             _drawing.CurrentColor = c;
             SetFill(false);
             SetEraser(false);
+            SetStamp(false);
+            _drawing.Deselect();
+        }
+
+        // ------------------------------------------------------------------ nhãn dán
+
+        SpriteRenderer _stampGhost;
+
+        void RefreshStickerPanel()
+        {
+            var all = Play.Stickers.All();
+            int stars = Levels.ProgressData.TotalStars(Levels.LevelRepository.Themes);
+            for (int i = 0; i < all.Count; i++)
+            {
+                var st = all[i];
+                bool have = Play.Stickers.IsUnlocked(st, stars);
+                _toolbar.SetStickerItem(i, Play.Stickers.SpriteOf(st), Play.Stickers.ColorOf(i), have, have ? st.Name : $"Cần {st.Required} sao");
+            }
+            var mine = new List<Sprite>();
+            foreach (var path in Play.UserStickers.All())
+            {
+                var s = Play.UserStickers.SpriteOf(path);
+                if (s != null) mine.Add(s);
+            }
+            _toolbar.SetUserStickers(mine);
+        }
+
+        /// <summary>Chọn nhãn bé đã tải lên → chế độ dán, ảnh giữ màu gốc (không tô màu như nhãn con vật).</summary>
+        public void PickUserSticker(int i)
+        {
+            var all = Play.UserStickers.All();
+            if (i < 0 || i >= all.Count) return;
+            var s = Play.UserStickers.SpriteOf(all[i]);
+            if (s == null)
+            {
+                _toast.Show("Không mở được nhãn này", 2f, new Color(1f, 0.6f, 0.5f));
+                return;
+            }
+            UseStamp(s, Color.white);
+        }
+
+        /// <summary>"Tải lên": chọn ảnh trong thư viện máy → lưu thành nhãn dán của bé → dùng luôn.</summary>
+        void UploadSticker()
+        {
+            if (!NativeImagePicker.IsSupported)
+            {
+                _toast.Show("Tải ảnh từ máy chỉ có trên điện thoại / máy tính bảng", 2.5f);
+                return;
+            }
+            NativeImagePicker.Pick(path =>
+            {
+                if (path == null || _drawing == null) return;   // hủy chọn
+                string saved = Play.UserStickers.Add(path);
+                var s = saved != null ? Play.UserStickers.SpriteOf(saved) : null;
+                if (s == null)
+                {
+                    _toast.Show("Không mở được ảnh này, chọn ảnh khác nhé", 2.5f, new Color(1f, 0.6f, 0.5f));
+                    return;
+                }
+                RefreshStickerPanel();
+                UseStamp(s, Color.white);
+            }, GameConfig.UserStickerMaxSize, "Chọn ảnh làm nhãn dán");
+        }
+
+        /// <summary>Vào chế độ dán với hình `s` (màu tô `tint`), đóng bảng nhãn + nhắc cách dùng.</summary>
+        void UseStamp(Sprite s, Color tint)
+        {
+            _drawing.StampSprite = s;
+            _drawing.StampColor = tint;
+            _toolbar.SetStickerPanelOpen(false);
+            SetStamp(true);
+            _toast.ShowAtScreen(Application.isMobilePlatform
+                    ? "Chạm lên giấy để dán. Kéo nhãn để di chuyển, hai ngón để phóng to / xoay, kéo vào thùng rác để xóa"
+                    : "Bấm lên giấy để dán. Kéo nhãn để di chuyển, kéo chấm tím / lăn chuột để phóng to, kéo vào thùng rác để xóa",
+                new Vector2(Screen.width * 0.58f, Screen.height * 0.86f), 3.2f);
+        }
+
+        /// <summary>Chọn nhãn: chưa mở → nhắc số sao cần; đã mở → chế độ dán (tắt tô / tẩy).</summary>
+        public void PickSticker(int i)
+        {
+            var all = Play.Stickers.All();
+            if (i < 0 || i >= all.Count) return;
+            var st = all[i];
+            int stars = Levels.ProgressData.TotalStars(Levels.LevelRepository.Themes);
+            if (!Play.Stickers.IsUnlocked(st, stars))
+            {
+                _toast.Show($"Cần {st.Required} sao để mở nhãn này — chơi \"Bé tập vẽ\" để có thêm sao nhé!", 2.4f);
+                return;
+            }
+            UseStamp(Play.Stickers.SpriteOf(st), Play.Stickers.ColorOf(i));
+        }
+
+        /// <summary>Bật/tắt chế độ dán nhãn (loại trừ tô màu / cục tẩy).</summary>
+        public void SetStamp(bool on)
+        {
+            if (_drawing == null) return;
+            if (on) { SetFill(false); SetEraser(false); }
+            _drawing.Stamper = on;
+        }
+
+        /// <summary>Bóng mờ của nhãn đi theo con trỏ khi đang ở chế độ dán.</summary>
+        void UpdateStampGhost()
+        {
+            var input = HandInput.Instance;
+            bool show = Active && _drawing != null && _drawing.Stamper && _drawing.StampSprite != null && input != null && input.PointerVisible
+                        && !_drawing.IsDragging && !_drawing.IsOverTrash(input.WorldPosition);
+            if (!show)
+            {
+                if (_stampGhost != null && _stampGhost.enabled) _stampGhost.enabled = false;
+                return;
+            }
+            if (_stampGhost == null)
+            {
+                _stampGhost = new GameObject("StampGhost").AddComponent<SpriteRenderer>();
+                _stampGhost.transform.SetParent(transform, false);
+                _stampGhost.sortingOrder = _drawing.SortingOrder + 6;
+            }
+            _stampGhost.enabled = true;
+            _stampGhost.sprite = _drawing.StampSprite;
+            var c = _drawing.StampColor; c.a = 0.45f;
+            _stampGhost.color = c;
+            _stampGhost.transform.localScale = Vector3.one * _drawing.StampScale(_drawing.StampSprite);
+            Vector2 p = input.WorldPosition;
+            _stampGhost.transform.position = new Vector3(p.x, p.y, 0f);
         }
 
         public void SetEraser(bool on)
         {
             if (_drawing == null) return;
             if (on && _drawing.Filler) SetFill(false);
+            if (on) _drawing.Stamper = false;
             _drawing.Eraser = on;
             _toolbar.SetEraserSelected(on);
             if (on)
@@ -498,6 +657,7 @@ namespace VeCuChiTay.Drawing
 
         void SavePng()
         {
+            _drawing.Deselect();   // khung chọn nhãn không lọt vào ảnh
             string path = PngExporter.SaveCameraView(_cam);
             if (path != null) SoundFX.Instance?.Save();
             if (path != null) DrawingSaved?.Invoke(CollectPoints(_drawing.Strokes));

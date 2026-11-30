@@ -1,7 +1,8 @@
-# Vẽ Bằng Cử Chỉ Tay (VeCuChiTay)
+# Lớp Vẽ Của Bé (mã dự án: VeCuChiTay / AirDraw)
 
-Game vẽ trên không trung bằng ngón tay, dành cho trẻ em. Chạy được trên **desktop** (webcam + Python MediaPipe gửi
-dữ liệu qua UDP) và **điện thoại** (chạm, hoặc camera qua plugin MediaPipe). Unity lo vẽ, giao diện, logic game.
+App cho trẻ em **tập vẽ bằng ngón tay hoặc bút** trên điện thoại / máy tính bảng: tô theo mẫu, vẽ tự do, làm bài kiểm tra,
+**AI chấm điểm và đoán hình**, thi vẽ cùng bạn bè hoặc bot. Ngoài chạm, vẫn vẽ được bằng **cử chỉ tay trước camera**
+(desktop: webcam + Python MediaPipe gửi dữ liệu qua UDP; điện thoại: plugin MediaPipe). Unity lo vẽ, giao diện, logic game.
 
 - **Tự do**: vẽ tự do; viết chữ hoặc vẽ hình rồi **giữ yên** ngón tay ở cuối nét → cả nhóm nét được nắn thành
   chữ / hình chuẩn kèm nhãn "Chữ A", "Số 5", "Ngôi sao"…

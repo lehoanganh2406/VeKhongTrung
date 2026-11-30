@@ -19,7 +19,7 @@ import java.io.InputStream;
 /**
  * Bộ chọn ảnh cho Android (NativeImagePicker.cs): Fragment ẩn gắn vào Activity của Unity, mở Intent ACTION_GET_CONTENT
  * (image/*, không cần quyền đọc bộ nhớ), nhận kết quả ở onActivityResult rồi:
- * giải mã thu nhỏ (inSampleSize + co chính xác cạnh dài ≤ maxSize), xoay theo EXIF, ghi JPEG vào cacheDir,
+ * giải mã thu nhỏ (inSampleSize + co chính xác cạnh dài ≤ maxSize), xoay theo EXIF, ghi JPEG (có alpha → PNG) vào cacheDir,
  * trả đường dẫn qua UnityPlayer.UnitySendMessage (chuỗi rỗng = hủy / lỗi).
  */
 @SuppressWarnings("deprecation")
@@ -119,9 +119,11 @@ public class VcctImagePicker extends Fragment {
             if (r != bmp) bmp.recycle();
             bmp = r;
         }
-        File file = new File(activity.getCacheDir(), "vcct_picked.jpg");
+        // Ảnh có kênh alpha (PNG nền trong suốt — vd. nhãn dán) → ghi PNG giữ trong suốt; ảnh chụp thường → JPEG
+        boolean alpha = bmp.hasAlpha();
+        File file = new File(activity.getCacheDir(), alpha ? "vcct_picked.png" : "vcct_picked.jpg");
         FileOutputStream out = new FileOutputStream(file);
-        bmp.compress(Bitmap.CompressFormat.JPEG, 90, out);
+        bmp.compress(alpha ? Bitmap.CompressFormat.PNG : Bitmap.CompressFormat.JPEG, 90, out);
         out.close();
         bmp.recycle();
         return file.getAbsolutePath();

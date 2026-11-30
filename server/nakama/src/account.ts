@@ -293,8 +293,13 @@ function parse(payload: string): any {
     return {};
 }
 
-function requireUser(ctx: nkruntime.Context): string {
+// Phiên hợp lệ nhưng tài khoản KHÔNG còn trong CSDL (đã xóa, hoặc máy chủ mới với CSDL trống mà app còn giữ phiên cũ ký cùng
+// khóa) → trả 401 SESSION_EXPIRED để app đăng xuất và về màn Đăng nhập, thay vì lỗi nội bộ khiến app kẹt "ngoại tuyến".
+function requireUser(ctx: nkruntime.Context, nk: nkruntime.Nakama): string {
     if (!ctx.userId) fail(ERR.UNAUTH, 'LOGIN_REQUIRED', 'Cần đăng nhập');
+    var exists = false;
+    try { exists = !!nk.accountGetId(ctx.userId as string); } catch (e) { exists = false; }
+    if (!exists) fail(ERR.UNAUTH, 'SESSION_EXPIRED', 'Tài khoản không còn tồn tại, vui lòng đăng nhập lại');
     return ctx.userId as string;
 }
 
@@ -312,11 +317,11 @@ function profileResponse(nk: nkruntime.Nakama, userId: string): any {
 }
 
 function rpcGetProfile(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
-    return JSON.stringify(profileResponse(nk, requireUser(ctx)));
+    return JSON.stringify(profileResponse(nk, requireUser(ctx, nk)));
 }
 
 function rpcUpdateProfile(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
-    var userId = requireUser(ctx);
+    var userId = requireUser(ctx, nk);
     rateLimit(nk, 'profile', userId);
     var req = parse(payload);
     var name: string | null = null, avatar: string | null = null;
@@ -338,7 +343,7 @@ function rpcUpdateProfile(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: 
 }
 
 function rpcChangePassword(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
-    var userId = requireUser(ctx);
+    var userId = requireUser(ctx, nk);
     rateLimit(nk, 'changePassword', userId);
     var req = parse(payload);
     var acc = nk.accountGetId(userId);
@@ -365,7 +370,7 @@ function rpcPasswordResetRequest(ctx: nkruntime.Context, logger: nkruntime.Logge
         var code = makeResetCode(nk);
         nk.storageWrite([{ collection: RESET_COLLECTION, key: DOC_KEY, userId: userId, permissionRead: 0, permissionWrite: 0,
             value: { hash: nk.bcryptHash(code), expires: Date.now() + RESET_CODE_TTL_SEC * 1000, attempts: 0 } }]);
-        var ok = sendMail(ctx, logger, nk, email, 'Mã đặt lại mật khẩu AirDraw',
+        var ok = sendMail(ctx, logger, nk, email, 'Mã đặt lại mật khẩu Lớp Vẽ Của Bé',
             'Mã đặt lại mật khẩu của bạn là: ' + code + '\nMã có hiệu lực trong 15 phút.\n' +
             'Nếu bạn không yêu cầu, hãy bỏ qua thư này.');
         if (!ok) logger.warn('Không gửi được email đặt lại mật khẩu cho %s', userId);
@@ -403,7 +408,7 @@ function rpcPasswordResetConfirm(ctx: nkruntime.Context, logger: nkruntime.Logge
 
 // Xóa tài khoản (yêu cầu của App Store): hồ sơ, tiến độ, bức vẽ, lịch sử trận, điểm hạng, ảnh S3, rồi xóa user.
 function rpcDeleteAccount(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
-    var userId = requireUser(ctx);
+    var userId = requireUser(ctx, nk);
     var req = parse(payload);
     if (req.confirm !== 'XOA') fail(ERR.PRECONDITION, 'CONFIRM_REQUIRED', 'Cần xác nhận xóa tài khoản');
     var collections = [PROFILE_COLLECTION, PROGRESS_COLLECTION, DRAWINGS_COLLECTION, HISTORY_COLLECTION, RESET_COLLECTION];

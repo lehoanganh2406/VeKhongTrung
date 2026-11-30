@@ -2604,7 +2604,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 3136394246410528316}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 0}
+  m_Script: {fileID: 11500000, guid: 9323010961a84109af091a24de0b5dff, type: 3}
   m_Name: 
   m_EditorClassIdentifier: VeCuChiTay::VeCuChiTay.UI.FormNavigator
 --- !u!1 &3216471691673399001
@@ -4590,7 +4590,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 5760219230582092812}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 0}
+  m_Script: {fileID: 11500000, guid: 4bb8b7e0c70741cfbcc7c273f2031587, type: 3}
   m_Name: 
   m_EditorClassIdentifier: VeCuChiTay::VeCuChiTay.UI.KeyboardAvoider
 --- !u!1 &5985577198082648530

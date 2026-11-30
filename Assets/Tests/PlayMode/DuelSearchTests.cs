@@ -30,6 +30,7 @@ namespace VeCuChiTay.Tests
             var duel = GameScene.Instance.Duel;
             var lobby = Object.FindAnyObjectByType<DuelLobbyUI>();
             Assert.AreEqual(DuelController.State.Lobby, duel.Current);
+            StringAssert.Contains("Điểm hạng", lobby.RankText, "Sảnh Thách đấu phải hiện điểm hạng hiện có");
 
             yield return UiTestUtil.Click("DuelLobbyScreen/DuelLobby/ProfileCard/OfflineBotButton");
             Assert.AreEqual(DuelController.State.Searching, duel.Current);

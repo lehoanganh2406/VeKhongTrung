@@ -1,1 +1,1 @@
-"""Pipeline deep learning nhận dạng bức vẽ (Quick, Draw!) cho game Vẽ Cử Chỉ Tay."""
+"""Pipeline deep learning nhận dạng bức vẽ (Quick, Draw!) cho app Lớp Vẽ Của Bé."""

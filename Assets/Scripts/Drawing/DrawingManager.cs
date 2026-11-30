@@ -22,7 +22,7 @@ namespace VeCuChiTay.Drawing
     /// - TÔ MÀU (Filler, chế độ Tự do): chạm vào một vùng → FloodFill loang trong vùng bị các nét bao quanh (khe hở nhỏ tự
     ///   bịt) → tô màu FillColor (bảng màu tô riêng) lên FillLayer (dưới nét vẽ). Cục tẩy xóa cả màu tô. Hoàn tác được (FillOp).
     /// </summary>
-    public class DrawingManager : MonoBehaviour
+    public partial class DrawingManager : MonoBehaviour
     {
         bool _inputEnabled;
         /// <summary>Bật/tắt vẽ theo input. Khi vừa bật phải thả cử chỉ Draw trước (tránh cú bấm nút bị vẽ luôn).</summary>
@@ -59,6 +59,97 @@ namespace VeCuChiTay.Drawing
             return idx;
         }
 
+        // ------------------------------------------------------------------ nhãn dán (sticker)
+
+        bool _stamper;
+        /// <summary>Chế độ DÁN NHÃN (Tự do): mỗi lần chạm lên giấy = dán StampSprite tại đó (không vẽ nét).</summary>
+        public bool Stamper
+        {
+            get => _stamper;
+            set
+            {
+                if (value == _stamper) return;
+                EndStroke(true);
+                EndErase();
+                _stamper = value;
+                UpdateSelectionFrame();   // thùng rác hiện / ẩn theo chế độ dán
+            }
+        }
+        /// <summary>Hình nhãn đang chọn (sprite trắng, tô StampColor) + cạnh nhãn (world).</summary>
+        public Sprite StampSprite;
+        public Color StampColor = Color.white;
+        public float StampSize = 1.8f;
+        /// <summary>Dán xong (true) / chạm ngoài giấy hoặc chưa chọn nhãn (false).</summary>
+        public event Action<bool> Stamped;
+
+        class StickerOp
+        {
+            public int Stamp;
+            public GameObject Go;
+            public bool Deleted;   // bỏ vào thùng rác (ẩn, giữ lại để Hoàn tác)
+        }
+        readonly List<StickerOp> _stickers = new List<StickerOp>();
+        /// <summary>Số nhãn đang dán trên giấy.</summary>
+        public int StickerCount => _stickers.FindAll(x => !x.Deleted).Count;
+
+        /// <summary>Tỉ lệ để CẠNH DÀI của sprite bằng StampSize (world) — dùng chung cho nhãn dán và bóng mờ theo con trỏ.</summary>
+        public float StampScale(Sprite s) =>
+            s == null ? 1f : StampSize / Mathf.Max(0.01f, Mathf.Max(s.bounds.size.x, s.bounds.size.y));
+
+        /// <summary>
+        /// Dán nhãn tại `world`: CHỈ hình nhãn (không đế), cạnh dài = StampSize, nằm TRÊN nét vẽ; chỉ trong vùng giấy. Ghi vào
+        /// lịch sử (Stamp = ++_serial) để Hoàn tác theo đúng thứ tự với nét / tô / tẩy.
+        /// </summary>
+        public bool PlaceSticker(Vector2 world)
+        {
+            if (StampSprite == null) return false;
+            if (PlayArea.Instance != null && !PlayArea.Instance.ContentRect.Contains(world)) return false;
+            var go = new GameObject("Sticker");
+            go.transform.SetParent(transform, false);
+            go.transform.position = new Vector3(world.x, world.y, 0f);
+            var sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = StampSprite;
+            sr.color = StampColor;
+            sr.sortingOrder = SortingOrder + 3;
+            go.transform.localScale = Vector3.one * StampScale(StampSprite);
+            _stickers.Add(new StickerOp { Stamp = ++_serial, Go = go });
+            Version++;
+            return true;
+        }
+
+        void UpdateStampSlot(int slot, bool gesture, Vector2 screen, Vector2 pos)
+        {
+            if (!gesture) { _waitRelease[slot] = false; return; }
+            if (_waitRelease[slot]) return;
+            _waitRelease[slot] = true;
+            if (UIHitTest.IsBlocked(screen)) return;
+            // Chạm thùng rác khi đang dán = thôi dán (không xóa nhãn vừa dán)
+            if (AllowMove && TrashHit(pos))
+            {
+                TapTrash();
+                return;
+            }
+            // Chạm nhãn có sẵn (hoặc chấm đổi cỡ) → chọn và kéo nó, không dán thêm
+            if (TryBeginDirectDrag(slot, pos)) return;
+            if (AllowMove)
+            {
+                var hit = StickerAt(pos);
+                if (hit != null)
+                {
+                    BeginStickerDrag(slot, pos, hit, DragKind.Move);
+                    return;
+                }
+            }
+            bool ok = PlaceSticker(pos);
+            if (ok && AllowMove)
+            {
+                // Nhãn vừa dán được chọn; ngón vẫn đang chạm → kéo tiếp để đặt cho vừa ý
+                SelectLastSticker();
+                BeginStickerDrag(slot, pos, _selected, DragKind.Move);
+            }
+            Stamped?.Invoke(ok);
+        }
+
         /// <summary>Khe hở tối đa (world) giữa các nét vẫn coi là khép kín khi tô màu = 2 × giá trị này.</summary>
         public float FillGapClose = GameConfig.FillGapClose;
 
@@ -72,6 +163,7 @@ namespace VeCuChiTay.Drawing
                 if (value == _filler) return;
                 EndStroke(true);
                 EndErase();
+                if (value) Deselect();
                 _filler = value;
             }
         }
@@ -103,6 +195,7 @@ namespace VeCuChiTay.Drawing
                 if (value == _eraser) return;
                 EndStroke(true);
                 EndErase();
+                if (value) Deselect();
                 _eraser = value;
             }
         }
@@ -193,14 +286,24 @@ namespace VeCuChiTay.Drawing
             {
                 if (IsDrawing) EndStroke();
                 EndErase();
+                EndDrag();
+                EndPinch();
                 return;
+            }
+            if (AllowMove)
+            {
+                // Hai ngón trên nhãn / đang kéo nét hoặc nhãn → không vẽ, tô, dán trong khung hình này
+                if (UpdatePinch()) return;
+                if (UpdateDrag(input)) return;
+                UpdateWheel(input);
             }
             bool multi = MultiHand && input.TwoHandsActive;
             for (int slot = 0; slot < Slots; slot++)
             {
                 var hand = input.Hands[slot];
                 bool allowed = multi || slot == input.PrimarySlot;
-                if (_filler) UpdateFillSlot(slot, allowed && hand.Drawing, hand.ScreenPosition, hand.WorldPosition);
+                if (_stamper) UpdateStampSlot(slot, allowed && hand.Drawing, hand.ScreenPosition, hand.WorldPosition);
+                else if (_filler) UpdateFillSlot(slot, allowed && hand.Drawing, hand.ScreenPosition, hand.WorldPosition);
                 else if (_eraser) UpdateEraserSlot(slot, allowed && hand.Drawing, hand.Fresh, hand.WorldPosition, hand.ScreenPosition);
                 else UpdateSlot(slot, allowed && hand.Drawing, hand.Fresh, hand.WorldPosition, hand.ScreenPosition);
             }
@@ -222,6 +325,13 @@ namespace VeCuChiTay.Drawing
                     _waitRelease[slot] = true;
                     return;
                 }
+                // Tự do: chạm trúng nhãn đang chọn / chấm đổi cỡ → kéo ngay; còn lại vẽ, nhưng giữ yên trên nét / nhãn → nhấc lên
+                if (TryBeginDirectDrag(slot, pos)) return;
+                if (AllowMove)
+                {
+                    Deselect();
+                    ArmLongPress(slot, pos);
+                }
                 BeginStroke(slot, pos);
                 return;
             }
@@ -236,6 +346,7 @@ namespace VeCuChiTay.Drawing
                 EndStroke(slot, true);
                 return;
             }
+            if (AllowMove && CheckLongPress(slot, pos)) return;
             if ((pos - current.Last).sqrMagnitude > GameConfig.MinPointDistance * GameConfig.MinPointDistance)
             {
                 current.AddPoint(pos);
@@ -433,16 +544,31 @@ namespace VeCuChiTay.Drawing
         public void Undo()
         {
             EndErase();
+            EndDrag();
+            EndPinch();
             Stroke s = CurrentStroke;
-            if (s == null && (_eraseOps.Count > 0 || _fillOps.Count > 0))
+            if (s == null && (_eraseOps.Count > 0 || _fillOps.Count > 0 || _stickers.Count > 0 || _moveOps.Count > 0
+                              || _stickerDeletes.Count > 0))
             {
-                // Thao tác tẩy / tô gần nhất — chỉ hoàn tác nếu không có nét nào tạo SAU nó
+                // Thao tác tẩy / tô / dán nhãn / kéo gần nhất — chỉ hoàn tác nếu không có nét nào tạo SAU nó
                 var op = _eraseOps.Count > 0 ? _eraseOps[_eraseOps.Count - 1] : null;
                 var fop = _fillOps.Count > 0 ? _fillOps[_fillOps.Count - 1] : null;
-                int stamp = Mathf.Max(op != null ? op.Stamp : -1, fop != null ? fop.Stamp : -1);
+                var sop = _stickers.Count > 0 ? _stickers[_stickers.Count - 1] : null;
+                var mop = LastMoveOp;
+                var dop = _stickerDeletes.Count > 0 ? _stickerDeletes[_stickerDeletes.Count - 1] : null;
+                int stamp = Mathf.Max(op != null ? op.Stamp : -1, fop != null ? fop.Stamp : -1, sop != null ? sop.Stamp : -1,
+                    mop != null ? mop.Stamp : -1, dop != null ? dop.Stamp : -1);
                 if (!_strokes.Exists(x => x.Serial > stamp))
                 {
-                    if (fop != null && fop.Stamp == stamp)
+                    if (dop != null && dop.Stamp == stamp) UndoStickerDelete(dop);
+                    else if (mop != null && mop.Stamp == stamp) UndoMove(mop);
+                    else if (sop != null && sop.Stamp == stamp)
+                    {
+                        _stickers.RemoveAt(_stickers.Count - 1);
+                        if (_selected == sop) Deselect();
+                        if (sop.Go != null) Destroy(sop.Go);
+                    }
+                    else if (fop != null && fop.Stamp == stamp)
                     {
                         _fillOps.RemoveAt(_fillOps.Count - 1);
                         _fill.Revert(fop.Change);
@@ -503,6 +629,9 @@ namespace VeCuChiTay.Drawing
             _eraseLast[0] = _eraseLast[1] = null;
             _fillOps.Clear();
             _fill?.Clear();
+            ClearMoves();
+            foreach (var st in _stickers) if (st.Go != null) Destroy(st.Go);
+            _stickers.Clear();
             Cleared?.Invoke();
         }
 
@@ -510,6 +639,8 @@ namespace VeCuChiTay.Drawing
         {
             foreach (var s in _strokes) s.SetVisible(visible);
             _fill?.SetVisible(visible);
+            foreach (var st in _stickers) if (st.Go != null) st.Go.SetActive(visible && !st.Deleted);
+            UpdateSelectionFrame();
         }
     }
 }

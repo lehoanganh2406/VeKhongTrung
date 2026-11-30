@@ -48,7 +48,7 @@ namespace VeCuChiTay.UI
             for (int i = 0; i < all.Count; i++)
             {
                 var s = all[i];
-                bool have = ProgressData.HasSticker(s.Id) || stars >= s.Required;
+                bool have = Stickers.IsUnlocked(s, stars);
                 if (have) unlocked++;
                 // Ô sticker sinh lúc chạy từ prefab khuôn StickerCell; code chỉ điền dữ liệu
                 var cellGo = UIFactory.FromTemplate(UITemplateLibrary.StickerCell, _scroll.Content, "Sticker" + i, BuildCellTemplate);
@@ -59,8 +59,8 @@ namespace VeCuChiTay.UI
                 var img = cellGo.transform.Find("Img")?.GetComponent<Image>();
                 if (img != null)
                 {
-                    img.sprite = IconFactory.FromStrokes("sticker_" + s.Id, s.Strokes, 0.09f);
-                    img.color = have ? KidPalette.Darker(color, 0.9f) : new Color(0.72f, 0.75f, 0.8f, 0.45f);
+                    img.sprite = Stickers.SpriteOf(s);
+                    img.color = have ? Stickers.ColorOf(i) : new Color(0.72f, 0.75f, 0.8f, 0.45f);
                 }
                 var t = cellGo.transform.Find("Name")?.GetComponent<Text>();
                 if (t != null) t.text = have ? s.Name : $"Cần {s.Required} sao";

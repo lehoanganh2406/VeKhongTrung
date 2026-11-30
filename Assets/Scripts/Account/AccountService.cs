@@ -354,7 +354,8 @@ namespace VeCuChiTay.Account
                 Online = true;
                 return r;
             }
-            catch (AccountException e) when (e.Status == 401 && e.Key == null)
+            // 401 không mã = token bị từ chối; SESSION_EXPIRED = server báo tài khoản không còn (xóa / máy chủ mới, CSDL trống)
+            catch (AccountException e) when (e.Status == 401 && (e.Key == null || e.Key == "SESSION_EXPIRED"))
             {
                 Expire(used);
                 throw new AccountException("SESSION_EXPIRED", 401, "unauthorized");

@@ -1,6 +1,6 @@
 {
     "scheme": "http",
-    "host": "192.168.1.194",
+    "host": "100.115.58.20",
     "port": 7350,
     "serverKey": "defaultkey",
     "httpKey": "doi-http-key",

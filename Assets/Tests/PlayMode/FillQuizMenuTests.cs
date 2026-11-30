@@ -207,6 +207,174 @@ namespace VeCuChiTay.Tests
             Assert.IsFalse(drawing.Eraser);
         }
 
+        [UnityTest]
+        public IEnumerator FreeDraw_Stickers_PlaceUndoAndLocked()
+        {
+            yield return Load();
+            ProgressData.ResetAll();
+            var all = Stickers.All();
+            Assert.Greater(all.Count, 1);
+            ProgressData.UnlockSticker(all[0].Id);   // mở nhãn đầu, nhãn cuối còn khóa (cần nhiều sao)
+            GameScene.Instance.Flow.StartFreeDraw();
+            yield return new WaitForSecondsRealtime(0.4f);
+            var free = Object.FindAnyObjectByType<FreeDrawMode>();
+            var drawing = free.Drawing;
+            var root = free.Toolbar.Panel.parent;
+            yield return Click(free.Toolbar.Panel.Find("More"));
+            yield return Click(root.Find("MoreTools/Stickers"));
+            Assert.IsTrue(free.Toolbar.StickerPanelOpen, "Bấm Nhãn dán → mở bảng nhãn");
+            int last = all.Count - 1;
+            Assert.IsTrue(root.Find("StickerPicker/Sticker" + last + "/Lock").gameObject.activeSelf, "Nhãn chưa đủ sao có ổ khóa");
+            yield return Click(root.Find("StickerPicker/Sticker" + last));
+            Assert.IsFalse(drawing.Stamper, "Nhãn còn khóa → không vào chế độ dán");
+            yield return Click(root.Find("StickerPicker/Sticker0"));
+            Assert.IsTrue(drawing.Stamper, "Chọn nhãn đã mở → chế độ dán");
+            Assert.IsFalse(free.Toolbar.StickerPanelOpen);
+
+            var c = PlayArea.Instance.ContentRect.center;
+            Assert.IsTrue(drawing.PlaceSticker(c));
+            Assert.AreEqual(1, drawing.StickerCount);
+            Assert.AreEqual(0, drawing.Strokes.Count, "Dán nhãn không tạo nét");
+            drawing.Undo();
+            Assert.AreEqual(0, drawing.StickerCount, "Hoàn tác bỏ nhãn vừa dán");
+            Assert.IsTrue(drawing.PlaceSticker(c));
+            yield return Click(free.Toolbar.Panel.Find("Crayon2"));
+            Assert.IsFalse(drawing.Stamper, "Chọn bút sáp → về vẽ");
+            drawing.ClearAll();
+            Assert.AreEqual(0, drawing.StickerCount, "Xóa hết bỏ cả nhãn");
+        }
+
+        [UnityTest]
+        public IEnumerator FreeDraw_MoveResizeSticker_AndDragConnectedStrokes_WithUndo()
+        {
+            yield return Load();
+            ProgressData.ResetAll();
+            ProgressData.UnlockSticker(Stickers.All()[0].Id);
+            GameScene.Instance.Flow.StartFreeDraw();
+            yield return new WaitForSecondsRealtime(0.4f);
+            var free = Object.FindAnyObjectByType<FreeDrawMode>();
+            var d = free.Drawing;
+            Assert.IsTrue(d.AllowMove, "Tự do cho phép kéo / phóng to");
+            Vector2 c = PlayArea.Instance.ContentRect.center;
+
+            // --- Nhãn: dán → chọn → kéo → phóng to; Hoàn tác lùi từng bước
+            free.PickSticker(0);
+            Assert.IsTrue(d.PlaceSticker(c));
+            d.SelectLastSticker();
+            var st = d.SelectedSticker;
+            Assert.IsNotNull(st, "Nhãn vừa dán được chọn");
+            Assert.IsTrue(d.PickUpAt(c), "Nhấc được nhãn");
+            d.DragTo(c + new Vector2(1f, 0.5f));
+            d.Drop();
+            Assert.AreEqual(c.x + 1f, st.transform.position.x, 0.01f, "Kéo nhãn sang phải");
+            Assert.AreEqual(c.y + 0.5f, st.transform.position.y, 0.01f);
+            float s0 = st.transform.localScale.x;
+            d.ScaleSelected(1.5f);
+            Assert.AreEqual(s0 * 1.5f, st.transform.localScale.x, 0.001f, "Phóng to nhãn");
+            d.Undo();
+            Assert.AreEqual(s0, st.transform.localScale.x, 0.001f, "Hoàn tác phóng to");
+            d.Undo();
+            Assert.AreEqual(c.x, st.transform.position.x, 0.01f, "Hoàn tác di chuyển");
+            d.Undo();
+            Assert.AreEqual(0, d.StickerCount, "Hoàn tác dán");
+            free.SetStamp(false);
+
+            // --- Nét: hai nét dính nhau (một hình) + một nét ở xa; nhấc một nét → kéo cả hình, nét xa đứng yên
+            var a = d.AddStroke(new[] { c + new Vector2(-2f, 0f), c + new Vector2(-1.5f, 0f), c + new Vector2(-1f, 0f) }, Color.red, 0.12f);
+            var b = d.AddStroke(new[] { c + new Vector2(-1f, 0f), c + new Vector2(-1f, 0.5f), c + new Vector2(-1f, 1f) }, Color.blue, 0.12f);
+            var far = d.AddStroke(new[] { c + new Vector2(2f, 1.5f), c + new Vector2(2.5f, 1.5f) }, Color.green, 0.12f);
+            Assert.IsTrue(d.PickUpAt(c + new Vector2(-1.5f, 0.02f)), "Nhấc được nét");
+            d.DragTo(c + new Vector2(-1.5f, -0.98f));
+            d.Drop();
+            Assert.AreEqual(c.y - 1f, a.Points[0].y, 0.01f, "Nét được nhấc đã dời xuống");
+            Assert.AreEqual(c.y - 1f, b.Points[0].y, 0.01f, "Nét dính vào cũng đi theo (cùng hình)");
+            Assert.AreEqual(c.y + 1.5f, far.Points[0].y, 0.001f, "Nét ở xa không bị kéo");
+            Assert.AreEqual(3, d.Strokes.Count, "Kéo không tạo / xóa nét");
+            d.Undo();
+            Assert.AreEqual(c.y, a.Points[0].y, 0.01f, "Hoàn tác trả hình về chỗ cũ");
+            Assert.AreEqual(3, d.Strokes.Count);
+            Assert.IsFalse(d.PickUpAt(c + new Vector2(0.5f, -2f)), "Chạm chỗ trống → không nhấc gì");
+
+            // --- Thùng rác: kéo hình vào → xóa; Hoàn tác → về đúng chỗ cũ
+            Vector2 trash = d.TrashPosition;
+            Assert.IsTrue(d.PickUpAt(c + new Vector2(-1.5f, 0.02f)));
+            Assert.IsTrue(d.TrashVisible, "Đang kéo → hiện thùng rác");
+            d.DragTo(trash);
+            Assert.IsTrue(d.OverTrash, "Kéo tới thùng rác");
+            d.Drop();
+            Assert.AreEqual(1, d.Strokes.Count, "Hình (2 nét dính nhau) bị xóa, nét xa còn lại");
+            d.Undo();
+            Assert.AreEqual(3, d.Strokes.Count, "Hoàn tác lấy lại hình");
+            bool back = false;
+            foreach (var s in d.Strokes) if (Vector2.Distance(s.Points[0], c + new Vector2(-2f, 0f)) < 0.01f) back = true;
+            Assert.IsTrue(back, "Hình về đúng chỗ cũ (trước khi kéo vào thùng)");
+
+            // --- Thùng rác: kéo nhãn vào → xóa; chạm thùng khi đang chọn → xóa; Hoàn tác
+            free.PickSticker(0);
+            Assert.IsTrue(d.PlaceSticker(c + new Vector2(1f, 1f)));
+            d.SelectLastSticker();
+            Assert.IsTrue(d.Stamper);
+            Assert.IsTrue(d.TrashVisible, "Đang dán → thùng rác hiện (để thôi dán)");
+            Assert.IsTrue(d.TapTrash());
+            Assert.IsFalse(d.Stamper, "Đang dán + chạm thùng rác → THÔI DÁN");
+            Assert.AreEqual(1, d.StickerCount, "…và KHÔNG xóa nhãn vừa dán");
+            Assert.IsFalse(d.HasSelection);
+            Assert.IsTrue(d.PickUpAt(c + new Vector2(1f, 1f)));
+            d.DragTo(trash);
+            d.Drop();
+            Assert.AreEqual(0, d.StickerCount, "Nhãn kéo vào thùng rác bị xóa");
+            Assert.IsFalse(d.HasSelection);
+            d.Undo();
+            Assert.AreEqual(1, d.StickerCount, "Hoàn tác lấy lại nhãn");
+            d.SelectLastSticker();
+            Assert.IsFalse(d.Stamper);
+            Assert.IsTrue(d.TapTrash(), "Không ở chế độ dán: chạm thùng rác khi đang chọn → xóa nhãn");
+            Assert.AreEqual(0, d.StickerCount);
+            Assert.IsFalse(d.TrashVisible, "Hết chọn / kéo → ẩn thùng rác");
+            d.ClearAll();
+        }
+
+        [UnityTest]
+        public IEnumerator FreeDraw_UserSticker_UploadedAppearsAndPlacesImageOnly()
+        {
+            yield return Load();
+            UserStickers.Clear();
+            // Ảnh PNG 64×32 (giả lập ảnh bé chọn từ thư viện)
+            var tex = new Texture2D(64, 32);
+            var px = new Color[64 * 32];
+            for (int i = 0; i < px.Length; i++) px[i] = Color.red;
+            tex.SetPixels(px);
+            tex.Apply();
+            string src = System.IO.Path.Combine(Application.temporaryCachePath, "test_sticker.png");
+            System.IO.File.WriteAllBytes(src, tex.EncodeToPNG());
+            Object.Destroy(tex);
+            Assert.IsNotNull(UserStickers.Add(src), "Thêm ảnh hợp lệ thành nhãn");
+            Assert.AreEqual(1, UserStickers.All().Count);
+
+            GameScene.Instance.Flow.StartFreeDraw();
+            yield return new WaitForSecondsRealtime(0.4f);
+            var free = Object.FindAnyObjectByType<FreeDrawMode>();
+            var drawing = free.Drawing;
+            var root = free.Toolbar.Panel.parent;
+            yield return Click(free.Toolbar.Panel.Find("More"));
+            yield return Click(root.Find("MoreTools/Stickers"));
+            Assert.IsNotNull(root.Find("StickerPicker/UploadSticker"), "Bảng Nhãn dán có ô Tải lên");
+            var mine = root.Find("StickerPicker/UserSticker0");
+            Assert.IsNotNull(mine, "Nhãn đã tải lên hiện trong bảng");
+            yield return Click(mine);
+            Assert.IsTrue(drawing.Stamper, "Chọn nhãn của bé → chế độ dán");
+
+            Assert.IsTrue(drawing.PlaceSticker(PlayArea.Instance.ContentRect.center));
+            var placed = drawing.transform.Find("Sticker");
+            Assert.IsNotNull(placed);
+            Assert.AreEqual(1, placed.GetComponentsInChildren<SpriteRenderer>().Length, "Chỉ dán hình nhãn, không có đế tròn");
+            var b = placed.GetComponent<SpriteRenderer>().bounds.size;
+            Assert.AreEqual(drawing.StampSize, Mathf.Max(b.x, b.y), 0.01f, "Cạnh dài của nhãn = StampSize");
+            drawing.ClearAll();
+            UserStickers.Clear();
+            Assert.AreEqual(0, UserStickers.All().Count);
+        }
+
         static bool GuideVisible(GuideRenderer g)
         {
             foreach (var r in g.GetComponentsInChildren<Renderer>()) if (r.enabled && r.gameObject.activeInHierarchy) return true;

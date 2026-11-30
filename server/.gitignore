@@ -5,3 +5,4 @@ sim/node_modules/
 ai-service/.pytest_cache/
 __pycache__/
 ai-service/wheels/*.whl
+ai-service/.venv/

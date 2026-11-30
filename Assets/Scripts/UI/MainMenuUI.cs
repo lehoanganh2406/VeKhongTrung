@@ -66,7 +66,7 @@ namespace VeCuChiTay.UI
             _root = UIFactory.CreateRect(parent, "MainMenu");
             UIFactory.Stretch(_root);
 
-            var title = KidUI.RainbowTitle(_root, "TitleText", "Vẽ Cử Chỉ Tay", 110);
+            var title = KidUI.RainbowTitle(_root, "TitleText", "Lớp Vẽ Của Bé", 110);
             float corner = UIMetrics.AtLeast(new Vector2(120, 120)).x * 2f + 80f;
             UIFactory.TopStretch(title.rectTransform, -18, 150, Mathf.Max(corner, 460f));
 

@@ -116,7 +116,22 @@ namespace VeCuChiTay.Online
             _drawing.ClearAll();
             _lobby.Show(_net != null ? _net.Status : "Chưa cài Nakama SDK — chỉ chơi được với bot offline", _net != null);
             SetState(State.Lobby);
+            RefreshRank();
             if (_net != null && !_net.IsConnected) ConnectQuietly();
+        }
+
+        /// <summary>Điểm hạng hiện có: hiện ngay từ hồ sơ đã lưu, rồi hỏi máy chủ số mới nhất (sau trận điểm đã đổi).</summary>
+        async void RefreshRank()
+        {
+            var acc = Account.AccountService.Instance;
+            _lobby.SetRank(acc?.Profile);
+            if (acc == null || !acc.HasServerSession) return;
+            try
+            {
+                var p = await acc.RefreshProfileAsync();
+                if (this != null && Current == State.Lobby) _lobby.SetRank(p);
+            }
+            catch (Exception e) { Debug.LogWarning("[Duel] Không lấy được điểm hạng: " + e.Message); }
         }
 
         async void ConnectQuietly()

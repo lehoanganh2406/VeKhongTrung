@@ -17,7 +17,7 @@ namespace VeCuChiTay.EditorTools
     /// </summary>
     public class AppIdentity : IPreprocessBuildWithReport
     {
-        public const string ProductName = "Vẽ Cử Chỉ Tay";
+        public const string ProductName = "Lớp Vẽ Của Bé";
         public const string Company = "IUH";
         public const string BundleId = "com.iuh.vecuchitay";   // giữ bundle id cũ: không mất bản đã cài
         public const string DefaultVersion = "1.0.0";

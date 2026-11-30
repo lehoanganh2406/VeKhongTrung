@@ -33,6 +33,15 @@ namespace VeCuChiTay.Play
             return list;
         }
 
+        /// <summary>Đã có sticker (đã mở, hoặc tổng sao đủ mốc).</summary>
+        public static bool IsUnlocked(Sticker s, int totalStars) => ProgressData.HasSticker(s.Id) || totalStars >= s.Required;
+
+        /// <summary>Màu sticker thứ i (Sổ sticker, nhãn dán ở Tự do dùng chung).</summary>
+        public static Color ColorOf(int i) => UI.KidPalette.Darker(UI.KidPalette.Bright[i % 6], 0.9f);
+
+        /// <summary>Hình sticker (nét trắng, tô màu bằng Image/SpriteRenderer.color).</summary>
+        public static Sprite SpriteOf(Sticker s) => UI.IconFactory.FromStrokes("sticker_" + s.Id, s.Strokes, 0.09f);
+
         /// <summary>Mở các sticker vừa đủ sao; trả về các sticker MỚI mở.</summary>
         public static List<Sticker> UnlockNew()
         {

@@ -39,6 +39,14 @@ namespace VeCuChiTay.UI
         public event Action NoColorSelected;
         /// <summary>Chọn một màu trong bảng MÀU TÔ (riêng với màu bút).</summary>
         public event Action<Color> FillColorSelected;
+        /// <summary>Bấm ô nhãn dán thứ i (FreeDrawMode kiểm tra đã mở khóa chưa).</summary>
+        public event Action<int> StickerPicked;
+        /// <summary>Vừa mở bảng Nhãn dán → FreeDrawMode nạp hình / trạng thái khóa (SetStickerItem, SetUserStickers).</summary>
+        public event Action StickerPanelOpened;
+        /// <summary>Bấm ô "Tải lên" trong bảng Nhãn dán → chọn ảnh từ máy làm nhãn.</summary>
+        public event Action StickerUploadRequested;
+        /// <summary>Bấm nhãn đã tải lên thứ i (thứ tự UserStickers.All()).</summary>
+        public event Action<int> UserStickerPicked;
         /// <summary>Chọn cỡ cục tẩy (chỉ số GameConfig.EraserRadii).</summary>
         public event Action<int> EraserSizeSelected;
         /// <summary>Chọn ảnh nền mẫu (id trong DrawingBackground.Presets).</summary>
@@ -51,6 +59,10 @@ namespace VeCuChiTay.UI
 
         [SerializeField] RectTransform _parent, _panel, _drawer, _colorPanel, _bgPanel, _fillPanel;
         [SerializeField] List<DwellButton> _fillSwatches = new List<DwellButton>();   // ô màu của bảng màu tô
+        [SerializeField] RectTransform _stickerPanel;
+        [SerializeField] List<DwellButton> _stickerItems = new List<DwellButton>();   // ô nhãn dán (Sticker0..)
+        [SerializeField] DwellButton _stickerUpload;   // ô "Tải lên" (đầu lưới)
+        readonly List<DwellButton> _userStickerItems = new List<DwellButton>();   // ô nhãn tải lên (UserSticker0..) — sinh lúc chạy
         [SerializeField] List<DwellButton> _bgItems = new List<DwellButton>();   // ô của bảng Ảnh nền
         [SerializeField] DwellButton _eraserBtn, _fillBtn;
         [SerializeField] RectTransform _eraserSizePanel;
@@ -114,6 +126,7 @@ namespace VeCuChiTay.UI
             });
             AddButton("Save", "save", "Lưu ảnh", () => SaveClicked?.Invoke());
             AddButton("Background", "image", "Ảnh nền", ToggleBackgroundPanel);
+            AddButton("Stickers", "gift", "Nhãn dán", ToggleStickerPanel);
             _holdBtn = AddButton("Hold", "clock", "", () =>
             {
                 var opts = GameConfig.HoldDurationOptions;
@@ -132,6 +145,7 @@ namespace VeCuChiTay.UI
             BuildColorPanel(parent);
             BuildFillPanel(parent);
             BuildBackgroundPanel(parent);
+            BuildStickerPanel(parent);
             BuildEraserSizePanel(parent);
         }
 
@@ -165,7 +179,7 @@ namespace VeCuChiTay.UI
             if (open)
             {
                 if (_drawer != null && _drawer.gameObject.activeSelf) ToggleDrawer();
-                if (_colorPanel != null) _colorPanel.gameObject.SetActive(false); if (_fillPanel != null) _fillPanel.gameObject.SetActive(false);
+                HidePalettes();
                 if (_bgPanel != null) _bgPanel.gameObject.SetActive(false);
                 LayoutEraserSizePanel();
                 UITween.PopIn(_eraserSizePanel, 0f, UITween.Fast);
@@ -223,9 +237,13 @@ namespace VeCuChiTay.UI
         }
 
         /// <summary>Ô chọn ảnh nền: nền trắng, ảnh xem trước "Thumb" phía trên, tên phía dưới.</summary>
-        DwellButton BuildBackgroundItem(string objName, string label, Sprite thumb, bool icon, Action onClick)
+        DwellButton BuildBackgroundItem(string objName, string label, Sprite thumb, bool icon, Action onClick) =>
+            BuildGridItem(_bgPanel, objName, label, thumb, icon, onClick);
+
+        /// <summary>Ô lưới dùng chung (Ảnh nền, Nhãn dán): nền trắng, ảnh "Thumb" phía trên, chữ phía dưới.</summary>
+        DwellButton BuildGridItem(RectTransform panel, string objName, string label, Sprite thumb, bool icon, Action onClick)
         {
-            var b = UIFactory.CreateButton(_bgPanel, objName, label, new Vector2(220f, 180f), onClick, 26);
+            var b = UIFactory.CreateButton(panel, objName, label, new Vector2(220f, 180f), onClick, 26);
             if (UIFactory.IsNew(b))
             {
                 b.NormalColor = Color.white;
@@ -251,6 +269,125 @@ namespace VeCuChiTay.UI
             BackgroundSelected?.Invoke(id);
         }
 
+        /// <summary>Bảng Nhãn dán: tiêu đề, nút Đóng, ô "Sticker&lt;i&gt;" (hình + tên/sao cần, huy hiệu khóa) — dữ liệu nạp lúc mở.</summary>
+        void BuildStickerPanel(Transform parent)
+        {
+            _stickerItems.Clear();
+            var panel = UIFactory.CreateRoundedPanel(parent, "StickerPicker", UITheme.PanelColor);
+            _stickerPanel = panel.rectTransform;
+            UIFactory.MarkSection(panel, "StickerPicker");
+            UIHitTest.Register(_stickerPanel);
+            var title = UIFactory.CreateText(_stickerPanel, "Title", "Nhãn dán", 44, UITheme.TextColor, TextAnchor.MiddleLeft, FontStyle.Bold);
+            UIFactory.Anchors(title.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(28f, -78f), new Vector2(-28f, -12f));
+            var close = KidUI.RoundButton(_stickerPanel, "CloseButton", "close", KidPalette.TryAgain, 76f, () => SetStickerPanelOpen(false));
+            UIFactory.Place(close.Rect, new Vector2(1f, 1f), new Vector2(-18f, -10f), Vector2.one * 76f);
+            // Ô "Tải lên" đứng đầu lưới: chọn ảnh trong thư viện máy làm nhãn dán
+            _stickerUpload = BuildGridItem(_stickerPanel, "UploadSticker", "Tải lên", IconFactory.Get("image"), true, () =>
+            {
+                SetStickerPanelOpen(false);
+                StickerUploadRequested?.Invoke();
+            });
+            for (int i = 0; i < GameConfig.StickerThresholds.Length; i++)
+            {
+                int idx = i;
+                var b = BuildGridItem(_stickerPanel, "Sticker" + i, "", IconFactory.Get("star"), false, () => StickerPicked?.Invoke(idx));
+                var lk = UIFactory.CreateImage(b.Rect, "Lock", Color.white, KidArt.Get("LockBadge"));
+                if (UIFactory.IsNew(lk))
+                {
+                    lk.raycastTarget = false;
+                    lk.preserveAspect = true;
+                    UIFactory.Untheme(lk);
+                    UIFactory.Place(lk.rectTransform, new Vector2(1f, 1f), new Vector2(-8f, -8f), new Vector2(56f, 56f));
+                }
+                _stickerItems.Add(b);
+            }
+            _stickerPanel.gameObject.SetActive(false);
+        }
+
+        /// <summary>Nạp ô nhãn dán i: hình (màu), tên hoặc "Cần N sao", trạng thái khóa (mờ + ổ khóa).</summary>
+        public void SetStickerItem(int i, Sprite sprite, Color color, bool unlocked, string label)
+        {
+            if (i < 0 || i >= _stickerItems.Count || _stickerItems[i] == null) return;
+            var b = _stickerItems[i];
+            var img = b.transform.Find("Thumb")?.GetComponent<Image>();
+            if (img != null)
+            {
+                img.sprite = sprite;
+                img.preserveAspect = true;
+                img.color = unlocked ? color : new Color(0.72f, 0.75f, 0.8f, 0.45f);
+            }
+            b.SetLabel(label);
+            var lk = b.transform.Find("Lock");
+            if (lk != null) lk.gameObject.SetActive(!unlocked);
+        }
+
+        /// <summary>
+        /// Ô nhãn bé đã tải lên ("UserSticker&lt;i&gt;", sau các nhãn có sẵn): tạo thêm / xóa bớt cho khớp danh sách, ảnh giữ màu gốc.
+        /// </summary>
+        public void SetUserStickers(IList<Sprite> sprites)
+        {
+            if (_stickerPanel == null) return;
+            _userStickerItems.RemoveAll(x => x == null);
+            while (_userStickerItems.Count > sprites.Count)
+            {
+                var last = _userStickerItems[_userStickerItems.Count - 1];
+                _userStickerItems.RemoveAt(_userStickerItems.Count - 1);
+                last.transform.SetParent(null, false);
+                Destroy(last.gameObject);
+            }
+            for (int i = 0; i < sprites.Count; i++)
+            {
+                if (i >= _userStickerItems.Count)
+                {
+                    int idx = i;
+                    _userStickerItems.Add(BuildGridItem(_stickerPanel, "UserSticker" + i, "Của bé", sprites[i], false,
+                        () => UserStickerPicked?.Invoke(idx)));
+                }
+                var img = _userStickerItems[i].transform.Find("Thumb")?.GetComponent<Image>();
+                if (img != null)
+                {
+                    img.sprite = sprites[i];
+                    img.preserveAspect = true;
+                    img.color = Color.white;
+                }
+            }
+            if (StickerPanelOpen) LayoutGridPanel(_stickerPanel, StickerGridItems());
+        }
+
+        /// <summary>Thứ tự ô trong lưới Nhãn dán: Tải lên → nhãn có sẵn → nhãn bé tải lên.</summary>
+        List<DwellButton> StickerGridItems()
+        {
+            var all = new List<DwellButton>();
+            if (_stickerUpload != null) all.Add(_stickerUpload);
+            all.AddRange(_stickerItems);
+            _userStickerItems.RemoveAll(x => x == null);
+            all.AddRange(_userStickerItems);
+            return all;
+        }
+
+        public bool StickerPanelOpen => _stickerPanel != null && _stickerPanel.gameObject.activeSelf;
+
+        public void SetStickerPanelOpen(bool open)
+        {
+            if (_stickerPanel != null && _stickerPanel.gameObject.activeSelf != open) ToggleStickerPanel();
+        }
+
+        void ToggleStickerPanel()
+        {
+            if (_stickerPanel == null) return;
+            bool open = !_stickerPanel.gameObject.activeSelf;
+            _stickerPanel.gameObject.SetActive(open);
+            if (!open) return;
+            if (_drawer != null && _drawer.gameObject.activeSelf) ToggleDrawer();
+            if (_colorPanel != null) _colorPanel.gameObject.SetActive(false);
+            if (_fillPanel != null) _fillPanel.gameObject.SetActive(false);
+            if (_bgPanel != null) _bgPanel.gameObject.SetActive(false);
+            SetEraserSizePanelOpen(false);
+            StickerPanelOpened?.Invoke();
+            LayoutGridPanel(_stickerPanel, StickerGridItems());
+            UITween.PopIn(_stickerPanel, 0f, UITween.Fast);
+        }
+
         /// <summary>Đánh dấu ô ảnh nền đang dùng ("photo" = ô Ảnh từ máy).</summary>
         public void SetSelectedBackground(string id)
         {
@@ -272,18 +409,20 @@ namespace VeCuChiTay.UI
             if (open)
             {
                 if (_drawer != null && _drawer.gameObject.activeSelf) ToggleDrawer();
-                if (_colorPanel != null) _colorPanel.gameObject.SetActive(false); if (_fillPanel != null) _fillPanel.gameObject.SetActive(false);
+                HidePalettes();
                 LayoutBackgroundPanel();
                 UITween.PopIn(_bgPanel, 0f, UITween.Fast);
             }
         }
 
+        void LayoutBackgroundPanel() => LayoutGridPanel(_bgPanel, _bgItems);
+
         /// <summary>Lưới 3 cột (màn rộng: 4–5 cột), ô 3:2.4 co theo chỗ trống bên phải hộp bút.</summary>
-        void LayoutBackgroundPanel()
+        void LayoutGridPanel(RectTransform panelRt, List<DwellButton> items)
         {
-            if (_bgPanel == null || _parent == null) return;
-            _bgItems.RemoveAll(x => x == null);
-            int n = _bgItems.Count;
+            if (panelRt == null || _parent == null) return;
+            items.RemoveAll(x => x == null);
+            int n = items.Count;
             float left = _panel.sizeDelta.x + 24f, pad = 24f, gap = 16f, head = 84f;
             float availW = _parent.rect.width - left - 20f - 2 * pad;
             float availH = _parent.rect.height - 40f - head - 2 * pad;
@@ -298,10 +437,10 @@ namespace VeCuChiTay.UI
             float cellW = Mathf.Clamp(bestW, 150f, 260f), cellH = cellW * 0.82f;
             int r = Mathf.CeilToInt(n / (float)bestCols);
             var size = new Vector2(bestCols * cellW + (bestCols - 1) * gap + 2 * pad, head + r * cellH + (r - 1) * gap + 2 * pad);
-            UIFactory.PlaceNow(_bgPanel, new Vector2(0f, 1f), new Vector2(left, -20f), size);
+            UIFactory.PlaceNow(panelRt, new Vector2(0f, 1f), new Vector2(left, -20f), size);
             for (int i = 0; i < n; i++)
             {
-                var rt = _bgItems[i].Rect;
+                var rt = items[i].Rect;
                 rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0f, 1f);
                 rt.anchoredPosition = new Vector2(pad + (i % bestCols) * (cellW + gap), -head - pad - (i / bestCols) * (cellH + gap));
                 rt.sizeDelta = new Vector2(cellW, cellH);
@@ -397,6 +536,7 @@ namespace VeCuChiTay.UI
             if (_drawer != null && _drawer.gameObject.activeSelf) ToggleDrawer();
             if (_colorPanel != null) _colorPanel.gameObject.SetActive(false);
             if (_bgPanel != null) _bgPanel.gameObject.SetActive(false);
+            if (_stickerPanel != null) _stickerPanel.gameObject.SetActive(false);
             SetEraserSizePanelOpen(false);
             LayoutPalette(_fillPanel, _fillSwatches);
             UITween.PopIn(_fillPanel, 0f, UITween.Fast);
@@ -430,6 +570,7 @@ namespace VeCuChiTay.UI
                 if (_drawer != null && _drawer.gameObject.activeSelf) ToggleDrawer();
                 if (_bgPanel != null) _bgPanel.gameObject.SetActive(false);
                 if (_fillPanel != null) _fillPanel.gameObject.SetActive(false);
+                if (_stickerPanel != null) _stickerPanel.gameObject.SetActive(false);
                 LayoutColorPanel();
                 UITween.PopIn(_colorPanel, 0f, UITween.Fast);
             }
@@ -551,7 +692,7 @@ namespace VeCuChiTay.UI
             _drawer.gameObject.SetActive(open);
             if (open)
             {
-                if (_colorPanel != null) _colorPanel.gameObject.SetActive(false); if (_fillPanel != null) _fillPanel.gameObject.SetActive(false);
+                HidePalettes();
                 if (_bgPanel != null) _bgPanel.gameObject.SetActive(false);
                 LayoutDrawer();
                 UITween.PopIn(_drawer, 0f, UITween.Fast);
@@ -562,13 +703,21 @@ namespace VeCuChiTay.UI
         /// <summary>Ngăn "…", Bảng màu hoặc Ảnh nền đang mở (các bảng đóng khi chạm ra ngoài).</summary>
         public bool AnyPopupOpen =>
             _drawer != null && _drawer.gameObject.activeSelf || _colorPanel != null && _colorPanel.gameObject.activeSelf
-            || _bgPanel != null && _bgPanel.gameObject.activeSelf || FillPanelOpen;
+            || _bgPanel != null && _bgPanel.gameObject.activeSelf || FillPanelOpen || StickerPanelOpen;
+
+        /// <summary>Ẩn bảng màu bút, bảng màu tô và bảng nhãn dán.</summary>
+        void HidePalettes()
+        {
+            if (_colorPanel != null) _colorPanel.gameObject.SetActive(false);
+            if (_fillPanel != null) _fillPanel.gameObject.SetActive(false);
+            if (_stickerPanel != null) _stickerPanel.gameObject.SetActive(false);
+        }
 
         /// <summary>Đóng mọi bảng bật lên (ngăn "…", Bảng màu, Ảnh nền, cỡ tẩy).</summary>
         public void CloseAllPopups()
         {
             if (_drawer != null && _drawer.gameObject.activeSelf) ToggleDrawer();
-            if (_colorPanel != null) _colorPanel.gameObject.SetActive(false); if (_fillPanel != null) _fillPanel.gameObject.SetActive(false);
+            HidePalettes();
             if (_bgPanel != null) _bgPanel.gameObject.SetActive(false);
             SetEraserSizePanelOpen(false);
         }
@@ -648,6 +797,7 @@ namespace VeCuChiTay.UI
             if (_drawer != null && _drawer.gameObject.activeSelf) LayoutDrawer();
             if (_colorPanel != null && _colorPanel.gameObject.activeSelf) LayoutColorPanel();
             if (FillPanelOpen) LayoutPalette(_fillPanel, _fillSwatches);
+            if (StickerPanelOpen) LayoutGridPanel(_stickerPanel, StickerGridItems());
             if (_bgPanel != null && _bgPanel.gameObject.activeSelf) LayoutBackgroundPanel();
             if (EraserSizePanelOpen) LayoutEraserSizePanel();
         }
@@ -715,6 +865,7 @@ namespace VeCuChiTay.UI
             if (!v && _drawer != null) _drawer.gameObject.SetActive(false);
             if (!v && _colorPanel != null) _colorPanel.gameObject.SetActive(false);
             if (!v && _fillPanel != null) _fillPanel.gameObject.SetActive(false);
+            if (!v && _stickerPanel != null) _stickerPanel.gameObject.SetActive(false);
             if (!v && _bgPanel != null) _bgPanel.gameObject.SetActive(false);
             if (!v && _eraserSizePanel != null) _eraserSizePanel.gameObject.SetActive(false);
             if (!v && _backdrop != null) _backdrop.gameObject.SetActive(false);

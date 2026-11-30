@@ -1,7 +1,7 @@
 // Bộ chọn ảnh cho iOS (NativeImagePicker.cs): UIImagePickerController thư viện ảnh.
 // - Không cần quyền NSPhotoLibraryUsageDescription (bộ chọn chạy ngoài tiến trình app từ iOS 11).
 // - Vẽ lại ảnh vào khung mới → "nướng" hướng EXIF (Texture2D.LoadImage của Unity bỏ qua EXIF) + thu nhỏ cạnh dài ≤ maxSize.
-// - Ghi JPEG vào thư mục tạm, trả đường dẫn qua UnitySendMessage (chuỗi rỗng = hủy).
+// - Ghi JPEG (ảnh có alpha → PNG giữ trong suốt) vào thư mục tạm, trả đường dẫn qua UnitySendMessage (chuỗi rỗng = hủy).
 // - iPad bắt buộc trình bày dạng popover; iPhone popover tự thành toàn màn hình.
 #import <UIKit/UIKit.h>
 
@@ -34,15 +34,19 @@ static VcctImagePickerDelegate* s_pickerDelegate = nil;
         CGFloat longest = MAX(size.width, size.height);
         CGFloat scale = (self.maxSize > 0 && longest > self.maxSize) ? self.maxSize / longest : 1.0;
         CGSize target = CGSizeMake(MAX(1.0, floor(size.width * scale)), MAX(1.0, floor(size.height * scale)));
+        // Ảnh có kênh alpha (PNG nền trong suốt — vd. nhãn dán) → giữ trong suốt, ghi PNG; ảnh chụp thường → JPEG nhẹ hơn
+        CGImageAlphaInfo alpha = CGImageGetAlphaInfo(image.CGImage);
+        BOOL hasAlpha = image.CGImage != NULL && alpha != kCGImageAlphaNone && alpha != kCGImageAlphaNoneSkipFirst
+                        && alpha != kCGImageAlphaNoneSkipLast;
         UIGraphicsImageRendererFormat* format = [UIGraphicsImageRendererFormat defaultFormat];
         format.scale = 1.0;
-        format.opaque = YES;
+        format.opaque = !hasAlpha;
         UIGraphicsImageRenderer* renderer = [[UIGraphicsImageRenderer alloc] initWithSize:target format:format];
         UIImage* output = [renderer imageWithActions:^(UIGraphicsImageRendererContext* ctx) {
             [image drawInRect:CGRectMake(0, 0, target.width, target.height)];
         }];
-        NSData* data = UIImageJPEGRepresentation(output, 0.9);
-        path = [NSTemporaryDirectory() stringByAppendingPathComponent:@"vcct_picked.jpg"];
+        NSData* data = hasAlpha ? UIImagePNGRepresentation(output) : UIImageJPEGRepresentation(output, 0.9);
+        path = [NSTemporaryDirectory() stringByAppendingPathComponent:hasAlpha ? @"vcct_picked.png" : @"vcct_picked.jpg"];
         if (data == nil || ![data writeToFile:path atomically:YES]) path = nil;
     }
     [picker dismissViewControllerAnimated:YES completion:nil];

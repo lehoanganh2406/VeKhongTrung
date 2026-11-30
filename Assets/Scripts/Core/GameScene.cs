@@ -205,13 +205,11 @@ namespace VeCuChiTay.Core
         /// <summary>Camera orthographic cố định (logic vẽ dựa vào kích thước này).</summary>
         void SetupCamera()
         {
-            bool created = false;
             if (mainCamera == null) mainCamera = Camera.main;
             if (mainCamera == null)
             {
                 var go = new GameObject("Main Camera") { tag = "MainCamera" };
                 mainCamera = go.AddComponent<Camera>();
-                created = true;
             }
             mainCamera.orthographic = true;
             mainCamera.orthographicSize = GameConfig.CameraSize;

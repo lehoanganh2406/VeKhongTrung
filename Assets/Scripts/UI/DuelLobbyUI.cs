@@ -17,7 +17,7 @@ namespace VeCuChiTay.UI
     public class DuelLobbyUI : MonoBehaviour
     {
         [SerializeField] RectTransform _root, _card, _searching, _listPanel;
-        [SerializeField] Text _name, _status, _searchText, _listTitle;
+        [SerializeField] Text _name, _status, _searchText, _listTitle, _rank;
         [SerializeField] Image _ring;
         [SerializeField] RectTransform _sweep, _orbit;
         [SerializeField] DwellButton _findBtn;
@@ -62,6 +62,9 @@ namespace VeCuChiTay.UI
             Row(lbl.rectTransform, ref y, 40);
             _name = UIFactory.CreateText(_card, "PlayerNameText", "", 52, UITheme.TextColor, TextAnchor.MiddleLeft, FontStyle.Bold);
             Row(_name.rectTransform, ref y, 70);
+            // Điểm hạng hiện có (bảng xếp hạng) + thắng / số trận — từ hồ sơ tài khoản
+            _rank = UIFactory.CreateText(_card, "RankText", "", 36, KidPalette.Orange, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Row(_rank.rectTransform, ref y, 52);
             var rename = KidUI.RoundButton(_card, "RenameButton", "pencil", KidPalette.Yellow, 88, BeginRename);
             UIFactory.Place(rename.Rect, new Vector2(1f, 1f), new Vector2(-30, -40), new Vector2(88, 88));
             UIFactory.GetOrAdd<LayoutElement>(rename.gameObject).ignoreLayout = true;   // nút góc, không xếp theo cột
@@ -174,6 +177,17 @@ namespace VeCuChiTay.UI
         {
             _root.gameObject.SetActive(false);
         }
+
+        /// <summary>Dòng điểm hạng: "Điểm hạng: 125 · Thắng 4/10 trận" (null = chưa có hồ sơ máy chủ).</summary>
+        public void SetRank(Account.PlayerProfile p)
+        {
+            if (_rank == null) return;
+            if (p == null) { _rank.text = "Điểm hạng: 0"; return; }
+            var st = p.stats ?? new Account.ProfileStats();
+            _rank.text = $"Điểm hạng: {p.rankPoints}" + (st.played > 0 ? $"   ·   Thắng {st.won}/{st.played} trận" : "");
+        }
+
+        public string RankText => _rank != null ? _rank.text : "";
 
         public void SetStatus(string s) => _status.text = "Máy chủ: " + s;
 

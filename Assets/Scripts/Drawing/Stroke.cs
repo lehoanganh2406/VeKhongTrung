@@ -73,6 +73,14 @@ namespace VeCuChiTay.Drawing
             Refresh();
         }
 
+        /// <summary>Dời cả nét đi `d` (world) — kéo nét sang chỗ khác ở chế độ Tự do. Độ dài không đổi.</summary>
+        public void Translate(Vector2 d)
+        {
+            if (d == Vector2.zero) return;
+            for (int i = 0; i < Points.Count; i++) Points[i] += d;
+            Refresh();
+        }
+
         /// <summary>Giữ lại `count` điểm đầu (cắt bỏ phần đuôi).</summary>
         public void TrimTo(int count)
         {

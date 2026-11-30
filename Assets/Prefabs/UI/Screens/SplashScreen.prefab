@@ -459,9 +459,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "<color=#FF8A3D>V</color><color=#3DA9FC>\u1EBD</color> <color=#4CD07D>C</color><color=#FFD23F>\u1EED</color>
-    <color=#FF6FA5>C</color><color=#9B6BFF>h</color><color=#FF8A3D>\u1EC9</color>
-    <color=#3DA9FC>T</color><color=#4CD07D>a</color><color=#FFD23F>y</color>"
+  m_Text: "<color=#FF8A3D>L</color><color=#3DA9FC>\u1EDB</color><color=#4CD07D>p</color> <color=#FFD23F>V</color><color=#FF6FA5>\u1EBD</color> <color=#9B6BFF>C</color><color=#FF8A3D>\u1EE7</color><color=#3DA9FC>a</color> <color=#4CD07D>B</color><color=#FFD23F>\u00E9</color>"
 --- !u!114 &3361418055311819809
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1042,7 +1040,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 5912437202237625081}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 0}
+  m_Script: {fileID: 11500000, guid: 7baf0705c811432ab6e49013e0cf1401, type: 3}
   m_Name: 
   m_EditorClassIdentifier: VeCuChiTay::VeCuChiTay.UI.SplashUI
   _root: {fileID: 5322165770274935611}

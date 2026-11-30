@@ -1,4 +1,4 @@
-# AGENTS.md — Đặc tả dự án "Vẽ Cử Chỉ Tay" (VeCuChiTay)
+# AGENTS.md — Đặc tả dự án "Lớp Vẽ Của Bé" (mã dự án VeCuChiTay, trước đây tên "Vẽ Cử Chỉ Tay")
 
 Tài liệu tóm tắt đặc tả để các lần làm việc sau (người hoặc AI agent) dùng lại.
 
@@ -425,7 +425,7 @@ CNN tự train chấm thắng thua (phía server).
 - Đồng bộ: ProgressData (version, Snapshot, ApplyServer), CollectionStore (updated, bia mộ `deleted`, `synced`, ApplyServer,
   ClearLocal). Đăng xuất / đổi tài khoản / xóa → xóa dữ liệu cục bộ. `_applying` chặn vòng lặp đồng bộ tự kích hoạt.
 - `AccountService.Expire(used)`: chỉ đăng xuất nếu phiên bị từ chối là phiên hiện tại (race với lượt đồng bộ cũ).
-- UI: `UI/Account/AccountScreens.cs` (AccountScreen base + Splash/Welcome/Login/Register/ForgotPassword/Privacy),
+- UI: `UI/Account/AccountScreens.cs` (AccountScreen base) + mỗi màn một file `SplashUI/WelcomeUI/LoginUI/RegisterUI/ForgotPasswordUI/PrivacyUI.cs`,
   ProfileUI (+ ToastHub), InputDialog (cổng phụ huynh a×b, gõ "XOA"), SyncBadge; FormWidgets (InputField, nút con mắt,
   FormNavigator Enter→ô kế, KeyboardAvoider), DwellButton.SetLoading, AvatarIcons (10 con vật từ nét màn "Con vật" — trùng
   AVATARS server). MainMenu: ProfileButton + SyncDot/SyncText. DuelLobby "Đổi tên" → Hồ sơ. Cài đặt: dòng máy chủ chỉ bản Dev.
@@ -436,11 +436,11 @@ CNN tự train chấm thắng thua (phía server).
 - Công cụ biên dịch nhanh ngoài Editor: scratchpad `ucsc.py` (đọc HintPath/define từ .csproj, quét nguồn theo asmdef).
 
 ## Phase 3 — cảm giác app thật
-- `UI/Account/AppScreens.cs`: OnboardingUI (3 trang cử chỉ, Bỏ qua, `GameSettings.onboardingDone`; `OnboardingGate.Suppressed`
-  cho test/chụp ảnh), UpdateRequiredUI (app < `min_version` của app_config → bắt buộc cập nhật, nút mở store URL), Haptics (rung
+- `UI/Account/OnboardingUI.cs`: OnboardingUI (3 trang cử chỉ, Bỏ qua, `GameSettings.onboardingDone`; `OnboardingGate.Suppressed`
+  cho test/chụp ảnh), `UpdateRequiredUI.cs` (app < `min_version` của app_config → bắt buộc cập nhật, nút mở store URL), Haptics (rung
   Tap 15 ms Android khi bấm nút, Success khi 3 sao / thắng trận; Cài đặt → "Rung", `GameSettings.vibrationOn`).
 - AccountFlow: `BeforeMenu` (onboarding lần đầu), `NeedUpdate`, `Greet`; thông báo thống nhất qua `ToastHub` (= toast chính).
-- `Editor/AppIdentity.cs` (menu AirDraw/Configure App Identity, gọi từ Configure Mobile Build): tên "Vẽ Cử Chỉ Tay", công ty IUH,
+- `Editor/AppIdentity.cs` (menu AirDraw/Configure App Identity, gọi từ Configure Mobile Build): tên "Lớp Vẽ Của Bé" (trước: "Vẽ Cử Chỉ Tay"), công ty IUH,
   bundle id `com.iuh.vecuchitay` (giữ id cũ), version 1.0.0, icon vẽ bằng code `Assets/Art/App/AppIcon.png` (thay được), splash
   logo app trên nền tối (tắt logo Unity). IPreprocessBuildWithReport: mỗi build Android/iOS tăng bundleVersionCode/buildNumber,
   ghi `Assets/Resources/BuildInfo.json` → `BuildInfo.Label` hiện ở Splash. MobileBuildConfigurator không còn tự đặt tên/bundle id.
@@ -771,3 +771,73 @@ Chỉ đổi lớp UI/visual, logic game giữ nguyên. UI vẫn là prefab sinh
 - Màn thường (Trace / FreeCheck) dùng lại cột `QuizTools` của PlayUI qua `PlayUI.SetTools(on, colors)`: chỉ PenButton + EraserButton (ẩn ô màu,
   cột thu ngắn), bấm Tẩy mở `QuizEraserSizes` (4 cỡ, chung `GameSettings.eraserSize`). Mỗi màn bắt đầu bằng Bút. Tẩy → `StrokeRemoved` cập nhật %
   đã tô; đang tẩy không tính giữ yên để nộp (FreeCheck). Vòng đầu tẩy `PlayEraserRing` (EraserCursor). Test `KidLevel_HasPenAndEraser_WithSizes`.
+
+## Nhãn dán (Tự do) + điểm hạng ở sảnh Thách đấu
+- Ngăn "…" → nút `Stickers` "Nhãn dán" → section `StickerPicker` (ô `Sticker<i>` = `Stickers.All()`, hình `Stickers.SpriteOf`, màu `Stickers.ColorOf`,
+  `Lock` + "Cần N sao" khi chưa mở — `Stickers.IsUnlocked` dùng chung với Sổ sticker). Chọn nhãn đã mở → `DrawingManager.Stamper` (chạm lên giấy =
+  `PlaceSticker`: đế tròn trắng + hình nhãn, trên nét, trong ContentRect; Stamp = ++_serial → Hoàn tác theo thứ tự; Xóa hết / ẩn hiện / PNG có nhãn).
+  Bóng mờ `StampGhost` theo con trỏ. Chọn bút sáp / tô / tẩy → thoát dán. Test `FreeDraw_Stickers_PlaceUndoAndLocked`.
+- Sảnh Thách đấu: `DuelLobbyUI.RankText` "Điểm hạng: N · Thắng W/P trận" từ `AccountService.Profile` (rankPoints, stats); `DuelController.RefreshRank`
+  hiện ngay bản đã lưu rồi gọi `RefreshProfileAsync` (sau trận điểm mới).
+
+## Thiết lập máy dev mới (macOS, 2026-11-30)
+- Không có Homebrew: Python 3.11 cài bằng `uv` (`~/.local/bin/uv python install 3.11`). Venv (đều gitignore) dựng lại bằng
+  `uv venv -p 3.11 <dir>` + `uv pip install -p <dir>/bin/python -r requirements.txt`: `PythonTracker/venv`, `ml/.venv` (torch CPU index
+  trước), `server/ai-service/.venv` (+ pytest httpx; `make test-ai` = `.venv/bin/python -m pytest -q tests`). Venv chép từ máy khác KHÔNG dùng được.
+- Không cài Node: test Nakama / mô phỏng chạy trong container — `docker run --rm -v "$PWD":/r -w /r/server/nakama node:20 npm test`;
+  sim cần **Node 22** (WebSocket toàn cục) + mạng compose: `--network server_default -e NAKAMA_HOST=nakama -e AI_URL=http://ai-service:8000
+  -e MAILPIT_URL=http://mailpit:8025` (+ NAKAMA_SERVER_KEY / NAKAMA_HTTP_KEY từ .env). Chạy sim nhiều lần → RATE_LIMITED: `docker compose restart nakama`.
+- Biên dịch ngoài Editor: dotnet nằm ở `<Unity>/Resources/Scripting/NetCoreRuntime/dotnet` (chạy `DotNetSdkRoslyn/csc.dll`).
+- Đổi máy / đổi Wi-Fi → IP đổi: `make lan-config` rồi build lại app. `.env` phải đủ khóa như `.env.example` (thiếu COMPOSE_PROFILES=dev → không có Mailpit).
+
+## Sửa "The referenced script on this Behaviour is missing" (màn tài khoản, form, KidToggle)
+- Nguyên nhân (có từ Phase 2): Unity chỉ lưu được MonoBehaviour vào prefab khi TÊN FILE = TÊN CLASS. Các class dồn chung file
+  (AccountScreens.cs, AppScreens.cs, FormWidgets.cs, KidUI.cs) bị ghi `m_Script: {fileID: 0}` → cảnh báo; lúc chạy code gắn lại nên vẫn chạy.
+- Đã tách: SplashUI, WelcomeUI, LoginUI, RegisterUI, ForgotPasswordUI, PrivacyUI, UpdateRequiredUI (UI/Account/), FormNavigator,
+  KeyboardAvoider (UI/), KidToggle (UI/Kid/) — mỗi class một file; 25 component trong 10 prefab được nối lại GUID mới (giữ nguyên dữ liệu).
+- **Quy tắc**: MonoBehaviour / ScriptableObject gắn vào prefab/scene PHẢI nằm trong file cùng tên. Kiểm tra:
+  `grep -rn "m_Script: {fileID: 0}" Assets --include='*.prefab' --include='*.unity'` phải rỗng.
+- Kết nối điện thoại ↔ server KHÔNG cần chung Wi-Fi: dùng **Tailscale** (Mac + iPhone cùng tài khoản). IP Tailscale của Mac cố định
+  (`tailscale ip -4`, CLI: `/Applications/Tailscale.app/Contents/MacOS/Tailscale`) → `./server/scripts/set_app_server.sh <IP 100.x>` rồi build lại
+  một lần. IP LAN (192.168.x) đổi theo DHCP nên phải build lại mỗi lần đổi.
+
+## Phiên còn nhưng tài khoản không còn (máy chủ mới / CSDL trống) → app kẹt "ngoại tuyến"
+- Triệu chứng: app kết nối được nhưng hiện ngoại tuyến; log Nakama `get_profile: account not found`, `progress_sync: storage_user_id_fkey`.
+  Nguyên nhân: app giữ phiên của máy chủ cũ, ký cùng khóa phiên mặc định → token hợp lệ nhưng user không có trong CSDL mới.
+- Sửa: server `requireUser(ctx, nk)` kiểm tra `accountGetId` → không có thì `fail(ERR.UNAUTH, 'SESSION_EXPIRED', …)` (HTTP 401);
+  app `AccountService.CallAsync` coi 401 + `SESSION_EXPIRED` như phiên bị từ chối → `Expire` → màn Đăng nhập (lúc mở app: nhánh
+  `SESSION_EXPIRED || 401` sẵn có → Forget). Chuyển máy chủ mà muốn giữ tài khoản: `pg_dump` CSDL máy cũ → khôi phục vào máy mới.
+
+## Đổi tên app → "Lớp Vẽ Của Bé" (2026-11-30)
+- Hướng sản phẩm: trẻ TẬP VẼ bằng ngón tay / bút (cử chỉ tay chỉ là tính năng phụ). Tên hiển thị: `PlayerSettings.productName`,
+  `AppIdentity.ProductName`, tiêu đề cầu vồng `MainMenu/TitleText` + `Splash/AppNameText` (chữ lưu trong prefab — đổi tên phải sửa cả
+  `m_Text` prefab, code không ghi đè object đã có), Chính sách quyền riêng tư, tiêu đề email đặt lại mật khẩu.
+- GIỮ: bundle id `com.iuh.vecuchitay`, tên mã AirDraw (menu Editor, shader, sender email), hòn đảo "Bé tập vẽ".
+- Editor/desktop: đổi productName → đổi `persistentDataPath` (…/Application Support/IUH/<tên>) → dữ liệu cục bộ trong Editor bắt đầu mới.
+
+## Nhãn dán: chỉ hình nhãn + tải nhãn lên từ máy
+- `DrawingManager.PlaceSticker`: chỉ MỘT SpriteRenderer (bỏ đế tròn CandyCircle); cạnh dài = `StampSize` (`StampScale(sprite)`, dùng
+  chung cho bóng mờ StampGhost).
+- Bảng `StickerPicker`: ô `UploadSticker` "Tải lên" đầu lưới → `ToolbarUI.StickerUploadRequested` → `FreeDrawMode.UploadSticker`
+  (`NativeImagePicker.Pick`, cạnh ≤ `GameConfig.UserStickerMaxSize` 512) → `Play/UserStickers.Add` (chép vào
+  `LocalStore/UserStickers/user_<ticks>.png|jpg`, tối đa `GameConfig.MaxUserStickers` 9, đầy → xóa cũ nhất) → dùng ngay.
+  Nhãn của bé = ô `UserSticker<i>` "Của bé" sau các nhãn có sẵn (sinh lúc chạy, `ToolbarUI.SetUserStickers`), dán giữ màu gốc (trắng).
+- Plugin chọn ảnh iOS/Android: ảnh có kênh alpha → ghi PNG (giữ trong suốt), ảnh thường → JPEG.
+- Test PlayMode `FreeDraw_UserSticker_UploadedAppearsAndPlacesImageOnly`.
+
+## Di chuyển / phóng to nhãn dán + nhấn giữ kéo nét (Tự do) — `Drawing/DrawingManager.Move.cs` (partial)
+- Chỉ bật khi `DrawingManager.AllowMove` (FreeDrawMode.Enter/Exit); Bé tập vẽ / Kiểm tra / Thách đấu không đổi hành vi.
+- Nhãn: dán xong được CHỌN (khung tím `StickerFrame` + chấm `StickerHandle` góc dưới phải) và kéo tiếp được ngay khi ngón chưa nhấc.
+  Kéo thân = di chuyển; kéo chấm = đổi cỡ quanh tâm; hai ngón (≥1 ngón / điểm giữa trên nhãn) = phóng to + xoay + dời;
+  lăn chuột trên nhãn = phóng to (các nấc liên tiếp gộp 1 thao tác). Cạnh dài kẹp [`StickerMinSize`, `StickerMaxSize`]; tâm giữ trong giấy.
+- Nét: nhấn GIỮ YÊN `LongPressTime` 0.45 s (lệch < `LongPressRadius`) trên nét / nhãn → nét tạm bị hủy (`CancelStroke`, không StrokeEnded)
+  → nhấc cả HÌNH: các nét dính nhau (`MoveGroupGap`, BFS `ConnectedGroup`) → kéo, thả. Màu đã tô (FillLayer) không đi theo.
+- Hoàn tác: mỗi lần kéo / đổi cỡ / pinch = `MoveOp` (Stamp = ++_serial; nét tra theo Serial vì Hoàn tác tẩy dựng lại nét với Serial cũ).
+- Âm thanh + rung khi nhấc (`PickedUp`); bỏ chọn khi chọn bút sáp / tô / tẩy / lưu PNG. API test: `PickUpAt`, `DragTo`, `Drop`, `ScaleSelected`.
+- Test PlayMode `FreeDraw_MoveResizeSticker_AndDragConnectedStrokes_WithUndo`.
+- THÙNG RÁC (world, góc dưới phải `PlayArea.ContentRect`, `GameConfig.TrashSize`; chỉ hiện khi đang chọn nhãn / kéo / pinch — `TrashVisible`):
+  kéo thứ đang nhấc vào (`OverTrash`: thùng to + đỏ, nhãn mờ) → thả = xóa; đang chọn nhãn mà chạm thùng = `DeleteSelected`. Trước khi xóa
+  trả về chỗ cũ → Hoàn tác đúng chỗ. Nhãn: `StickerOp.Deleted` + ẩn + `DeleteOp` (`_stickerDeletes`); hình: `EraseOp` xóa nguyên nét
+  (UndoErase dựng lại, giữ Serial). Sự kiện `ItemDeleted` → tiếng xóa + toast "bấm Hoàn tác nếu muốn lấy lại". Khác nút Xóa hết (giữ 1 s) ở hộp bút.
+  CHẾ ĐỘ DÁN (nhãn theo con trỏ): thùng rác luôn hiện; CHẠM thùng = THÔI DÁN (`TapTrash` → `StampCancelled` → `SetStamp(false)`, bỏ chọn),
+  KHÔNG xóa nhãn vừa dán; bóng nhãn ẩn khi rê lên thùng (`IsOverTrash`). KÉO vào thùng vẫn xóa.

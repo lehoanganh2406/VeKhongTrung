@@ -178,6 +178,18 @@ namespace VeCuChiTay.Evaluation
                     var fdp = FindAnyObjectByType<VeCuChiTay.Drawing.FreeDrawMode>();
                     if (fdp != null) fdp.Toolbar.SetFillPanelOpen(true);   // bảng màu tô riêng (có "Không màu")
                 }),
+                ("Stickers", () =>
+                {
+                    var fds = FindAnyObjectByType<VeCuChiTay.Drawing.FreeDrawMode>();
+                    if (fds == null) return;
+                    fds.Toolbar.SetFillPanelOpen(false);
+                    var all = VeCuChiTay.Play.Stickers.All();
+                    for (int i = 0; i < all.Count && i < 4; i++) ProgressData.UnlockSticker(all[i].Id);   // 4 nhãn đã mở, còn lại khóa
+                    var r = PlayArea.Instance.ContentRect;
+                    fds.PickSticker(0); fds.Drawing.PlaceSticker(new Vector2(r.xMin + r.width * 0.2f, r.yMax - r.height * 0.25f));
+                    fds.PickSticker(2); fds.Drawing.PlaceSticker(new Vector2(r.xMax - r.width * 0.15f, r.yMin + r.height * 0.25f));
+                    fds.Toolbar.SetStickerPanelOpen(true);
+                }),
                 ("Quiz", () =>
                 {
                     var fdq = FindAnyObjectByType<VeCuChiTay.Drawing.FreeDrawMode>();

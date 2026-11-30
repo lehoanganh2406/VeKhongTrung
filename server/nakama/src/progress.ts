@@ -88,7 +88,7 @@ function readProgress(nk: nkruntime.Nakama, userId: string): ProgressDoc {
 }
 
 function rpcProgressSync(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
-    var userId = requireUser(ctx);
+    var userId = requireUser(ctx, nk);
     rateLimit(nk, 'profile', userId);
     if (payload && payload.length > 1500000) fail(ERR.INVALID, 'TOO_LARGE', 'Dữ liệu quá lớn');
     var req = parse(payload);
@@ -124,5 +124,5 @@ function rpcProgressSync(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: n
 }
 
 function rpcProgressGet(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, payload: string): string {
-    return JSON.stringify({ progress: readProgress(nk, requireUser(ctx)) });
+    return JSON.stringify({ progress: readProgress(nk, requireUser(ctx, nk)) });
 }
