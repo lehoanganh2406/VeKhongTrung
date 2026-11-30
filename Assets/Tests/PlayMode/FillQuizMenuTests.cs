@@ -172,6 +172,41 @@ namespace VeCuChiTay.Tests
             Assert.IsFalse(play.InQuiz);
         }
 
+        [UnityTest]
+        public IEnumerator KidLevel_HasPenAndEraser_WithSizes()
+        {
+            yield return Load();
+            var theme = LevelRepository.Themes[0];
+            GameScene.Instance.Flow.StartLevel(theme.Levels[0]);
+            yield return new WaitForSecondsRealtime(0.5f);
+            var ui = Object.FindAnyObjectByType<PlayUI>();
+            var drawing = Object.FindAnyObjectByType<DrawingManager>();
+            var play = Object.FindAnyObjectByType<KidPlayController>();
+            Assert.IsFalse(play.InQuiz);
+            Assert.IsTrue(ui.QuizTools.gameObject.activeInHierarchy, "Bé tập vẽ phải có cột Bút / Tẩy");
+            Assert.IsFalse(ui.QuizTools.Find("Color0").gameObject.activeSelf, "Màn thường không có ô màu (vẽ màu chủ đề)");
+            Assert.IsFalse(ui.QuizNav.gameObject.activeInHierarchy, "Màn thường không có thanh chuyển câu");
+            Assert.IsTrue(ui.QuizPenButton.Selected, "Vào màn: đang dùng Bút");
+
+            // Vẽ một nét rồi tẩy bằng cục tẩy cỡ lớn nhất
+            var c = PlayArea.Instance.ContentRect.center;
+            drawing.AddStroke(new List<Vector2> { c + Vector2.left, c + Vector2.right }, Color.blue, 0.12f);
+            yield return Click(ui.QuizEraserButton.transform);
+            Assert.IsTrue(drawing.Eraser, "Bấm Tẩy → tẩy");
+            Assert.IsTrue(ui.QuizEraserSizesOpen, "Bấm Tẩy → mở bảng cỡ tẩy");
+            int last = GameConfig.EraserRadii.Length - 1;
+            yield return Click(ui.QuizEraserSizes.Find("EraserSize" + last));
+            Assert.AreEqual(GameConfig.EraserRadii[last], drawing.EraserRadius, 1e-4f);
+            drawing.EraseSegment(c + Vector2.left * 1.2f, c + Vector2.right * 1.2f);
+            drawing.EndErase();
+            Assert.AreEqual(0, drawing.Strokes.Count, "Cục tẩy xóa được nét");
+            yield return Click(ui.QuizPenButton.transform);
+            Assert.IsFalse(drawing.Eraser, "Bấm Bút → vẽ tiếp");
+
+            yield return Click(ui.Hud.Find("BackButton"));
+            Assert.IsFalse(drawing.Eraser);
+        }
+
         static bool GuideVisible(GuideRenderer g)
         {
             foreach (var r in g.GetComponentsInChildren<Renderer>()) if (r.enabled && r.gameObject.activeInHierarchy) return true;

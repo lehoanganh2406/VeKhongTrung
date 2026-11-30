@@ -766,3 +766,8 @@ Chỉ đổi lớp UI/visual, logic game giữ nguyên. UI vẫn là prefab sinh
 - Test: `UiTestUtil.Click(Transform)`; MenuNavigationTests bỏ bản chép Find/WaitUntil/ClickAt/Click (giữ `Active` nghiêm — báo lỗi khi sai đường dẫn).
 - Chưa gộp (rủi ro đổi prefab / hành vi): khung màn hình bầu trời + hộp thoại modal, khung kết quả/top bar PlayUI ↔ TimedDrawUI, bộ đệm
   sprite vẽ bằng code (KidArt/MascotArt/AvatarArt/IconFactory), Fraction viết tay, nút Back góc, đọc file golden trong test.
+
+## Bé tập vẽ có Bút / Tẩy
+- Màn thường (Trace / FreeCheck) dùng lại cột `QuizTools` của PlayUI qua `PlayUI.SetTools(on, colors)`: chỉ PenButton + EraserButton (ẩn ô màu,
+  cột thu ngắn), bấm Tẩy mở `QuizEraserSizes` (4 cỡ, chung `GameSettings.eraserSize`). Mỗi màn bắt đầu bằng Bút. Tẩy → `StrokeRemoved` cập nhật %
+  đã tô; đang tẩy không tính giữ yên để nộp (FreeCheck). Vòng đầu tẩy `PlayEraserRing` (EraserCursor). Test `KidLevel_HasPenAndEraser_WithSizes`.

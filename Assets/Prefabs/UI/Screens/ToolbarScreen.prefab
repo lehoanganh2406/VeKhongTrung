@@ -304,7 +304,7 @@ MonoBehaviour:
   - {fileID: 3435905632617026653}
   - {fileID: 4425943031978429563}
   _paletteBtn: {fileID: 2141241662784615527}
-  _noColorBtn: {fileID: 4173012220072296556}
+  _noColorBtn: {fileID: 0}
   _items:
   - {fileID: 4967116040231267688}
   - {fileID: 1431968568930425498}
@@ -2933,17 +2933,6 @@ MonoBehaviour:
 --- !u!114 &4108386497228394770 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 7413806976152109280, guid: 27e36f58f1df24a308ccb38c739a5af5, type: 3}
-  m_PrefabInstance: {fileID: 6908743838090875378}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 504f22f765dfb44e6bc90004d9ea3c82, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: VeCuChiTay::VeCuChiTay.UI.DwellButton
---- !u!114 &4173012220072296556 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 7352492990852845982, guid: 27e36f58f1df24a308ccb38c739a5af5, type: 3}
   m_PrefabInstance: {fileID: 6908743838090875378}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 0}

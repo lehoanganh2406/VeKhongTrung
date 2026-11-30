@@ -64,7 +64,7 @@ namespace VeCuChiTay.Play
         // câu CHƯA LÀM kế tiếp. Bé đi tới / lui giữa các câu (◀ ▶ hoặc bấm chấm số câu): bài vẽ của từng câu được GIỮ LẠI
         // (QuizAnswer, tọa độ thiết kế của màn → đổi cỡ màn hình vẫn đúng chỗ), sửa rồi bấm ✓ để chấm lại. Có Bút / Tẩy (4 cỡ) /
         // 8 màu. Làm hết → "Nộp bài" → sao theo số câu đúng (không ghi tiến độ).
-        bool _quiz, _quizFinished, _quizEraser;
+        bool _quiz, _quizFinished, _eraserOn;
         readonly List<LevelDefinition> _quizLevels = new List<LevelDefinition>();
         int _quizIndex, _quizColor = -1;
 
@@ -125,8 +125,8 @@ namespace VeCuChiTay.Play
             _ui.QuizPenClicked += () => SetQuizEraser(false);
             _ui.QuizEraserClicked += () =>
             {
-                if (!_quiz) return;
-                bool already = _quizEraser;
+                if (!ToolsActive) return;
+                bool already = _eraserOn;
                 SetQuizEraser(true);
                 _ui.SetQuizEraserSizesOpen(!already || !_ui.QuizEraserSizesOpen);
             };
@@ -152,6 +152,8 @@ namespace VeCuChiTay.Play
                 UpdateProgress();
             };
             _drawing.StrokeEnded += OnStrokeEnded;
+            // Tẩy bớt nét ở màn vẽ theo mẫu → cập nhật % đã tô
+            _drawing.StrokeRemoved += _ => { if (Current == State.Tracing && !_quiz) UpdateProgress(); };
             if (PlayArea.Instance != null) PlayArea.Instance.Changed += Relayout;
         }
 
@@ -175,7 +177,7 @@ namespace VeCuChiTay.Play
             foreach (var _ in levels) _answers.Add(new QuizAnswer());
             _quiz = true;
             _quizFinished = false;
-            _quizEraser = false;
+            _eraserOn = false;
             _quizColor = -1;
             _quizIndex = 0;
             _drawing.SetEraserSize(GameSettings.Current.eraserSize, save: false);
@@ -203,7 +205,7 @@ namespace VeCuChiTay.Play
         public void StartLevel(LevelDefinition level)
         {
             _quiz = false;
-            _drawing.Eraser = false;
+            _eraserOn = false;   // mỗi màn bắt đầu bằng Bút
             BeginLevel(level);
         }
 
@@ -240,9 +242,9 @@ namespace VeCuChiTay.Play
                 _ui.SetQuizMode(true, _quizLevels.Count);
                 if (_quizColor >= 0) _drawing.CurrentColor = GameConfig.Palette[_quizColor];
                 _ui.SetQuizColor(_quizColor);
-                _ui.SetQuizTool(_quizEraser);
+                _ui.SetQuizTool(_eraserOn);
                 _ui.SetQuizEraserSize(_drawing.SetEraserSize(GameSettings.Current.eraserSize, save: false));
-                _drawing.Eraser = _quizEraser;
+                _drawing.Eraser = _eraserOn;
                 var ans = _answers[_quizIndex];
                 for (int i = 0; i < ans.Strokes.Count; i++)
                 {
@@ -267,6 +269,14 @@ namespace VeCuChiTay.Play
                 _ui.SetPrompt("");
                 Current = State.Tracing;
                 UpdateProgress();
+            }
+            if (!_quiz)
+            {
+                // Màn thường: cột Bút / Tẩy (không ô màu — vẽ màu chủ đề)
+                _ui.SetTools(true, colors: false);
+                _ui.SetQuizTool(_eraserOn);
+                _ui.SetQuizEraserSize(_drawing.SetEraserSize(GameSettings.Current.eraserSize, save: false));
+                _drawing.Eraser = _eraserOn;
             }
             _drawing.EnableInputImmediately();
         }
@@ -320,13 +330,13 @@ namespace VeCuChiTay.Play
 
         void Update()
         {
-            if (_quiz)
+            if (Current != State.Inactive)
             {
                 if (_drawing.IsErasing && _ui.QuizEraserSizesOpen) _ui.SetQuizEraserSizesOpen(false);
-                _eraserCursor ??= new EraserCursor(transform, "QuizEraserRing");
+                _eraserCursor ??= new EraserCursor(transform, "PlayEraserRing");
+                _eraserCursor.Update(_drawing, ToolsActive);
             }
-            _eraserCursor?.Update(_drawing, _quiz && (Current == State.Tracing || Current == State.Writing));
-            if (Current == State.Writing && !(_quiz && _quizEraser)) UpdateWritingHold();
+            if (Current == State.Writing && !_eraserOn) UpdateWritingHold();
             if (GameConfig.ChallengeTimerEnabled && (Current == State.Tracing || Current == State.Writing))
             {
                 _timer -= Time.deltaTime;
@@ -607,10 +617,13 @@ namespace VeCuChiTay.Play
             UpdateQuizUi();
         }
 
+        /// <summary>Đang vẽ (màn thường hoặc kiểm tra) → dùng được Bút / Tẩy.</summary>
+        bool ToolsActive => Current == State.Tracing || Current == State.Writing;
+
+        /// <summary>Bút (off) / Tẩy (on) — dùng chung màn "Bé tập vẽ" và Kiểm tra.</summary>
         void SetQuizEraser(bool on)
         {
-            if (!_quiz) return;
-            _quizEraser = on;
+            _eraserOn = on;
             _drawing.Eraser = on;
             _ui.SetQuizTool(on);
         }

@@ -248,9 +248,9 @@ namespace VeCuChiTay.UI
         public void SetQuizMode(bool on, int count = 0)
         {
             if (_quizTools == null) return;
-            _quizTools.gameObject.SetActive(on);
+            SetTools(on, colors: true);
             _quizNav.gameObject.SetActive(on);
-            if (!on) { SetQuizEraserSizesOpen(false); return; }
+            if (!on) return;
             for (int i = 0; i < _quizDots.Count; i++) _quizDots[i].gameObject.SetActive(i < count);
             // Thanh co theo số câu (bài ít câu hơn QuizQuestions khi bé mới qua ít màn)
             if (_quizDots.Count == 0) return;
@@ -259,6 +259,23 @@ namespace VeCuChiTay.UI
             var sz = _quizNav.sizeDelta;
             sz.x = 2 * btn + n * dot + (n + 1) * gap + 2 * pad;
             _quizNav.sizeDelta = sz;
+        }
+
+        /// <summary>
+        /// Cột công cụ bên phải (QuizTools): Bút + Tẩy (+ 8 ô màu khi `colors`). Màn "Bé tập vẽ" thường: chỉ Bút / Tẩy (vẽ màu
+        /// chủ đề) → cột thu ngắn lại; Kiểm tra: đủ cả ô màu.
+        /// </summary>
+        public void SetTools(bool on, bool colors)
+        {
+            if (_quizTools == null) return;
+            _quizTools.gameObject.SetActive(on);
+            if (!on) { SetQuizEraserSizesOpen(false); return; }
+            foreach (var c in _quizColors) if (c != null) c.gameObject.SetActive(colors);
+            float pad = 18f, gap = 14f, btn = _quizPen.Rect.sizeDelta.x;
+            int rows = colors ? Mathf.CeilToInt(_quizColors.Count / 2f) : 0;
+            var sz = _quizTools.sizeDelta;
+            sz.y = 2 * pad + btn + (rows > 0 ? 24f + rows * btn + (rows - 1) * gap : 0f);
+            _quizTools.sizeDelta = sz;
         }
 
         /// <summary>
