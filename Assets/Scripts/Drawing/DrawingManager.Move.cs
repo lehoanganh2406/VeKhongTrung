@@ -19,6 +19,10 @@ namespace VeCuChiTay.Drawing
     ///   XÓA; đang chọn nhãn mà chạm thùng rác = xóa nhãn đó. Riêng ở CHẾ ĐỘ DÁN (nhãn đang "cầm" theo con trỏ) chạm thùng
     ///   rác = THÔI DÁN (thoát chế độ dán + bỏ chọn), KHÔNG xóa nhãn vừa dán. Xóa nhãn = ẩn + DeleteOp; xóa hình = EraseOp (như tẩy cả nét) →
     ///   Hoàn tác đưa lại đúng chỗ cũ (vị trí TRƯỚC khi kéo vào thùng).
+    /// - CHẠM 2 LẦN (DoubleTapTime / DoubleTapRadius) vào nhãn hoặc hình → CHỌN nó (khung tím + chấm góc), ngón thứ hai vẫn đang chạm thì
+    ///   kéo luôn. Đang chọn: kéo = di chuyển, kéo chấm góc = phóng to / thu nhỏ, HAI NGÓN Ở BẤT KỲ ĐÂU = phóng to + xoay + dời thứ đang chọn
+    ///   (như các app vẽ), lăn chuột trong khung = phóng to; chạm ra ngoài = bỏ chọn (không vẽ chấm). Chấm nhỏ của lần chạm đầu bị xóa.
+    ///   Hình (nhiều nét dính nhau) đổi cỡ / xoay = biến đổi điểm + độ dày nét từ ẢNH CHỤP lúc bắt đầu → MoveOp lưu ảnh chụp để Hoàn tác.
     /// - Mỗi lần kéo / đổi cỡ = MỘT MoveOp (Stamp = ++_serial) → Hoàn tác theo đúng thứ tự với nét / tô / tẩy / dán.
     ///   Màu đã TÔ nằm trên lớp ảnh (FillLayer) nên không đi theo nét khi kéo.
     /// </summary>
@@ -43,6 +47,22 @@ namespace VeCuChiTay.Drawing
         public event Action ItemDeleted;
         /// <summary>Đang dán mà chạm thùng rác → thôi dán (FreeDrawMode tắt chế độ dán, báo cho bé).</summary>
         public event Action StampCancelled;
+        /// <summary>Vừa CHỌN một nhãn / hình bằng chạm 2 lần (FreeDrawMode nhắc cách kéo, phóng to).</summary>
+        public event Action Selected;
+        /// <summary>Vừa đổi lớp thứ đang chọn: true = lên trên cùng, false = xuống dưới cùng.</summary>
+        public event Action<bool> LayerChanged;
+
+        /// <summary>Đổi lớp (Lên trên cùng / Xuống dưới cùng): lưu lớp CŨ của mọi nét (theo Serial) + nhãn để Hoàn tác.</summary>
+        class LayerOp
+        {
+            public int Stamp;
+            public Dictionary<int, int> StrokeLayers = new Dictionary<int, int>();
+            public Dictionary<StickerOp, int> StickerLayers = new Dictionary<StickerOp, int>();
+            public int PrevLayer;
+        }
+
+        readonly List<LayerOp> _layerOps = new List<LayerOp>();
+        SpriteRenderer _frontBtn, _backBtn;
 
         class DeleteOp
         {
@@ -104,6 +124,8 @@ namespace VeCuChiTay.Drawing
             public Vector2 Delta;
             public StickerOp Sticker;
             public StickerPose Before, After;
+            public List<List<Vector2>> BeforePts;   // nét: ảnh chụp điểm + độ dày TRƯỚC khi đổi cỡ / xoay (null = chỉ dời Delta)
+            public List<float> BeforeW;
             public float Time;                // để gộp các nấc cuộn chuột liên tiếp thành một thao tác
         }
 
@@ -120,10 +142,37 @@ namespace VeCuChiTay.Drawing
         Rect _dragBounds;                     // khung của thứ đang kéo lúc bắt đầu (giữ tâm trong giấy)
         float _resizeStartDist, _resizeStartScale;
 
+        float _dragScale = 1f;                // đổi cỡ HÌNH bằng chấm góc
+
         StickerOp _selected;
-        public bool HasSelection => _selected != null && _selected.Go != null;
-        public GameObject SelectedSticker => HasSelection ? _selected.Go : null;
+        List<Stroke> _selStrokes;             // HÌNH đang chọn (các nét dính nhau)
+        bool HasStickerSelection => _selected != null && _selected.Go != null;
+        bool HasStrokeSelection
+        {
+            get
+            {
+                if (_selStrokes == null) return false;
+                foreach (var s in _selStrokes) if (s != null && s.IsAlive && _strokes.Contains(s)) return true;
+                return false;
+            }
+        }
+        public bool HasSelection => HasStickerSelection || HasStrokeSelection;
+        public GameObject SelectedSticker => HasStickerSelection ? _selected.Go : null;
+        /// <summary>Số nét của HÌNH đang chọn (0 = không chọn hình).</summary>
+        public int SelectedStrokeCount => HasStrokeSelection ? LiveSel().Count : 0;
         public bool IsDragging => _drag != DragKind.None;
+
+        // chạm 2 lần
+        float _tapTime = -10f;
+        Vector2 _tapPos;
+        Stroke _tapDot;                       // chấm nhỏ lần chạm đầu vẽ ra (xóa khi thành chạm 2 lần)
+        readonly bool[] _pendingDeselect = new bool[HandInput.MaxHands];
+
+        // ảnh chụp hình lúc bắt đầu đổi cỡ / pinch
+        List<List<Vector2>> _snapPts;
+        List<float> _snapW;
+        Rect _snapBounds;
+        Vector2 _snapCenter;
 
         // nhấn giữ: mỗi khe tay
         readonly float[] _pressTime = new float[HandInput.MaxHands];
@@ -133,6 +182,7 @@ namespace VeCuChiTay.Drawing
         // hai ngón
         bool _pinching;
         StickerOp _pinchSticker;
+        List<Stroke> _pinchStrokes;
         float _pinchStartDist, _pinchStartAngle, _pinchStartScale, _pinchStartRot;
         Vector2 _pinchStartMid;
         Vector3 _pinchStartPos;
@@ -146,13 +196,31 @@ namespace VeCuChiTay.Drawing
         public void Deselect()
         {
             _selected = null;
+            _selStrokes = null;
             UpdateSelectionFrame();
         }
 
         void Select(StickerOp op)
         {
             _selected = op;
+            _selStrokes = null;
             UpdateSelectionFrame();
+        }
+
+        void SelectStrokes(List<Stroke> group)
+        {
+            _selected = null;
+            _selStrokes = group;
+            UpdateSelectionFrame();
+        }
+
+        /// <summary>Các nét còn sống của hình đang chọn.</summary>
+        List<Stroke> LiveSel()
+        {
+            var list = new List<Stroke>();
+            if (_selStrokes != null)
+                foreach (var s in _selStrokes) if (s != null && s.IsAlive && _strokes.Contains(s)) list.Add(s);
+            return list;
         }
 
         /// <summary>Chọn nhãn vừa dán (gọi sau PlaceSticker).</summary>
@@ -182,12 +250,12 @@ namespace VeCuChiTay.Drawing
         }
 
         /// <summary>Nét trên cùng (mới nhất) có điểm `w` nằm trong nửa độ dày + PickTolerance.</summary>
-        Stroke StrokeAt(Vector2 w)
+        Stroke StrokeAt(Vector2 w, Stroke exclude = null)
         {
             for (int i = _strokes.Count - 1; i >= 0; i--)
             {
                 var s = _strokes[i];
-                if (s == null || !s.IsAlive || IsActive(s) || s.Count == 0) continue;
+                if (s == null || s == exclude || !s.IsAlive || IsActive(s) || s.Count == 0) continue;
                 if (DistanceToStroke(w, s) <= s.Width * 0.5f + GameConfig.PickTolerance) return s;
             }
             return null;
@@ -237,6 +305,107 @@ namespace VeCuChiTay.Drawing
         bool HandleHit(Vector2 w) =>
             HasSelection && Vector2.Distance(w, HandlePosition()) <= GameConfig.StickerHandleSize * 0.75f;
 
+        /// <summary>Khung bao (không lề) của một nhóm nét.</summary>
+        static Rect GroupBounds(List<Stroke> group)
+        {
+            Rect b = StrokeBounds(group[0], 0f);
+            for (int i = 1; i < group.Count; i++)
+            {
+                var r = StrokeBounds(group[i], 0f);
+                b = Rect.MinMaxRect(Mathf.Min(b.xMin, r.xMin), Mathf.Min(b.yMin, r.yMin), Mathf.Max(b.xMax, r.xMax), Mathf.Max(b.yMax, r.yMax));
+            }
+            return b;
+        }
+
+        /// <summary>Khung chọn của HÌNH: khung bao + nửa độ dày nét lớn nhất + lề.</summary>
+        Rect SelectionRect()
+        {
+            var g = LiveSel();
+            var b = GroupBounds(g);
+            float w = 0f;
+            foreach (var s in g) w = Mathf.Max(w, s.Width);
+            float pad = w * 0.5f + 0.12f;
+            return Rect.MinMaxRect(b.xMin - pad, b.yMin - pad, b.xMax + pad, b.yMax + pad);
+        }
+
+        bool SelectionHit(Vector2 w) => HasStrokeSelection && SelectionRect().Contains(w);
+
+        // ------------------------------------------------------------------ biến đổi HÌNH (đổi cỡ / xoay)
+
+        void TakeSnapshot(List<Stroke> group)
+        {
+            _snapPts = new List<List<Vector2>>(group.Count);
+            _snapW = new List<float>(group.Count);
+            foreach (var s in group)
+            {
+                _snapPts.Add(new List<Vector2>(s.Points));
+                _snapW.Add(s.Width);
+            }
+            _snapBounds = GroupBounds(group);
+            _snapCenter = _snapBounds.center;
+        }
+
+        /// <summary>Điểm mới = c1 + Xoay(góc)·(p − c0)·tỉ lệ, tính từ ảnh chụp (không cộng dồn sai số); độ dày nét nhân theo tỉ lệ.</summary>
+        void ApplyStrokeTransform(List<Stroke> group, Vector2 c0, Vector2 c1, float scale, float angleDeg)
+        {
+            float r = angleDeg * Mathf.Deg2Rad, cos = Mathf.Cos(r), sin = Mathf.Sin(r);
+            var buf = new List<Vector2>();
+            for (int i = 0; i < group.Count && i < _snapPts.Count; i++)
+            {
+                if (!group[i].IsAlive) continue;
+                buf.Clear();
+                foreach (var p in _snapPts[i])
+                {
+                    Vector2 d = (p - c0) * scale;
+                    buf.Add(c1 + new Vector2(d.x * cos - d.y * sin, d.x * sin + d.y * cos));
+                }
+                group[i].SetPoints(buf);
+                group[i].SetWidth(_snapW[i] * scale);
+            }
+        }
+
+        void RestoreSnapshot(List<Stroke> group)
+        {
+            for (int i = 0; i < group.Count && i < _snapPts.Count; i++)
+            {
+                if (!group[i].IsAlive) continue;
+                group[i].SetPoints(_snapPts[i]);
+                group[i].SetWidth(_snapW[i]);
+            }
+        }
+
+        /// <summary>Hình đã khác ảnh chụp (đáng ghi một thao tác hoàn tác).</summary>
+        bool ChangedFromSnapshot(List<Stroke> group)
+        {
+            for (int i = 0; i < group.Count && i < _snapPts.Count; i++)
+            {
+                var s = group[i];
+                if (!s.IsAlive || s.Count == 0 || _snapPts[i].Count == 0) continue;
+                if ((s.Points[0] - _snapPts[i][0]).sqrMagnitude > 1e-8f || (s.Last - _snapPts[i][_snapPts[i].Count - 1]).sqrMagnitude > 1e-8f
+                    || Mathf.Abs(s.Width - _snapW[i]) > 1e-6f) return true;
+            }
+            return false;
+        }
+
+        /// <summary>Ghi một MoveOp hình (ảnh chụp trước khi biến đổi).</summary>
+        void RecordStrokeTransform(List<Stroke> group)
+        {
+            if (!ChangedFromSnapshot(group)) return;
+            var serials = new List<int>();
+            foreach (var s in group) serials.Add(s.Serial);
+            _moveOps.Add(new MoveOp { Stamp = ++_serial, StrokeSerials = serials, BeforePts = _snapPts, BeforeW = _snapW, Time = Time.time });
+            Version++;
+        }
+
+        /// <summary>Kẹp tỉ lệ để cạnh dài của hình nằm trong [ShapeMinSize, cạnh dài tờ giấy].</summary>
+        float ClampShapeScale(Rect bounds, float scale)
+        {
+            float longest = Mathf.Max(0.001f, Mathf.Max(bounds.width, bounds.height));
+            var paper = Paper;
+            float max = Mathf.Max(longest, Mathf.Max(paper.width, paper.height));
+            return Mathf.Clamp(scale, Mathf.Min(1f, GameConfig.ShapeMinSize / longest), max / longest);
+        }
+
         // ------------------------------------------------------------------ tư thế nhãn
 
         static StickerPose PoseOf(StickerOp op) => new StickerPose
@@ -279,16 +448,93 @@ namespace VeCuChiTay.Drawing
                 _waitRelease[slot] = true;
                 return true;
             }
-            if (HandleHit(pos))
+            if (LayerButtonHit(_frontBtn, pos) || LayerButtonHit(_backBtn, pos))
             {
-                BeginStickerDrag(slot, pos, _selected, DragKind.Resize);
+                if (LayerButtonHit(_frontBtn, pos)) BringSelectedToFront();
+                else SendSelectedToBack();
+                _waitRelease[slot] = true;
                 return true;
             }
-            if (StickerAt(pos) == _selected)
+            if (HandleHit(pos))
+            {
+                if (HasStickerSelection) BeginStickerDrag(slot, pos, _selected, DragKind.Resize);
+                else BeginStrokeResize(slot, pos);
+                return true;
+            }
+            if (HasStickerSelection && StickerAt(pos) == _selected)
             {
                 BeginStickerDrag(slot, pos, _selected, DragKind.Move);
                 return true;
             }
+            if (SelectionHit(pos))
+            {
+                BeginStrokeDrag(slot, pos, LiveSel(), true);
+                return true;
+            }
+            return false;
+        }
+
+        // ------------------------------------------------------------------ chạm 2 lần = chọn
+
+        /// <summary>Ghi lần chạm xuống (để nhận chạm 2 lần). `dot` = nét chấm lần chạm này vẽ ra (null nếu không vẽ).</summary>
+        void NoteTap(Vector2 pos, Stroke dot)
+        {
+            _tapTime = Time.time;
+            _tapPos = pos;
+            _tapDot = dot;
+        }
+
+        /// <summary>
+        /// Lần chạm này là lần thứ HAI (gần lần trước cả thời gian lẫn chỗ) và trúng một nhãn / hình → xóa chấm của lần đầu,
+        /// CHỌN thứ đó và bắt đầu kéo (ngón vẫn đang chạm). Trả true nếu đã chọn.
+        /// </summary>
+        bool TryDoubleTap(int slot, Vector2 pos)
+        {
+            if (Time.time - _tapTime > GameConfig.DoubleTapTime) return false;
+            if ((pos - _tapPos).sqrMagnitude > GameConfig.DoubleTapRadius * GameConfig.DoubleTapRadius) return false;
+            var dot = _tapDot;
+            // Lần đầu phải là một CHẠM (chấm nhỏ đã thả ra), không phải một nét vẽ thật
+            if (dot != null && dot.IsAlive && (IsActive(dot) || dot.Length > GameConfig.LongPressRadius)) return false;
+            var sticker = StickerAt(pos);
+            var hit = sticker == null ? StrokeAt(pos, dot) : null;
+            if (sticker == null && hit == null) return false;
+            _tapTime = -10f;
+            _tapDot = null;
+            if (dot != null && dot.IsAlive) RemoveStroke(dot);
+            if (sticker != null) BeginStickerDrag(slot, pos, sticker, DragKind.Move);
+            else
+            {
+                var group = ConnectedGroup(hit);
+                SelectStrokes(group);
+                BeginStrokeDrag(slot, pos, group, true);
+            }
+            Selected?.Invoke();
+            return true;
+        }
+
+        /// <summary>Thả ngón: lần chạm ra ngoài thứ đang chọn → giờ mới bỏ chọn (kịp đặt ngón thứ hai để pinch).</summary>
+        void ReleasePendingDeselect(int slot)
+        {
+            if (!_pendingDeselect[slot]) return;
+            _pendingDeselect[slot] = false;
+            Deselect();
+        }
+
+        /// <summary>
+        /// Vừa chạm xuống ở chế độ vẽ (Tự do), không trúng thứ đang chọn: chạm 2 lần → chọn; đang chọn thứ khác → chỉ bỏ chọn
+        /// (không vẽ). Trả true nếu lần chạm đã được dùng (không bắt đầu nét).
+        /// </summary>
+        bool HandleMovePress(int slot, Vector2 pos)
+        {
+            if (TryDoubleTap(slot, pos)) return true;
+            if (HasSelection)
+            {
+                _pendingDeselect[slot] = true;
+                _waitRelease[slot] = true;
+                NoteTap(pos, null);
+                return true;
+            }
+            ArmLongPress(slot, pos);
             return false;
         }
 
@@ -308,22 +554,32 @@ namespace VeCuChiTay.Drawing
             _resizeStartScale = op.Go.transform.localScale.x;
         }
 
-        void BeginStrokeDrag(int slot, Vector2 pos, List<Stroke> group)
+        void BeginStrokeDrag(int slot, Vector2 pos, List<Stroke> group, bool keepSelection = false)
         {
-            Deselect();
+            if (!keepSelection) Deselect();
             _drag = DragKind.Move;
             _dragSlot = slot;
             _dragLast = pos;
             _dragDelta = Vector2.zero;
             _dragSticker = null;
             _dragStrokes = group;
-            Rect b = StrokeBounds(group[0], 0f);
-            for (int i = 1; i < group.Count; i++)
-            {
-                var r = StrokeBounds(group[i], 0f);
-                b = Rect.MinMaxRect(Mathf.Min(b.xMin, r.xMin), Mathf.Min(b.yMin, r.yMin), Mathf.Max(b.xMax, r.xMax), Mathf.Max(b.yMax, r.yMax));
-            }
-            _dragBounds = b;
+            _dragBounds = GroupBounds(group);
+        }
+
+        /// <summary>Kéo chấm góc của HÌNH đang chọn: đổi cỡ quanh tâm hình.</summary>
+        void BeginStrokeResize(int slot, Vector2 pos)
+        {
+            var group = LiveSel();
+            _drag = DragKind.Resize;
+            _dragSlot = slot;
+            _dragLast = pos;
+            _dragDelta = Vector2.zero;
+            _dragSticker = null;
+            _dragStrokes = group;
+            TakeSnapshot(group);
+            _dragBounds = _snapBounds;
+            _dragScale = 1f;
+            _resizeStartDist = Mathf.Max(0.05f, Vector2.Distance(pos, _snapCenter));
         }
 
         /// <summary>Nhấc thứ nằm dưới `pos` (nhãn trước, rồi tới hình gồm các nét dính nhau). Trả false nếu không trúng gì.</summary>
@@ -338,7 +594,9 @@ namespace VeCuChiTay.Drawing
             }
             var s = StrokeAt(pos);
             if (s == null) return false;
-            BeginStrokeDrag(slot, pos, ConnectedGroup(s));
+            var group = ConnectedGroup(s);
+            SelectStrokes(group);   // thả ra vẫn chọn → phóng to / xoay / bỏ thùng rác tiếp
+            BeginStrokeDrag(slot, pos, group, true);
             PickedUp?.Invoke();
             return true;
         }
@@ -350,6 +608,11 @@ namespace VeCuChiTay.Drawing
                 Vector2 c = _dragSticker.Go.transform.position;
                 float scale = _resizeStartScale * Vector2.Distance(pos, c) / _resizeStartDist;
                 _dragSticker.Go.transform.localScale = Vector3.one * ClampStickerScale(_dragSticker, scale);
+            }
+            else if (_drag == DragKind.Resize && _dragStrokes != null)
+            {
+                _dragScale = ClampShapeScale(_snapBounds, Vector2.Distance(pos, _snapCenter) / _resizeStartDist);
+                ApplyStrokeTransform(_dragStrokes, _snapCenter, _snapCenter, _dragScale, 0f);
             }
             else if (_drag == DragKind.Move)
             {
@@ -401,6 +664,7 @@ namespace VeCuChiTay.Drawing
                 if ((after.Pos - _dragBefore.Pos).sqrMagnitude > 1e-6f || Mathf.Abs(after.Scale - _dragBefore.Scale) > 1e-5f)
                     _moveOps.Add(new MoveOp { Stamp = ++_serial, Sticker = _dragSticker, Before = _dragBefore, After = after, Time = Time.time });
             }
+            else if (_drag == DragKind.Resize && _dragStrokes != null) RecordStrokeTransform(_dragStrokes);
             else if (_dragStrokes != null && _dragDelta.sqrMagnitude > 1e-6f)
             {
                 var serials = new List<int>();
@@ -423,6 +687,7 @@ namespace VeCuChiTay.Drawing
             if (_overTrash) SetDraggedFaded(false);
             _overTrash = false;
             if (_dragSticker?.Go != null) ApplyPose(_dragSticker, _dragBefore);
+            else if (_drag == DragKind.Resize && _dragStrokes != null) RestoreSnapshot(_dragStrokes);
             else if (_dragStrokes != null) foreach (var s in _dragStrokes) if (s.IsAlive) s.Translate(-_dragDelta);
             _drag = DragKind.None;
             _dragSlot = -1;
@@ -493,7 +758,8 @@ namespace VeCuChiTay.Drawing
         }
 
         /// <summary>
-        /// Hai ngón chạm, ít nhất một ngón (hoặc điểm giữa) trên một nhãn → phóng to / xoay / dời nhãn đó theo hai ngón.
+        /// Hai ngón chạm: đang CHỌN nhãn / hình → biến đổi thứ đó (ngón ở đâu cũng được); chưa chọn → nhãn hoặc hình dưới một ngón
+        /// (hoặc điểm giữa) được chọn rồi phóng to / xoay / dời theo hai ngón.
         /// Nét đang vẽ dở bởi ngón đầu: ngắn thì hủy, dài thì kết thúc bình thường. Trả true khi đang pinch.
         /// </summary>
         bool UpdatePinch()
@@ -508,8 +774,20 @@ namespace VeCuChiTay.Drawing
             if (!_pinching)
             {
                 if (UIHitTest.IsBlocked((sa + sb) * 0.5f)) return false;
-                var target = StickerAt(a) ?? StickerAt(b) ?? StickerAt(mid);
-                if (target == null) return false;
+                StickerOp target = null;
+                List<Stroke> group = null;
+                if (HasStickerSelection) target = _selected;
+                else if (HasStrokeSelection) group = LiveSel();
+                else
+                {
+                    target = StickerAt(a) ?? StickerAt(b) ?? StickerAt(mid);
+                    if (target == null)
+                    {
+                        var hit = StrokeAt(a) ?? StrokeAt(b) ?? StrokeAt(mid);
+                        if (hit != null) group = ConnectedGroup(hit);
+                    }
+                }
+                if (target == null && group == null) return false;
                 for (int slot = 0; slot < Slots; slot++)
                 {
                     var s = _active[slot];
@@ -519,17 +797,44 @@ namespace VeCuChiTay.Drawing
                 }
                 EndErase();
                 CancelDrag();
-                Select(target);
+                for (int i = 0; i < _pendingDeselect.Length; i++) _pendingDeselect[i] = false;
                 _pinching = true;
-                _pinchSticker = target;
-                _pinchBefore = PoseOf(target);
                 _pinchStartDist = Mathf.Max(0.05f, Vector2.Distance(a, b));
                 _pinchStartAngle = Mathf.Atan2(b.y - a.y, b.x - a.x) * Mathf.Rad2Deg;
-                _pinchStartScale = target.Go.transform.localScale.x;
-                _pinchStartRot = target.Go.transform.eulerAngles.z;
                 _pinchStartMid = mid;
-                _pinchStartPos = target.Go.transform.position;
+                if (target != null)
+                {
+                    Select(target);
+                    _pinchSticker = target;
+                    _pinchStrokes = null;
+                    _pinchBefore = PoseOf(target);
+                    _pinchStartScale = target.Go.transform.localScale.x;
+                    _pinchStartRot = target.Go.transform.eulerAngles.z;
+                    _pinchStartPos = target.Go.transform.position;
+                }
+                else
+                {
+                    SelectStrokes(group);
+                    _pinchSticker = null;
+                    _pinchStrokes = group;
+                    TakeSnapshot(group);
+                }
                 PickedUp?.Invoke();
+            }
+            if (_pinchStrokes != null)
+            {
+                if (!_pinchStrokes.Exists(s => s.IsAlive))
+                {
+                    EndPinch();
+                    return false;
+                }
+                float f = ClampShapeScale(_snapBounds, Vector2.Distance(a, b) / _pinchStartDist);
+                float turn = Mathf.DeltaAngle(_pinchStartAngle, Mathf.Atan2(b.y - a.y, b.x - a.x) * Mathf.Rad2Deg);
+                Vector2 c1 = ClampInto(Paper, _snapCenter + (mid - _pinchStartMid));
+                ApplyStrokeTransform(_pinchStrokes, _snapCenter, c1, f, turn);
+                _waitRelease[0] = _waitRelease[1] = true;
+                UpdateSelectionFrame();
+                return true;
             }
             if (_pinchSticker?.Go == null)
             {
@@ -549,7 +854,12 @@ namespace VeCuChiTay.Drawing
         {
             if (!_pinching) return;
             _pinching = false;
-            if (_pinchSticker?.Go != null)
+            if (_pinchStrokes != null)
+            {
+                RecordStrokeTransform(_pinchStrokes);
+                _pinchStrokes = null;
+            }
+            else if (_pinchSticker?.Go != null)
             {
                 var after = PoseOf(_pinchSticker);
                 _moveOps.Add(new MoveOp { Stamp = ++_serial, Sticker = _pinchSticker, Before = _pinchBefore, After = after, Time = Time.time });
@@ -565,8 +875,13 @@ namespace VeCuChiTay.Drawing
             float wheel = InputCompat.ScrollDelta;
             if (Mathf.Abs(wheel) < 0.01f) return;
             Vector2 p = input.WorldPosition;
+            if (UIHitTest.IsBlocked(input.ScreenPosition)) return;
             var target = StickerAt(p);
-            if (target == null || UIHitTest.IsBlocked(input.ScreenPosition)) return;
+            if (target == null)
+            {
+                if (SelectionHit(p)) WheelStrokes(wheel);
+                return;
+            }
             Select(target);
             var before = PoseOf(target);
             target.Go.transform.localScale = Vector3.one * ClampStickerScale(target, before.Scale * (1f + 0.1f * Mathf.Sign(wheel)));
@@ -582,10 +897,39 @@ namespace VeCuChiTay.Drawing
             UpdateSelectionFrame();
         }
 
+        /// <summary>Lăn chuột trong khung HÌNH đang chọn: phóng to / thu nhỏ quanh tâm; các nấc liên tiếp gộp một thao tác.</summary>
+        void WheelStrokes(float wheel)
+        {
+            var group = LiveSel();
+            TakeSnapshot(group);
+            var before = _snapPts;
+            var beforeW = _snapW;
+            float f = ClampShapeScale(_snapBounds, 1f + 0.1f * Mathf.Sign(wheel));
+            ApplyStrokeTransform(group, _snapCenter, _snapCenter, f, 0f);
+            if (!ChangedFromSnapshot(group)) return;
+            var last = LastMoveOp;
+            bool merge = last != null && last.BeforePts != null && last.Stamp == _serial && Time.time - last.Time < 0.8f
+                         && last.StrokeSerials.Count == group.Count && group.TrueForAll(s => last.StrokeSerials.Contains(s.Serial));
+            if (merge) last.Time = Time.time;
+            else
+            {
+                var serials = new List<int>();
+                foreach (var s in group) serials.Add(s.Serial);
+                _moveOps.Add(new MoveOp { Stamp = ++_serial, StrokeSerials = serials, BeforePts = before, BeforeW = beforeW, Time = Time.time });
+            }
+            Version++;
+            UpdateSelectionFrame();
+        }
+
         // ------------------------------------------------------------------ khung chọn
 
         Vector2 HandlePosition()
         {
+            if (!HasStickerSelection)
+            {
+                var r = SelectionRect();
+                return new Vector2(r.xMax, r.yMin);   // góc dưới phải khung hình
+            }
             var sr = _selected.Go.GetComponent<SpriteRenderer>();
             var b = sr != null && sr.sprite != null ? sr.sprite.bounds : new Bounds(Vector3.zero, Vector3.one);
             return _selected.Go.transform.TransformPoint(new Vector3(b.max.x, b.min.y, 0f));   // góc dưới phải
@@ -593,17 +937,19 @@ namespace VeCuChiTay.Drawing
 
         void UpdateSelectionFrame()
         {
+            if (_selStrokes != null && !HasStrokeSelection) _selStrokes = null;   // hình đã bị tẩy / hoàn tác mất
             UpdateTrash();
-            bool show = AllowMove && HasSelection && _selected.Go.activeInHierarchy;
+            bool show = AllowMove && (HasStrokeSelection || (HasStickerSelection && _selected.Go.activeInHierarchy));
             if (!show)
             {
                 if (_frame != null) _frame.SetVisible(false);
                 if (_handle != null) _handle.enabled = false;
+                ShowLayerButtons(false, default);
                 return;
             }
             if (_frame == null || !_frame.IsAlive)
             {
-                _frame = new Stroke(transform, KidPalette.Purple, 0.05f, SortingOrder + 5, "StickerFrame");
+                _frame = new Stroke(transform, KidPalette.Purple, 0.05f, OverlayOrder, "StickerFrame");
                 _frame.SetLoop(true);
             }
             if (_handle == null)
@@ -612,23 +958,38 @@ namespace VeCuChiTay.Drawing
                 _handle.transform.SetParent(transform, false);
                 _handle.sprite = KidArt.Get("CandyCircle");
                 _handle.color = KidPalette.Purple;
-                _handle.sortingOrder = SortingOrder + 6;
+                _handle.sortingOrder = OverlayOrder + 1;
             }
-            var sr = _selected.Go.GetComponent<SpriteRenderer>();
-            var bb = sr != null && sr.sprite != null ? sr.sprite.bounds : new Bounds(Vector3.zero, Vector3.one);
-            var t = _selected.Go.transform;
-            float pad = 0.08f / Mathf.Max(0.001f, Mathf.Abs(t.lossyScale.x));
-            var corners = new List<Vector2>
+            List<Vector2> corners;
+            if (HasStickerSelection)
             {
-                t.TransformPoint(new Vector3(bb.min.x - pad, bb.min.y - pad, 0f)),
-                t.TransformPoint(new Vector3(bb.max.x + pad, bb.min.y - pad, 0f)),
-                t.TransformPoint(new Vector3(bb.max.x + pad, bb.max.y + pad, 0f)),
-                t.TransformPoint(new Vector3(bb.min.x - pad, bb.max.y + pad, 0f)),
-            };
+                var sr = _selected.Go.GetComponent<SpriteRenderer>();
+                var bb = sr != null && sr.sprite != null ? sr.sprite.bounds : new Bounds(Vector3.zero, Vector3.one);
+                var t = _selected.Go.transform;
+                float pad = 0.08f / Mathf.Max(0.001f, Mathf.Abs(t.lossyScale.x));
+                corners = new List<Vector2>
+                {
+                    t.TransformPoint(new Vector3(bb.min.x - pad, bb.min.y - pad, 0f)),
+                    t.TransformPoint(new Vector3(bb.max.x + pad, bb.min.y - pad, 0f)),
+                    t.TransformPoint(new Vector3(bb.max.x + pad, bb.max.y + pad, 0f)),
+                    t.TransformPoint(new Vector3(bb.min.x - pad, bb.max.y + pad, 0f)),
+                };
+            }
+            else
+            {
+                var r = SelectionRect();
+                corners = new List<Vector2>
+                {
+                    new Vector2(r.xMin, r.yMin), new Vector2(r.xMax, r.yMin), new Vector2(r.xMax, r.yMax), new Vector2(r.xMin, r.yMax),
+                };
+            }
             _frame.SetPoints(corners);
             _frame.SetVisible(true);
             _handle.enabled = true;
             _handle.transform.position = HandlePosition();
+            Vector2 cmin = corners[0], cmax = corners[0];
+            foreach (var p in corners) { cmin = Vector2.Min(cmin, p); cmax = Vector2.Max(cmax, p); }
+            ShowLayerButtons(!IsDragging && !_pinching, Rect.MinMaxRect(cmin.x, cmin.y, cmax.x, cmax.y));
             if (_handle.sprite != null)
                 _handle.transform.localScale = Vector3.one * (GameConfig.StickerHandleSize / Mathf.Max(0.01f, _handle.sprite.bounds.size.x));
         }
@@ -643,7 +1004,16 @@ namespace VeCuChiTay.Drawing
             if (op.Sticker != null) ApplyPose(op.Sticker, op.Before);
             else if (op.StrokeSerials != null)
                 foreach (var s in _strokes)
-                    if (s.IsAlive && op.StrokeSerials.Contains(s.Serial)) s.Translate(-op.Delta);
+                {
+                    int k = s.IsAlive ? op.StrokeSerials.IndexOf(s.Serial) : -1;
+                    if (k < 0) continue;
+                    if (op.BeforePts != null)
+                    {
+                        s.SetPoints(op.BeforePts[k]);
+                        s.SetWidth(op.BeforeW[k]);
+                    }
+                    else s.Translate(-op.Delta);
+                }
             UpdateSelectionFrame();
         }
 
@@ -652,8 +1022,13 @@ namespace VeCuChiTay.Drawing
             CancelDrag();
             _pinching = false;
             _pinchSticker = null;
+            _pinchStrokes = null;
+            _tapDot = null;
+            _tapTime = -10f;
+            for (int i = 0; i < _pendingDeselect.Length; i++) _pendingDeselect[i] = false;
             _moveOps.Clear();
             _stickerDeletes.Clear();
+            _layerOps.Clear();
             Deselect();
         }
 
@@ -672,11 +1047,11 @@ namespace VeCuChiTay.Drawing
                 _trashBg = new GameObject("Trash").AddComponent<SpriteRenderer>();
                 _trashBg.transform.SetParent(transform, false);
                 _trashBg.sprite = KidArt.Get("CandyCircle");
-                _trashBg.sortingOrder = SortingOrder + 7;
+                _trashBg.sortingOrder = OverlayOrder + 2;
                 _trashIcon = new GameObject("Icon").AddComponent<SpriteRenderer>();
                 _trashIcon.transform.SetParent(_trashBg.transform, false);
                 _trashIcon.sprite = IconFactory.Get("trash");
-                _trashIcon.sortingOrder = SortingOrder + 8;
+                _trashIcon.sortingOrder = OverlayOrder + 3;
             }
             _trashBg.enabled = _trashIcon.enabled = true;
             // Bình thường: nền trắng, thùng đỏ; có thứ đang nằm trên: nền đỏ, thùng trắng, to hơn
@@ -734,7 +1109,7 @@ namespace VeCuChiTay.Drawing
                 op.Removed.Add(new Snapshot
                 {
                     Points = new List<Vector2>(s.Points), Color = s.Color, Width = s.Width, EndTime = s.EndTime,
-                    Serial = s.Serial, Index = idx, RecognizedAs = s.RecognizedAs,
+                    Serial = s.Serial, Index = idx, RecognizedAs = s.RecognizedAs, Layer = s.Layer,
                 });
             }
             if (op.Removed.Count == 0) return;
@@ -762,10 +1137,143 @@ namespace VeCuChiTay.Drawing
         public bool DeleteSelected()
         {
             if (!HasSelection) return false;
-            DeleteSticker(_selected);
+            if (HasStickerSelection) DeleteSticker(_selected);
+            else
+            {
+                var group = LiveSel();
+                Deselect();
+                DeleteStrokes(group);
+            }
             UpdateSelectionFrame();
             return true;
         }
+
+        // ------------------------------------------------------------------ lớp: lên trên cùng / xuống dưới cùng
+
+        float LayerButtonSize => GameConfig.StickerHandleSize * 1.5f;
+
+        bool LayerButtonHit(SpriteRenderer b, Vector2 w) =>
+            b != null && b.enabled && Vector2.Distance(w, b.transform.position) <= LayerButtonSize * 0.6f;
+
+        /// <summary>Vị trí nút Lên trên cùng / Xuống dưới cùng (world) — test bấm thử.</summary>
+        public Vector2 FrontButtonPosition => _frontBtn != null ? (Vector2)_frontBtn.transform.position : Vector2.zero;
+        public Vector2 BackButtonPosition => _backBtn != null ? (Vector2)_backBtn.transform.position : Vector2.zero;
+
+        SpriteRenderer MakeLayerButton(string name, string icon, Color color)
+        {
+            var bg = new GameObject(name).AddComponent<SpriteRenderer>();
+            bg.transform.SetParent(transform, false);
+            bg.sprite = KidArt.Get("CandyCircle");
+            bg.color = color;
+            bg.sortingOrder = OverlayOrder + 1;
+            var ic = new GameObject("Icon").AddComponent<SpriteRenderer>();
+            ic.transform.SetParent(bg.transform, false);
+            ic.sprite = IconFactory.Get(icon);
+            ic.color = Color.white;
+            ic.sortingOrder = OverlayOrder + 2;
+            if (bg.sprite != null && ic.sprite != null)
+                ic.transform.localScale = Vector3.one * (bg.sprite.bounds.size.x * 0.6f / Mathf.Max(0.01f, ic.sprite.bounds.size.x));
+            return bg;
+        }
+
+        /// <summary>Hai nút tròn cạnh góc trên phải khung chọn (khung sát mép phải tờ giấy → sang bên trái).</summary>
+        void ShowLayerButtons(bool show, Rect frame)
+        {
+            if (!show)
+            {
+                SetLayerButton(_frontBtn, false, default);
+                SetLayerButton(_backBtn, false, default);
+                return;
+            }
+            if (_frontBtn == null) _frontBtn = MakeLayerButton("ToFrontButton", "to_front", KidPalette.Purple);
+            if (_backBtn == null) _backBtn = MakeLayerButton("ToBackButton", "to_back", KidPalette.Blue);
+            float sz = LayerButtonSize, gap = sz * 0.2f;
+            var paper = Paper;
+            float x = frame.xMax + gap + sz * 0.5f;
+            if (x + sz * 0.5f > paper.xMax) x = frame.xMin - gap - sz * 0.5f;
+            float top = Mathf.Min(frame.yMax - sz * 0.5f, paper.yMax - sz * 0.5f);
+            SetLayerButton(_frontBtn, true, new Vector2(x, top));
+            SetLayerButton(_backBtn, true, new Vector2(x, top - sz - gap));
+        }
+
+        void SetLayerButton(SpriteRenderer b, bool on, Vector2 pos)
+        {
+            if (b == null) return;
+            b.enabled = on;
+            var ic = b.transform.childCount > 0 ? b.transform.GetChild(0).GetComponent<SpriteRenderer>() : null;
+            if (ic != null) ic.enabled = on;
+            if (!on) return;
+            b.transform.position = new Vector3(pos.x, pos.y, 0f);
+            if (b.sprite != null) b.transform.localScale = Vector3.one * (LayerButtonSize / Mathf.Max(0.01f, b.sprite.bounds.size.x));
+        }
+
+        void SetStrokeLayer(Stroke s, int layer) => s.SetLayer(layer, OrderOf(layer));
+
+        void SetStickerLayer(StickerOp op, int layer)
+        {
+            op.Layer = layer;
+            var sr = op.Go != null ? op.Go.GetComponent<SpriteRenderer>() : null;
+            if (sr != null) sr.sortingOrder = OrderOf(layer);
+        }
+
+        LayerOp CaptureLayers()
+        {
+            var op = new LayerOp { PrevLayer = _layer };
+            foreach (var s in _strokes) if (s.IsAlive) op.StrokeLayers[s.Serial] = s.Layer;
+            foreach (var st in _stickers) op.StickerLayers[st] = st.Layer;
+            return op;
+        }
+
+        void PushLayerOp(LayerOp op, bool toFront)
+        {
+            op.Stamp = ++_serial;
+            _layerOps.Add(op);
+            Version++;
+            UpdateSelectionFrame();
+            LayerChanged?.Invoke(toFront);
+        }
+
+        /// <summary>Đưa thứ đang chọn LÊN TRÊN CÙNG (trên mọi nét / nhãn hiện có; nét vẽ sau vẫn nằm trên nó). Hoàn tác được.</summary>
+        public bool BringSelectedToFront()
+        {
+            if (!HasSelection) return false;
+            var op = CaptureLayers();
+            int layer = NextLayer();
+            if (HasStickerSelection) SetStickerLayer(_selected, layer);
+            else foreach (var s in LiveSel()) SetStrokeLayer(s, layer);
+            NextLayer();
+            PushLayerOp(op, true);
+            return true;
+        }
+
+        /// <summary>Đưa thứ đang chọn XUỐNG DƯỚI CÙNG (mọi thứ khác lùi lên một lớp; màu tô vẫn ở dưới hết). Hoàn tác được.</summary>
+        public bool SendSelectedToBack()
+        {
+            if (!HasSelection) return false;
+            var op = CaptureLayers();
+            var sel = HasStickerSelection ? null : LiveSel();
+            foreach (var s in _strokes)
+                if (s.IsAlive && (sel == null || !sel.Contains(s))) SetStrokeLayer(s, Mathf.Min(s.Layer + 1, MaxLayer));
+            foreach (var st in _stickers)
+                if (st != _selected || sel != null) SetStickerLayer(st, Mathf.Min(st.Layer + 1, MaxLayer));
+            if (sel == null) SetStickerLayer(_selected, 0);
+            else foreach (var s in sel) SetStrokeLayer(s, 0);
+            NextLayer();
+            PushLayerOp(op, false);
+            return true;
+        }
+
+        void UndoLayer(LayerOp op)
+        {
+            _layerOps.Remove(op);
+            foreach (var s in _strokes)
+                if (s.IsAlive && op.StrokeLayers.TryGetValue(s.Serial, out int l)) SetStrokeLayer(s, l);
+            foreach (var kv in op.StickerLayers) SetStickerLayer(kv.Key, kv.Value);
+            _layer = op.PrevLayer;
+            UpdateSelectionFrame();
+        }
+
+        LayerOp LastLayerOp => _layerOps.Count > 0 ? _layerOps[_layerOps.Count - 1] : null;
 
         // ------------------------------------------------------------------ API cho test / điều khiển bằng code
 
@@ -785,11 +1293,73 @@ namespace VeCuChiTay.Drawing
         public void ScaleSelected(float factor)
         {
             if (!HasSelection) return;
+            if (!HasStickerSelection)
+            {
+                var group = LiveSel();
+                TakeSnapshot(group);
+                ApplyStrokeTransform(group, _snapCenter, _snapCenter, ClampShapeScale(_snapBounds, factor), 0f);
+                RecordStrokeTransform(group);
+                UpdateSelectionFrame();
+                return;
+            }
             var before = PoseOf(_selected);
             _selected.Go.transform.localScale = Vector3.one * ClampStickerScale(_selected, before.Scale * factor);
             _moveOps.Add(new MoveOp { Stamp = ++_serial, Sticker = _selected, Before = before, After = PoseOf(_selected), Time = Time.time });
             Version++;
             UpdateSelectionFrame();
+        }
+
+        /// <summary>Xoay thứ đang chọn `degrees` độ quanh tâm (như hai ngón xoay) — một thao tác hoàn tác được. Test / code.</summary>
+        public void RotateSelected(float degrees)
+        {
+            if (!HasSelection) return;
+            if (!HasStickerSelection)
+            {
+                var group = LiveSel();
+                TakeSnapshot(group);
+                ApplyStrokeTransform(group, _snapCenter, _snapCenter, 1f, degrees);
+                RecordStrokeTransform(group);
+            }
+            else
+            {
+                var before = PoseOf(_selected);
+                var after = before;
+                after.Angle += degrees;
+                ApplyPose(_selected, after);
+                _moveOps.Add(new MoveOp { Stamp = ++_serial, Sticker = _selected, Before = before, After = after, Time = Time.time });
+                Version++;
+            }
+            UpdateSelectionFrame();
+        }
+
+        /// <summary>Chọn nhãn / hình tại `world` (như chạm 2 lần, không kéo). Test / code.</summary>
+        public bool SelectAt(Vector2 world)
+        {
+            if (!AllowMove) return false;
+            var st = StickerAt(world);
+            if (st != null) { Select(st); return true; }
+            var s = StrokeAt(world);
+            if (s == null) return false;
+            SelectStrokes(ConnectedGroup(s));
+            return true;
+        }
+
+        /// <summary>Giả lập một lần chạm (xuống + thả) ở chế độ vẽ tại `world`, theo đúng luồng UpdateSlot — test chạm 2 lần.</summary>
+        public void SimulateTap(Vector2 world)
+        {
+            const int slot = 0;
+            _waitRelease[slot] = false;
+            if (!TryBeginDirectDrag(slot, world) && !(AllowMove && HandleMovePress(slot, world)))
+            {
+                var dot = BeginStroke(slot, world);
+                if (AllowMove) NoteTap(world, dot);
+            }
+            // thả
+            if (_drag != DragKind.None) EndDrag();
+            else if (_active[slot] != null) EndStroke(slot);
+            _pressArmed[slot] = false;
+            _waitRelease[slot] = false;
+            ReleasePendingDeselect(slot);
         }
     }
 }

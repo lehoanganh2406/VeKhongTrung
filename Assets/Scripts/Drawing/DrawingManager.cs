@@ -87,7 +87,17 @@ namespace VeCuChiTay.Drawing
             public int Stamp;
             public GameObject Go;
             public bool Deleted;   // bỏ vào thùng rác (ẩn, giữ lại để Hoàn tác)
+            public int Layer;
         }
+
+        // ---------------- Lớp vẽ: thứ tạo sau nằm trên ----------------
+        /// <summary>Số lớp tối đa (sorting order nét / nhãn = SortingOrder + lớp); lớp phủ (khung chọn, thùng rác…) nằm trên hết.</summary>
+        public const int MaxLayer = 900;
+        /// <summary>Sorting order của các lớp phủ (khung chọn, chấm góc, bóng nhãn, vòng tẩy, thùng rác) — luôn trên nét / nhãn.</summary>
+        public int OverlayOrder => SortingOrder + MaxLayer + 10;
+        int _layer;   // lớp của nét vẽ MỚI; mỗi lần dán nhãn tăng 2 (nhãn ở giữa, nét sau ở trên)
+        int OrderOf(int layer) => SortingOrder + Mathf.Clamp(layer, 0, MaxLayer);
+        int NextLayer() => _layer = Mathf.Min(_layer + 1, MaxLayer);
         readonly List<StickerOp> _stickers = new List<StickerOp>();
         /// <summary>Số nhãn đang dán trên giấy.</summary>
         public int StickerCount => _stickers.FindAll(x => !x.Deleted).Count;
@@ -110,9 +120,12 @@ namespace VeCuChiTay.Drawing
             var sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = StampSprite;
             sr.color = StampColor;
-            sr.sortingOrder = SortingOrder + 3;
+            // Lớp: nhãn nằm TRÊN mọi thứ có trước; nét vẽ SAU nhãn lại nằm trên nhãn (_layer tăng tiếp)
+            int layer = NextLayer();
+            sr.sortingOrder = OrderOf(layer);
             go.transform.localScale = Vector3.one * StampScale(StampSprite);
-            _stickers.Add(new StickerOp { Stamp = ++_serial, Go = go });
+            _stickers.Add(new StickerOp { Stamp = ++_serial, Go = go, Layer = layer });
+            NextLayer();
             Version++;
             return true;
         }
@@ -214,7 +227,7 @@ namespace VeCuChiTay.Drawing
             public List<Vector2> Points;
             public Color Color;
             public float Width, EndTime;
-            public int Serial, Index;
+            public int Serial, Index, Layer;
             public string RecognizedAs;
         }
 
@@ -293,6 +306,7 @@ namespace VeCuChiTay.Drawing
             if (AllowMove)
             {
                 // Hai ngón trên nhãn / đang kéo nét hoặc nhãn → không vẽ, tô, dán trong khung hình này
+                if (_selStrokes != null) UpdateSelectionFrame();   // hoàn tác / tẩy có thể dựng lại hoặc xóa nét của hình đang chọn
                 if (UpdatePinch()) return;
                 if (UpdateDrag(input)) return;
                 UpdateWheel(input);
@@ -311,7 +325,11 @@ namespace VeCuChiTay.Drawing
 
         void UpdateSlot(int slot, bool drawGesture, bool freshHand, Vector2 pos, Vector2 screen)
         {
-            if (!drawGesture) _waitRelease[slot] = false;
+            if (!drawGesture)
+            {
+                _waitRelease[slot] = false;
+                ReleasePendingDeselect(slot);
+            }
             // Khe vừa nhận một bàn tay khác → không nối nét của tay cũ sang tay mới
             if (freshHand && _active[slot] != null) EndStroke(slot);
 
@@ -325,14 +343,12 @@ namespace VeCuChiTay.Drawing
                     _waitRelease[slot] = true;
                     return;
                 }
-                // Tự do: chạm trúng nhãn đang chọn / chấm đổi cỡ → kéo ngay; còn lại vẽ, nhưng giữ yên trên nét / nhãn → nhấc lên
+                // Tự do: chạm trúng thứ đang chọn / chấm đổi cỡ → kéo ngay; chạm 2 lần vào nhãn / hình → chọn; đang chọn mà chạm
+                // ra ngoài → bỏ chọn (không vẽ); còn lại vẽ, nhưng giữ yên trên nét / nhãn → nhấc lên
                 if (TryBeginDirectDrag(slot, pos)) return;
-                if (AllowMove)
-                {
-                    Deselect();
-                    ArmLongPress(slot, pos);
-                }
-                BeginStroke(slot, pos);
+                if (AllowMove && HandleMovePress(slot, pos)) return;
+                var dot = BeginStroke(slot, pos);
+                if (AllowMove) NoteTap(pos, dot);
                 return;
             }
 
@@ -455,7 +471,7 @@ namespace VeCuChiTay.Drawing
                     _erase.Removed.Add(new Snapshot
                     {
                         Points = new List<Vector2>(s.Points), Color = s.Color, Width = s.Width, EndTime = s.EndTime,
-                        Serial = s.Serial, Index = i, RecognizedAs = s.RecognizedAs,
+                        Serial = s.Serial, Index = i, RecognizedAs = s.RecognizedAs, Layer = s.Layer,
                     });
                 _strokes.RemoveAt(i);
                 StrokeRemoved?.Invoke(s);
@@ -464,6 +480,7 @@ namespace VeCuChiTay.Drawing
                 foreach (var piece in pieces)
                 {
                     var n = NewStroke(s.Color, s.Width);
+                    n.SetLayer(s.Layer, OrderOf(s.Layer));   // khúc còn lại giữ lớp của nét gốc
                     n.SetPoints(piece);
                     n.EndTime = s.EndTime;
                     _strokes.Insert(at++, n);
@@ -500,13 +517,18 @@ namespace VeCuChiTay.Drawing
                 {
                     Serial = snap.Serial, EndTime = snap.EndTime, RecognizedAs = snap.RecognizedAs,
                 };
+                s.SetLayer(snap.Layer, OrderOf(snap.Layer));
                 s.SetPoints(snap.Points);
                 _strokes.Insert(Mathf.Clamp(snap.Index, 0, _strokes.Count), s);
             }
         }
 
-        Stroke NewStroke(Color color, float width) =>
-            new Stroke(_root, color, width, SortingOrder, $"Stroke_{_strokes.Count}") { Serial = ++_serial };
+        Stroke NewStroke(Color color, float width)
+        {
+            var s = new Stroke(_root, color, width, OrderOf(_layer), $"Stroke_{_strokes.Count}") { Serial = ++_serial };
+            s.SetLayer(_layer, OrderOf(_layer));
+            return s;
+        }
 
         /// <summary>Bắt đầu nét cho tay chính.</summary>
         public Stroke BeginStroke(Vector2 pos) => BeginStroke(HandInput.Instance != null ? HandInput.Instance.PrimarySlot : 0, pos);
@@ -548,7 +570,7 @@ namespace VeCuChiTay.Drawing
             EndPinch();
             Stroke s = CurrentStroke;
             if (s == null && (_eraseOps.Count > 0 || _fillOps.Count > 0 || _stickers.Count > 0 || _moveOps.Count > 0
-                              || _stickerDeletes.Count > 0))
+                              || _stickerDeletes.Count > 0 || _layerOps.Count > 0))
             {
                 // Thao tác tẩy / tô / dán nhãn / kéo gần nhất — chỉ hoàn tác nếu không có nét nào tạo SAU nó
                 var op = _eraseOps.Count > 0 ? _eraseOps[_eraseOps.Count - 1] : null;
@@ -556,11 +578,14 @@ namespace VeCuChiTay.Drawing
                 var sop = _stickers.Count > 0 ? _stickers[_stickers.Count - 1] : null;
                 var mop = LastMoveOp;
                 var dop = _stickerDeletes.Count > 0 ? _stickerDeletes[_stickerDeletes.Count - 1] : null;
+                var lop = LastLayerOp;
                 int stamp = Mathf.Max(op != null ? op.Stamp : -1, fop != null ? fop.Stamp : -1, sop != null ? sop.Stamp : -1,
                     mop != null ? mop.Stamp : -1, dop != null ? dop.Stamp : -1);
+                stamp = Mathf.Max(stamp, lop != null ? lop.Stamp : -1);
                 if (!_strokes.Exists(x => x.Serial > stamp))
                 {
-                    if (dop != null && dop.Stamp == stamp) UndoStickerDelete(dop);
+                    if (lop != null && lop.Stamp == stamp) UndoLayer(lop);
+                    else if (dop != null && dop.Stamp == stamp) UndoStickerDelete(dop);
                     else if (mop != null && mop.Stamp == stamp) UndoMove(mop);
                     else if (sop != null && sop.Stamp == stamp)
                     {
@@ -632,6 +657,7 @@ namespace VeCuChiTay.Drawing
             ClearMoves();
             foreach (var st in _stickers) if (st.Go != null) Destroy(st.Go);
             _stickers.Clear();
+            _layer = 0;
             Cleared?.Invoke();
         }
 

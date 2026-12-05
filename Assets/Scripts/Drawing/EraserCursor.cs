@@ -32,7 +32,7 @@ namespace VeCuChiTay.Drawing
             }
             if (_ring == null)
             {
-                _ring = RenderUtil.CreateLine(_parent, _name, new Color(0.3f, 0.32f, 0.4f, 0.75f), 0.035f, drawing.SortingOrder + 5);
+                _ring = RenderUtil.CreateLine(_parent, _name, new Color(0.3f, 0.32f, 0.4f, 0.75f), 0.035f, drawing.OverlayOrder);
                 _ring.loop = true;
                 _ring.positionCount = 32;
             }

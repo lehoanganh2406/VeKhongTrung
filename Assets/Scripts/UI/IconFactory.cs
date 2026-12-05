@@ -330,6 +330,18 @@ namespace VeCuChiTay.UI
                     c.Polyline(t, V(0.3f, 0.9f), V(0.1f, 0.9f), V(0.1f, 0.7f));
                     c.Polyline(t, V(0.5f, 0.75f), V(0.75f, 0.6f), V(0.75f, 0.35f), V(0.5f, 0.22f), V(0.25f, 0.35f), V(0.25f, 0.6f), V(0.5f, 0.75f));
                     break;
+                case "to_front":   // mũi tên lên khỏi chồng lớp: đưa lên trên cùng
+                    c.Line(V(0.18f, 0.16f), V(0.82f, 0.16f), t);
+                    c.Line(V(0.18f, 0.34f), V(0.82f, 0.34f), t * 0.7f);
+                    c.Line(V(0.5f, 0.46f), V(0.5f, 0.86f), t);
+                    c.Polygon(V(0.26f, 0.64f), V(0.5f, 0.92f), V(0.74f, 0.64f));
+                    break;
+                case "to_back":    // mũi tên xuống dưới chồng lớp: đưa xuống dưới cùng
+                    c.Line(V(0.5f, 0.92f), V(0.5f, 0.52f), t);
+                    c.Polygon(V(0.26f, 0.7f), V(0.5f, 0.42f), V(0.74f, 0.7f));
+                    c.Line(V(0.18f, 0.3f), V(0.82f, 0.3f), t * 0.7f);
+                    c.Line(V(0.18f, 0.12f), V(0.82f, 0.12f), t);
+                    break;
                 case "list":
                     for (int k = 0; k < 3; k++)
                     {

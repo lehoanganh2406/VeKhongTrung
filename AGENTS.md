@@ -841,3 +841,25 @@ Chỉ đổi lớp UI/visual, logic game giữ nguyên. UI vẫn là prefab sinh
   (UndoErase dựng lại, giữ Serial). Sự kiện `ItemDeleted` → tiếng xóa + toast "bấm Hoàn tác nếu muốn lấy lại". Khác nút Xóa hết (giữ 1 s) ở hộp bút.
   CHẾ ĐỘ DÁN (nhãn theo con trỏ): thùng rác luôn hiện; CHẠM thùng = THÔI DÁN (`TapTrash` → `StampCancelled` → `SetStamp(false)`, bỏ chọn),
   KHÔNG xóa nhãn vừa dán; bóng nhãn ẩn khi rê lên thùng (`IsOverTrash`). KÉO vào thùng vẫn xóa.
+
+## Chạm 2 lần để chọn + phóng to / xoay hình vẽ (Tự do)
+- CHẠM 2 LẦN (`GameConfig.DoubleTapTime` 0.4 s, `DoubleTapRadius` 0.4 world) vào nhãn hoặc nét → CHỌN nhãn / cả HÌNH (nét dính nhau)
+  (khung tím + chấm góc, sự kiện `Selected` → FreeDrawMode: tiếng pop + toast hướng dẫn 2 lần đầu). Chấm nhỏ lần chạm đầu vẽ ra bị xóa;
+  lần đầu là nét thật (dài > LongPressRadius) thì không tính. Nhấn giữ nhấc hình giờ cũng CHỌN luôn hình đó.
+- Đang chọn: chạm vào thứ đang chọn = kéo ngay; chấm góc = đổi cỡ quanh tâm; HAI NGÓN Ở BẤT KỲ ĐÂU = phóng to + xoay + dời (chưa chọn → nhãn
+  hoặc hình dưới ngón); lăn chuột trong khung = phóng to; chạm ra ngoài = bỏ chọn lúc THẢ ngón (`_pendingDeselect`, kịp đặt ngón 2), không vẽ chấm;
+  chạm thùng rác = xóa (hình = EraseOp, hoàn tác được).
+- Hình đổi cỡ / xoay: `TakeSnapshot` (điểm + độ dày) → `ApplyStrokeTransform` (c1 + Xoay·(p − c0)·tỉ lệ, độ dày × tỉ lệ) → `MoveOp.BeforePts/BeforeW`
+  (Hoàn tác = khôi phục ảnh chụp; kéo thường vẫn dùng Delta). Cạnh dài hình kẹp [`ShapeMinSize` 0.3, cạnh dài tờ giấy].
+- API test: `SimulateTap`, `SelectAt`, `SelectedStrokeCount`, `ScaleSelected` / `RotateSelected` (nhãn và hình).
+  Test PlayMode `FreeDraw_DoubleTapSelects_ThenScaleRotateMoveDelete_WithUndo`.
+- Cỡ nút điện thoại: `UIMetrics.MinTouch` = clamp(7 mm theo dpi, MinButtonUnits 72, `MaxButtonFracOfHeight` 10.5% chiều cao canvas) — trước đây 9 mm
+  không chặn trên làm hàng nút HUD trên iPhone to gấp đôi, đè lên đề bài / tờ giấy.
+- LỚP VẼ (thứ tạo sau nằm trên): `Stroke.Layer` / `StickerOp.Layer`, sorting order = `SortingOrder + lớp` (≤ `DrawingManager.MaxLayer` 900).
+  `_layer` = lớp của nét mới; mỗi lần dán nhãn: nhãn lấy lớp +1, nét sau đó lớp +2 → nét vẽ SAU nhãn đè lên nhãn, nhãn dán sau nằm trên nét cũ.
+  Khúc tẩy còn lại / Hoàn tác tẩy giữ lớp gốc (Snapshot.Layer). Lớp phủ (khung chọn, chấm góc, bóng nhãn, vòng tẩy, thùng rác) = `OverlayOrder`.
+  Màu tô (FillLayer) vẫn nằm dưới mọi nét / nhãn. Chế độ không có nhãn: mọi nét ở lớp 0 như cũ.
+- Đổi lớp: khi đang chọn, cạnh góc trên phải khung chọn có 2 nút tròn world-space `ToFrontButton` (tím, icon `to_front`) / `ToBackButton`
+  (xanh, `to_back`) — ẩn khi đang kéo / pinch, khung sát mép phải giấy → sang trái. `BringSelectedToFront` (lớp mới = NextLayer, nét vẽ sau vẫn
+  trên) / `SendSelectedToBack` (mọi thứ khác +1 lớp, thứ chọn = 0; màu tô vẫn dưới hết). Mỗi lần = `LayerOp` (lưu lớp cũ mọi nét theo Serial +
+  nhãn + `_layer`) → Hoàn tác. Sự kiện `LayerChanged` → toast. Bấm nút không bỏ chọn.

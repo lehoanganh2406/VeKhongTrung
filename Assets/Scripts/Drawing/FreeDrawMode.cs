@@ -61,6 +61,7 @@ namespace VeCuChiTay.Drawing
         public DrawingManager Drawing => _drawing;
         public ToolbarUI Toolbar => _toolbar;
         public ToastUI Toast => _toast;
+        int _selectHints;
         public IReadOnlyList<Stroke> CurrentGroup => _group;
         public DrawingBackground Background => _background;
 
@@ -148,6 +149,21 @@ namespace VeCuChiTay.Drawing
             {
                 SoundFX.Instance?.Click();
                 Haptics.Tap();
+            };
+            // Chạm 2 lần chọn nhãn / hình: tiếng "pop" + nhắc cách dùng (2 lần đầu mỗi phiên)
+            _drawing.Selected += () =>
+            {
+                SoundFX.Instance?.Click();
+                Haptics.Tap();
+                if (_selectHints++ < 2)
+                    _toast.Show("Đã chọn — kéo để di chuyển, 2 ngón để phóng to / xoay, kéo vào thùng rác để xóa", 2.2f);
+            };
+            // Đổi lớp thứ đang chọn
+            _drawing.LayerChanged += front =>
+            {
+                SoundFX.Instance?.Click();
+                Haptics.Tap();
+                _toast.Show(front ? "Đã đưa lên trên cùng" : "Đã đưa xuống dưới cùng", 1.4f);
             };
             // Đang dán mà chạm thùng rác → thôi dán, nhãn đã dán giữ nguyên
             _drawing.StampCancelled += () =>
@@ -433,7 +449,7 @@ namespace VeCuChiTay.Drawing
             {
                 _stampGhost = new GameObject("StampGhost").AddComponent<SpriteRenderer>();
                 _stampGhost.transform.SetParent(transform, false);
-                _stampGhost.sortingOrder = _drawing.SortingOrder + 6;
+                _stampGhost.sortingOrder = _drawing.OverlayOrder + 1;
             }
             _stampGhost.enabled = true;
             _stampGhost.sprite = _drawing.StampSprite;

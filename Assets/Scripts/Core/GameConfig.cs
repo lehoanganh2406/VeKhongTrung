@@ -209,6 +209,12 @@ namespace VeCuChiTay.Core
         public const float StickerHandleSize = 0.42f;
         /// <summary>Đường kính thùng rác góc dưới phải tờ giấy (world) — kéo nhãn / hình vào để xóa.</summary>
         public const float TrashSize = 0.95f;
+        /// <summary>CHẠM 2 LẦN để chọn: lần chạm thứ hai phải tới trong khoảng này (giây) sau lần đầu…</summary>
+        public const float DoubleTapTime = 0.4f;
+        /// <summary>…và cách chỗ chạm đầu không quá khoảng này (world).</summary>
+        public const float DoubleTapRadius = 0.4f;
+        /// <summary>Cạnh dài nhỏ nhất (world) của HÌNH VẼ khi thu nhỏ; lớn nhất = cạnh dài tờ giấy.</summary>
+        public const float ShapeMinSize = 0.3f;
 
         // ---------------- AI nhận dạng bức vẽ (CNN) ----------------
         /// <summary>Số lần suy luận tối đa mỗi giây khi đang vẽ.</summary>
@@ -248,8 +254,10 @@ namespace VeCuChiTay.Core
         // ---------------- Giao diện responsive / mobile ----------------
         /// <summary>DPI dùng khi Screen.dpi không xác định.</summary>
         public static float FallbackDpi = 160f;
-        /// <summary>Cạnh nút tối thiểu (mm) cho ngón tay trẻ em.</summary>
-        public static float MinButtonMm = 9f;
+        /// <summary>Cạnh nút tối thiểu (mm) cho ngón tay trẻ em (~44pt theo Apple HIG).</summary>
+        public static float MinButtonMm = 7f;
+        /// <summary>Nút không bao giờ to hơn tỉ lệ này của chiều cao canvas (tránh nút khổng lồ trên điện thoại).</summary>
+        public static float MaxButtonFracOfHeight = 0.105f;
         /// <summary>Cạnh nút tối thiểu (đơn vị canvas 1920x1080) trên màn hình lớn.</summary>
         public static float MinButtonUnits = 72f;
         /// <summary>Cạnh nút mong muốn trên thanh công cụ (đơn vị canvas).</summary>

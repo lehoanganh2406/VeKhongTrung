@@ -23,6 +23,8 @@ namespace VeCuChiTay.Drawing
         public float EndTime;
         /// <summary>Số thứ tự tạo nét (DrawingManager) — để Hoàn tác biết nét mới hơn hay lần tẩy mới hơn.</summary>
         public int Serial;
+        /// <summary>Lớp vẽ (DrawingManager): thứ tạo sau nằm trên — nét vẽ sau khi dán nhãn đè lên nhãn.</summary>
+        public int Layer { get; private set; }
 
         public bool IsAlive => Line != null;
         public int Count => Points.Count;
@@ -107,6 +109,13 @@ namespace VeCuChiTay.Drawing
         {
             Width = w;
             if (Line != null) Line.startWidth = Line.endWidth = w;
+        }
+
+        /// <summary>Đặt lớp + sorting order của LineRenderer.</summary>
+        public void SetLayer(int layer, int sortingOrder)
+        {
+            Layer = layer;
+            if (Line != null) Line.sortingOrder = sortingOrder;
         }
 
         public void SetVisible(bool visible)

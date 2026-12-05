@@ -335,6 +335,109 @@ namespace VeCuChiTay.Tests
         }
 
         [UnityTest]
+        public IEnumerator FreeDraw_DoubleTapSelects_ThenScaleRotateMoveDelete_WithUndo()
+        {
+            yield return Load();
+            ProgressData.ResetAll();
+            GameScene.Instance.Flow.StartFreeDraw();
+            yield return new WaitForSecondsRealtime(0.4f);
+            var free = Object.FindAnyObjectByType<FreeDrawMode>();
+            var d = free.Drawing;
+            d.ClearAll();
+            Vector2 c = PlayArea.Instance.ContentRect.center;
+
+            // Hình chữ L (2 nét dính nhau) + một nét ở xa
+            var a = d.AddStroke(new[] { c + new Vector2(-1f, 0f), c + new Vector2(0f, 0f), c + new Vector2(1f, 0f) }, Color.red, 0.12f);
+            var b = d.AddStroke(new[] { c + new Vector2(1f, 0f), c + new Vector2(1f, 1f) }, Color.blue, 0.12f);
+            var far = d.AddStroke(new[] { c + new Vector2(-3f, 2f), c + new Vector2(-2.5f, 2f) }, Color.green, 0.12f);
+
+            // Chạm 1 lần lên nét = vẽ chấm như thường, chưa chọn
+            d.SimulateTap(c + new Vector2(0f, 0.02f));
+            Assert.IsFalse(d.HasSelection, "Chạm 1 lần không chọn");
+            Assert.AreEqual(4, d.Strokes.Count, "Chạm 1 lần vẽ ra một chấm");
+            // Chạm lần 2 ngay sau, cùng chỗ → chọn cả hình, chấm của lần đầu bị xóa
+            d.SimulateTap(c + new Vector2(0.05f, 0f));
+            Assert.IsTrue(d.HasSelection, "Chạm 2 lần → chọn");
+            Assert.AreEqual(2, d.SelectedStrokeCount, "Chọn cả hình (2 nét dính nhau), không gồm nét xa");
+            Assert.AreEqual(3, d.Strokes.Count, "Chấm của lần chạm đầu bị xóa");
+            Assert.IsTrue(d.TrashVisible, "Đang chọn → hiện thùng rác");
+
+            // Phóng to ×2 quanh tâm hình (tâm = (c.x, c.y + 0.5)), độ dày nét cũng ×2
+            d.ScaleSelected(2f);
+            Assert.AreEqual(c.x - 2f, a.Points[0].x, 0.01f, "Phóng to hình");
+            Assert.AreEqual(c.y - 0.5f, a.Points[0].y, 0.01f);
+            Assert.AreEqual(0.24f, a.Width, 0.001f, "Nét dày lên theo");
+            Assert.AreEqual(c.x - 3f, far.Points[0].x, 0.001f, "Nét xa không đổi");
+            // Xoay 90° quanh tâm
+            d.RotateSelected(90f);
+            Assert.AreEqual(c.x + 1f, a.Points[0].x, 0.01f, "Xoay hình 90°");
+            Assert.AreEqual(c.y - 1.5f, a.Points[0].y, 0.01f);
+            d.Undo();
+            Assert.AreEqual(c.x - 2f, a.Points[0].x, 0.01f, "Hoàn tác xoay");
+            d.Undo();
+            Assert.AreEqual(c.x - 1f, a.Points[0].x, 0.01f, "Hoàn tác phóng to");
+            Assert.AreEqual(0.12f, a.Width, 0.001f);
+
+            // Đang chọn: chạm vào hình = kéo luôn (không cần giữ)
+            Assert.IsTrue(d.PickUpAt(c + new Vector2(0.5f, 0.02f)));
+            d.DragTo(c + new Vector2(0.5f, -0.98f));
+            d.Drop();
+            Assert.AreEqual(c.y - 1f, b.Points[0].y, 0.01f, "Kéo hình đang chọn");
+            Assert.IsTrue(d.HasSelection, "Thả ra vẫn chọn");
+
+            // Chạm ra ngoài = bỏ chọn, KHÔNG vẽ chấm
+            int n = d.Strokes.Count;
+            d.SimulateTap(c + new Vector2(-3f, -0.5f));
+            Assert.IsFalse(d.HasSelection, "Chạm ra ngoài → bỏ chọn");
+            Assert.AreEqual(n, d.Strokes.Count, "…và không vẽ chấm");
+
+            // Chọn lại → chạm thùng rác = xóa cả hình; Hoàn tác lấy lại
+            Assert.IsTrue(d.SelectAt(c + new Vector2(1f, -0.5f)));
+            Assert.IsTrue(d.TapTrash(), "Đang chọn hình + chạm thùng rác → xóa");
+            Assert.AreEqual(1, d.Strokes.Count, "Chỉ còn nét xa");
+            Assert.IsFalse(d.HasSelection);
+            d.Undo();
+            Assert.AreEqual(3, d.Strokes.Count, "Hoàn tác lấy lại hình");
+
+            // Nhãn: chạm 2 lần vào nhãn (đang ở chế độ vẽ) → chọn nhãn
+            ProgressData.UnlockSticker(Stickers.All()[0].Id);
+            free.PickSticker(0);
+            Vector2 sp = c + new Vector2(-2f, -1.2f);
+            Assert.IsTrue(d.PlaceSticker(sp));
+            free.SetStamp(false);
+            d.Deselect();
+            d.SimulateTap(sp);
+            d.SimulateTap(sp);
+            Assert.IsNotNull(d.SelectedSticker, "Chạm 2 lần vào nhãn → chọn nhãn");
+
+            // Lớp: nét có TRƯỚC nhãn nằm dưới nhãn, nét vẽ SAU nhãn nằm trên nhãn
+            int stickerOrder = d.SelectedSticker.GetComponent<SpriteRenderer>().sortingOrder;
+            Assert.Less(d.Strokes[0].Line.sortingOrder, stickerOrder, "Nét cũ nằm dưới nhãn");
+            d.Deselect();
+            var after = d.AddStroke(new[] { sp + new Vector2(-0.5f, 0f), sp + new Vector2(0.5f, 0f) }, Color.black, 0.12f);
+            Assert.Greater(after.Line.sortingOrder, stickerOrder, "Nét vẽ sau nhãn nằm TRÊN nhãn");
+
+            // Nút Lên trên cùng (bấm như chạm thật) → nhãn trên nét vẽ sau; Hoàn tác → về dưới
+            var stSr = (d.SelectAt(sp) ? d.SelectedSticker : null)?.GetComponent<SpriteRenderer>();
+            Assert.IsNotNull(stSr, "Chọn lại nhãn");
+            d.SimulateTap(d.FrontButtonPosition);
+            Assert.Greater(stSr.sortingOrder, after.Line.sortingOrder, "Lên trên cùng: nhãn đè lên nét vẽ sau");
+            Assert.IsTrue(d.HasSelection, "Bấm nút đổi lớp không bỏ chọn");
+            var newer = d.AddStroke(new[] { sp + new Vector2(0f, -0.5f), sp + new Vector2(0f, 0.5f) }, Color.black, 0.12f);
+            Assert.Greater(newer.Line.sortingOrder, stSr.sortingOrder, "Nét vẽ sau đó vẫn nằm trên");
+            d.Undo();   // xóa nét mới
+            d.Undo();   // hoàn tác Lên trên cùng
+            Assert.Less(stSr.sortingOrder, after.Line.sortingOrder, "Hoàn tác đổi lớp");
+            // Xuống dưới cùng: nhãn dưới mọi nét
+            Assert.IsTrue(d.SendSelectedToBack());
+            foreach (var s in d.Strokes) Assert.Less(stSr.sortingOrder, s.Line.sortingOrder, "Xuống dưới cùng: nhãn dưới mọi nét");
+            // Hình cũng đưa lên trên nhãn được
+            Assert.IsTrue(d.SelectAt(c + new Vector2(1f, -0.5f)));
+            Assert.IsTrue(d.BringSelectedToFront());
+            d.ClearAll();
+        }
+
+        [UnityTest]
         public IEnumerator FreeDraw_UserSticker_UploadedAppearsAndPlacesImageOnly()
         {
             yield return Load();
