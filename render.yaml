@@ -23,3 +23,7 @@ services:
         generateValue: true
       - key: NAKAMA_REFRESH_KEY
         generateValue: true
+      - key: BREVO_API_KEY         # gửi email quên mật khẩu qua API Brevo (Render free chặn cổng SMTP)
+        sync: false
+      - key: SMTP_FROM             # vd. Lop Ve Cua Be <email-da-xac-minh-trong-Brevo@gmail.com>
+        sync: false

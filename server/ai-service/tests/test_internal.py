@@ -1,4 +1,6 @@
-"""Endpoint nội bộ: gửi email (SMTP giả) và xóa file người dùng — không cần model."""
+"""Endpoint nội bộ: gửi email (SMTP giả / Brevo giả) và xóa file người dùng — không cần model."""
+import json
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -51,6 +53,29 @@ def test_mail_sends_via_smtp(client, monkeypatch):
                     headers={"X-Internal-Token": "secret-test"})
     assert r.status_code == 200 and r.json()["sent"]
     assert len(FakeSMTP.sent) == 1 and FakeSMTP.sent[0]["To"] == "be@nha.vn"
+
+
+def test_mail_sends_via_brevo_api(client, monkeypatch):
+    monkeypatch.setenv("BREVO_API_KEY", "xkeysib-test")
+    monkeypatch.setenv("SMTP_FROM", "Lop Ve <gv@gmail.com>")
+    sent = []
+
+    class Resp:
+        status = 201
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+
+    def fake_urlopen(req, timeout=10):
+        sent.append((req.full_url, req.get_header("Api-key"), json.loads(req.data)))
+        return Resp()
+
+    monkeypatch.setattr(mailer.urllib.request, "urlopen", fake_urlopen)
+    r = client.post("/internal/mail", json={"to": "be@nha.vn", "subject": "Mã đặt lại", "text": "Mã: 123456"},
+                    headers={"X-Internal-Token": "secret-test"})
+    assert r.status_code == 200 and r.json()["sent"]
+    url, key, body = sent[0]
+    assert url == mailer.BREVO_URL and key == "xkeysib-test"
+    assert body["sender"] == {"name": "Lop Ve", "email": "gv@gmail.com"} and body["to"] == [{"email": "be@nha.vn"}]
 
 
 def test_mail_without_smtp_config_is_502(client, monkeypatch):
