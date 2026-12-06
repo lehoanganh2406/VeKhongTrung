@@ -30,6 +30,7 @@ exec /nakama/nakama --config /nakama/data/local.yml \
   --session.refresh_encryption_key "${NAKAMA_REFRESH_KEY:-$NAKAMA_HTTP_KEY-refresh}" \
   --runtime.http_key "$NAKAMA_HTTP_KEY" \
   --runtime.env AI_SERVICE_URL=http://127.0.0.1:8000 \
+  --runtime.env AI_TIMEOUT_MS="${AI_TIMEOUT_MS:-15000}" \
   --runtime.env INTERNAL_TOKEN="$INTERNAL_TOKEN" \
   --runtime.env ARCHIVE_WINNERS=false \
   --runtime.env RATE_LIMIT_SCALE="${RATE_LIMIT_SCALE:-1}" \

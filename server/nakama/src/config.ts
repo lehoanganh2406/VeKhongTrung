@@ -7,7 +7,8 @@ const WAIT_TIMEOUT_SEC = 15;               // chờ đủ người
 const COUNTDOWN_SEC = 3;
 /** Thời gian vẽ mỗi trận (giây) — vẽ bằng cử chỉ tay chậm hơn chuột/cảm ứng. */
 const DRAWING_SEC = 40;
-// Timeout MỌI lời gọi HTTP tới ai-service (lỗi → kết quả dự phòng, không treo trận)
+// Timeout MẶC ĐỊNH mọi lời gọi HTTP tới ai-service (lỗi → kết quả dự phòng, không treo trận).
+// Đổi bằng --runtime.env AI_TIMEOUT_MS=... (máy chủ cloud CPU yếu cần lâu hơn) — xem aiTimeout().
 const AI_TIMEOUT_MS = 2500;
 const RESULT_LINGER_SEC = 8;               // giữ trận sau khi gửi kết quả để client nhận
 const RANK_LEADERBOARD = 'rank_points';
@@ -107,6 +108,11 @@ const ERR = { INVALID: 3, NOT_FOUND: 5, EXISTS: 6, DENIED: 7, RATE: 8, PRECONDIT
 
 function env(ctx: nkruntime.Context, key: string, def: string): string {
     return (ctx.env && ctx.env[key]) || def;
+}
+
+function aiTimeout(ctx: nkruntime.Context): number {
+    var v = parseInt(env(ctx, 'AI_TIMEOUT_MS', ''), 10);
+    return v > 0 ? v : AI_TIMEOUT_MS;
 }
 
 function aiServiceUrl(ctx: nkruntime.Context): string {

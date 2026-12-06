@@ -9,7 +9,7 @@ function aiScore(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime
     if (clean.length === 0) return { final_prob: 0, first_recognized_ms: null, top3: [] };
     try {
         var res = nk.httpRequest(aiServiceUrl(ctx) + '/score', 'post',
-            { 'Content-Type': 'application/json' }, JSON.stringify({ category: category, strokes: clean }), AI_TIMEOUT_MS);
+            { 'Content-Type': 'application/json' }, JSON.stringify({ category: category, strokes: clean }), aiTimeout(ctx));
         if (res.code !== 200) {
             logger.warn('ai-service /score trả mã %d: %s', res.code, res.body);
             return null;
@@ -29,7 +29,7 @@ function aiBotStrokes(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkru
         var url = aiServiceUrl(ctx) + '/bot/strokes?category=' + encodeURIComponent(category) +
             '&difficulty=' + encodeURIComponent(difficulty) +
             '&max_ms=' + Math.round(DRAWING_SEC * 850);   // bot vẽ xong trong 85% thời gian trận
-        var res = nk.httpRequest(url, 'get', {}, '', AI_TIMEOUT_MS);
+        var res = nk.httpRequest(url, 'get', {}, '', aiTimeout(ctx));
         if (res.code !== 200) {
             logger.warn('ai-service /bot/strokes trả mã %d', res.code);
             return null;
@@ -47,7 +47,7 @@ function aiArchive(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkrunti
     if (!ctx.env || ctx.env['ARCHIVE_WINNERS'] !== 'true') return;
     try {
         nk.httpRequest(aiServiceUrl(ctx) + '/archive', 'post', { 'Content-Type': 'application/json' },
-            JSON.stringify({ match_id: matchId, category: category, strokes: strokes, user_id: userId || null }), AI_TIMEOUT_MS);
+            JSON.stringify({ match_id: matchId, category: category, strokes: strokes, user_id: userId || null }), aiTimeout(ctx));
     } catch (e) {
         logger.warn('Không lưu được ảnh thắng: %s', '' + e);
     }
@@ -75,7 +75,7 @@ function sendMail(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntim
 function deleteUserFiles(ctx: nkruntime.Context, logger: nkruntime.Logger, nk: nkruntime.Nakama, userId: string): void {
     try {
         nk.httpRequest(aiServiceUrl(ctx) + '/internal/user/' + encodeURIComponent(userId) + '/files', 'delete',
-            internalHeaders(ctx), '', AI_TIMEOUT_MS);
+            internalHeaders(ctx), '', aiTimeout(ctx));
     } catch (e) {
         logger.warn('Không xóa được file S3 của %s', userId);
     }
