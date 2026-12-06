@@ -104,6 +104,8 @@ namespace VeCuChiTay.EditorTools
     /// </summary>
     public class IosInfoPlistPostprocessor : IPostprocessBuildWithReport
     {
+        public const string PhotoAddUsageVi =
+            "Ứng dụng lưu tranh bé vẽ vào Ảnh của máy để bố mẹ xem lại và chia sẻ. Ứng dụng không đọc các ảnh khác.";
         public const string LocalNetworkUsageVi =
             "Ứng dụng kết nối tới máy chủ trò chơi trong mạng Wi-Fi của bạn để thi vẽ (Thách đấu) và lưu tài khoản.";
 
@@ -117,8 +119,15 @@ namespace VeCuChiTay.EditorTools
             var plist = new UnityEditor.iOS.Xcode.PlistDocument();
             plist.ReadFromFile(plistPath);
             plist.root.SetString("NSLocalNetworkUsageDescription", LocalNetworkUsageVi);
+            plist.root.SetString("NSPhotoLibraryAddUsageDescription", PhotoAddUsageVi);   // GallerySaver: lưu tranh vào Ảnh
             plist.WriteToFile(plistPath);
-            Debug.Log("[AirDraw] Info.plist: đã thêm NSLocalNetworkUsageDescription (quyền Mạng cục bộ).");
+            // VcctGallerySaver.mm dùng Photos.framework
+            string projPath = UnityEditor.iOS.Xcode.PBXProject.GetPBXProjectPath(report.summary.outputPath);
+            var proj = new UnityEditor.iOS.Xcode.PBXProject();
+            proj.ReadFromFile(projPath);
+            proj.AddFrameworkToProject(proj.GetUnityFrameworkTargetGuid(), "Photos.framework", false);
+            proj.WriteToFile(projPath);
+            Debug.Log("[AirDraw] iOS: Info.plist có quyền Mạng cục bộ + thêm ảnh; đã liên kết Photos.framework.");
         }
     }
 }

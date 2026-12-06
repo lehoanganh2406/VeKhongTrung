@@ -27,13 +27,16 @@ namespace VeCuChiTay.EditorTools
                 add += "\n    <uses-permission android:name=\"android.permission.CAMERA\" />";
             if (!xml.Contains("android.hardware.camera.front"))
                 add += "\n    <uses-feature android:name=\"android.hardware.camera.front\" android:required=\"false\" />";
+            // Lưu tranh vào Ảnh (GallerySaver): Android 7–9 cần quyền ghi bộ nhớ; Android 10+ dùng MediaStore, không cần
+            if (!xml.Contains("android.permission.WRITE_EXTERNAL_STORAGE"))
+                add += "\n    <uses-permission android:name=\"android.permission.WRITE_EXTERNAL_STORAGE\" android:maxSdkVersion=\"28\" />";
             if (add.Length == 0) return;
             int idx = xml.IndexOf("<application", System.StringComparison.Ordinal);
             if (idx < 0) idx = xml.LastIndexOf("</manifest>", System.StringComparison.Ordinal);
             if (idx < 0) return;
             xml = xml.Insert(idx, add.TrimStart('\n') + "\n    ");
             File.WriteAllText(manifest, xml);
-            Debug.Log("[AirDraw] Đã thêm quyền CAMERA vào AndroidManifest.xml");
+            Debug.Log("[AirDraw] AndroidManifest.xml: đã thêm quyền CAMERA / WRITE_EXTERNAL_STORAGE (≤ Android 9)");
         }
     }
 }

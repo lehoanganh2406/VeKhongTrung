@@ -566,7 +566,12 @@ namespace VeCuChiTay.AR
                 Directory.CreateDirectory(dir);
                 string path = Path.Combine(dir, $"ar_{DateTime.Now:yyyyMMdd_HHmmss}.png");
                 File.WriteAllBytes(path, tex.EncodeToPNG());
-                _toast?.Invoke("Đã chụp ảnh AR: " + Path.GetFileName(path), 3f);
+                if (VeCuChiTay.Core.GallerySaver.IsSupported)
+                    VeCuChiTay.Core.GallerySaver.Save(path, r =>
+                        _toast?.Invoke(r == VeCuChiTay.Core.GallerySaver.Result.Saved ? "Đã lưu ảnh AR vào Ảnh của máy"
+                                       : VeCuChiTay.Core.GallerySaver.Message(r) ?? "Đã chụp ảnh AR", 4f));
+                else
+                    _toast?.Invoke("Đã chụp ảnh AR: " + Path.GetFileName(path), 3f);
             }
             catch (Exception e)
             {

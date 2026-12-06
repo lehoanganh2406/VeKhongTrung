@@ -677,10 +677,14 @@ namespace VeCuChiTay.Drawing
             string path = PngExporter.SaveCameraView(_cam);
             if (path != null) SoundFX.Instance?.Save();
             if (path != null) DrawingSaved?.Invoke(CollectPoints(_drawing.Strokes));
-            // Điện thoại: đường dẫn dài và người dùng không mở được thư mục → chỉ báo tên file + kích thước
-            if (path != null && Application.isMobilePlatform)
-                _toast.Show($"Đã lưu tranh ({Screen.width}×{Screen.height}) vào bộ nhớ ứng dụng:\n{System.IO.Path.GetFileName(path)}",
-                    4f, new Color(0.6f, 1f, 0.7f));
+            // Điện thoại: chép tranh vào thư viện Ảnh của máy (GallerySaver) để bố mẹ mở ra xem / gửi đi
+            if (path != null && VeCuChiTay.Core.GallerySaver.IsSupported)
+                VeCuChiTay.Core.GallerySaver.Save(path, r =>
+                {
+                    bool ok = r == VeCuChiTay.Core.GallerySaver.Result.Saved;
+                    _toast.Show(VeCuChiTay.Core.GallerySaver.Message(r) ?? "Đã lưu tranh vào Bộ sưu tập", ok ? 3f : 5f,
+                        ok ? new Color(0.6f, 1f, 0.7f) : new Color(1f, 0.85f, 0.5f));
+                });
             else if (path != null) _toast.Show($"Đã lưu ảnh {Screen.width}×{Screen.height}:\n" + path, 5f, new Color(0.6f, 1f, 0.7f));
             else _toast.Show("Lưu ảnh thất bại (xem Console)", 3f, new Color(1f, 0.5f, 0.5f));
         }
