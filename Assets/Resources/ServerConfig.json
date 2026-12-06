@@ -1,8 +1,8 @@
 {
-    "scheme": "http",
-    "host": "100.115.58.20",
-    "port": 7350,
+    "scheme": "https",
+    "host": "lopve-server.onrender.com",
+    "port": 443,
     "serverKey": "defaultkey",
     "httpKey": "doi-http-key",
-    "timeoutSeconds": 8
+    "timeoutSeconds": 60
 }
