@@ -1,0 +1,25 @@
+# Render Blueprint: máy chủ Lớp Vẽ Của Bé (gói free). Dashboard → New → Blueprint → chọn repo này.
+services:
+  - type: web
+    name: lopve-server
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./server/deploy/cloud/Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthcheck
+    buildFilter:
+      paths: [server/**, ml/quickdraw_ml/**, Assets/Resources/ServerConfig.json, render.yaml]
+    envVars:
+      - key: DATABASE_URL          # chuỗi kết nối Postgres của Neon (nhập khi tạo)
+        sync: false
+      - key: INTERNAL_TOKEN
+        generateValue: true
+      - key: NAKAMA_CONSOLE_PASSWORD
+        generateValue: true
+      - key: NAKAMA_CONSOLE_SIGNING_KEY
+        generateValue: true
+      - key: NAKAMA_SESSION_KEY
+        generateValue: true
+      - key: NAKAMA_REFRESH_KEY
+        generateValue: true
